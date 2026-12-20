@@ -385,7 +385,7 @@
     clockEl.style.left = ""; clockEl.style.right = "";
     if (slot === 0) { clockEl.style.bottom = `${22 - shift}px`; clockEl.style.right = `${28 - shift}px`; }
     else if (slot === 1) { clockEl.style.bottom = `${22 - shift}px`; clockEl.style.left = `${28 + shift}px`; }
-    else if (slot === 2) { clockEl.style.top = `${22 + shift}px`; clockEl.style.right = `${28 - shift}px`; }
+    else if (slot === 2) { clockEl.style.top = `${66 + shift}px`; clockEl.style.right = `${28 - shift}px`; }
     else { clockEl.style.top = `${22 + shift}px`; clockEl.style.left = `${28 + shift}px`; }
   }
 
