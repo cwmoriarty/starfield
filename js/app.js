@@ -180,8 +180,12 @@
 
   // DOM refs
   const stage = document.getElementById("stage");
+  const glCanvas = document.getElementById("gl-canvas");
   const canvas = document.getElementById("crt-canvas");
+  const scanlinesEl = document.getElementById("scanlines-overlay");
   const ctx = canvas.getContext("2d");
+  const glEngine = window.StarfieldWin95GL ? new window.StarfieldWin95GL(glCanvas) : null;
+  const WIN95_GL_IDS = new Set(["pipes3d", "maze3d", "flowerbox3d", "flyingobjects3d", "text3d"]);
   const clockEl = document.getElementById("clock-overlay");
   const introEl = document.getElementById("intro-overlay");
   const hudEl = document.getElementById("hud");
@@ -519,10 +523,24 @@
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(cssH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (glEngine && glEngine.isSupported()) {
+      glEngine.resize(cssW, cssH, dpr);
+    }
     renderFrame();
   }
 
   function renderFrame() {
+    if (scanlinesEl) scanlinesEl.hidden = !settings.scanlines;
+
+    const useGL = glEngine && glEngine.isSupported() && WIN95_GL_IDS.has(settings.mode);
+    glCanvas.hidden = !useGL;
+    canvas.hidden = useGL;
+
+    if (useGL) {
+      glEngine.render(settings.mode, elapsed, settings.palette, settings.clockFormat === "off" ? "Starfield" : formatClock(new Date()));
+      return;
+    }
+
     const pal = PALETTES[settings.palette];
     const dens = DENSITIES.find((d) => d.id === settings.density) || DENSITIES[1];
     const w = cssW, h = cssH;
@@ -626,13 +644,10 @@
         strokeGroup([3, 2, 1], colors.mid, 1.9);
         strokeGroup([0], colors.lead, 2.5);
       }
+    } else if (window.StarfieldClassicsHD && window.StarfieldClassicsHD.draw(settings.mode, ctx, w, h, elapsed, settings.palette)) {
+      // Rendered by high-fidelity ImageData / shader-style module
     } else if (window.StarfieldRetroModes) {
       window.StarfieldRetroModes.draw(settings.mode, ctx, w, h, elapsed, settings.palette, formatClock(new Date()));
-    }
-
-    if (settings.scanlines) {
-      ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
-      for (let y = 2; y < h; y += 4) ctx.fillRect(0, y, w, 2);
     }
   }
 
@@ -708,25 +723,27 @@
 
   // Canvas click/double-click/swipe
   let touchStartX = 0, touchStartY = 0;
-  canvas.addEventListener("click", () => {
-    if (!dialog.open) openSetup();
+  [canvas, glCanvas].forEach((el) => {
+    el.addEventListener("click", () => {
+      if (!dialog.open) openSetup();
+    });
+    el.addEventListener("dblclick", () => {
+      if (!dialog.open) toggleFullscreen();
+    });
+    el.addEventListener("touchstart", (e) => {
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+    el.addEventListener("touchend", (e) => {
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.hypot(dx, dy) > 48 && !dialog.open) {
+        dismissIntro();
+        if (Math.abs(dx) > Math.abs(dy)) stepMode(dx < 0 ? 1 : -1);
+        else stepSpeed(dy < 0 ? 1 : -1);
+      }
+    }, { passive: true });
   });
-  canvas.addEventListener("dblclick", () => {
-    if (!dialog.open) toggleFullscreen();
-  });
-  canvas.addEventListener("touchstart", (e) => {
-    touchStartX = e.touches[0].clientX;
-    touchStartY = e.touches[0].clientY;
-  }, { passive: true });
-  canvas.addEventListener("touchend", (e) => {
-    const dx = e.changedTouches[0].clientX - touchStartX;
-    const dy = e.changedTouches[0].clientY - touchStartY;
-    if (Math.hypot(dx, dy) > 48 && !dialog.open) {
-      dismissIntro();
-      if (Math.abs(dx) > Math.abs(dy)) stepMode(dx < 0 ? 1 : -1);
-      else stepSpeed(dy < 0 ? 1 : -1);
-    }
-  }, { passive: true });
 
   // Keyboard shortcuts
   window.addEventListener("keydown", (e) => {
@@ -752,6 +769,10 @@
 
   window.addEventListener("pointermove", wakeUI, { passive: true });
   window.addEventListener("resize", resizeCanvas, { passive: true });
+  window.addEventListener("hashchange", () => {
+    settings = loadSettings();
+    syncUI();
+  });
   document.addEventListener("fullscreenchange", syncUI);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) stopLoop();

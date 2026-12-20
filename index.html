@@ -20,7 +20,9 @@
 </head>
 <body>
   <main id="stage" class="stage" aria-label="Starfield screensaver canvas">
+    <canvas id="gl-canvas" aria-hidden="true" hidden></canvas>
     <canvas id="crt-canvas" aria-hidden="true"></canvas>
+    <div id="scanlines-overlay" class="scanlines-overlay" aria-hidden="true" hidden></div>
 
     <div id="clock-overlay" class="clock-overlay" aria-live="off" hidden>12:00 PM</div>
 
@@ -111,6 +113,8 @@
     </div>
   </dialog>
 
+  <script src="js/gl-win95.js"></script>
+  <script src="js/classics-hd.js"></script>
   <script src="js/retro-modes.js"></script>
   <script src="js/app.js"></script>
 </body>
