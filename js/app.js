@@ -1,112 +1,77 @@
-/* Starfield Web App — Full-screen 59-mode CRT & Win95 OpenGL 3D screensaver */
+/* Starfield — Period-correct Windows 95 Display Properties (desk.cpl) controller
+ * Only authentic 1995 behavior:
+ *   - Miniature live preview inside the beige CRT monitor mockup
+ *   - Screen Saver dropdown (59 savers), Settings... dialog, Preview button, Wait minutes
+ *   - Full-screen Preview hides cursor immediately; ANY mouse move, click, or keypress exits Preview
+ *   - Idle Wait timer automatically launches Preview just like Windows 95
+ */
 (function () {
   "use strict";
 
-  const STORAGE_KEY = "starfield_web_prefs_v1";
+  const STORAGE_KEY = "starfield_win95_prefs_v1";
 
   const CORE_MODES = [
-    { id: "starfield", label: "Starfield", pack: "core" },
-    { id: "warp", label: "Warp Drive", pack: "core" },
-    { id: "apples", label: "Flying Apples", pack: "core" },
-    { id: "mystify", label: "Mystify", pack: "core" }
+    { id: "starfield", label: "Starfield Simulation" },
+    { id: "mystify", label: "Mystify Your Mind" },
+    { id: "warp", label: "Warp Drive" },
+    { id: "apples", label: "Flying Apples" }
   ];
 
   const EXTRA_MODES = (window.StarfieldRetroModes?.LIST || []).map((m) => ({
     id: m.id,
-    label: m.label,
-    pack: m.pack === "Win95 3D" ? "win95" : "classics"
+    label: m.label
   }));
 
   const ALL_MODES = CORE_MODES.concat(EXTRA_MODES);
-  const MODE_BY_ID = Object.fromEntries(ALL_MODES.map((m) => [m.id, m]));
-
-  const PACKS = [
-    { id: "all", label: `All (${ALL_MODES.length})` },
-    { id: "core", label: `Core (${CORE_MODES.length})` },
-    { id: "win95", label: `Win95 3D (${EXTRA_MODES.filter((m) => m.pack === "win95").length})` },
-    { id: "classics", label: `90s Pack (${EXTRA_MODES.filter((m) => m.pack === "classics").length})` }
-  ];
-
-  const SPEEDS = [
-    { id: "0.5", label: "0.5×", value: 0.5 },
-    { id: "1.0", label: "1.0×", value: 1.0 },
-    { id: "1.5", label: "1.5×", value: 1.5 },
-    { id: "2.0", label: "2.0×", value: 2.0 }
-  ];
-
-  const DENSITIES = [
-    { id: "low", label: "Low", stars: 180, apples: 28, polys: 1 },
-    { id: "normal", label: "Normal", stars: 360, apples: 48, polys: 2 },
-    { id: "high", label: "High", stars: 540, apples: 72, polys: 3 }
-  ];
-
-  const CLOCK_FORMATS = [
-    { id: "off", label: "Off" },
-    { id: "12h", label: "12-Hour" },
-    { id: "24h", label: "24-Hour" }
-  ];
-
-  const AUTO_CYCLES = [
-    { id: "0", label: "Off", sec: 0 },
-    { id: "60", label: "1 min", sec: 60 },
-    { id: "300", label: "5 min", sec: 300 },
-    { id: "900", label: "15 min", sec: 900 }
-  ];
+  const MODE_IDS = new Set(ALL_MODES.map((m) => m.id));
 
   const PALETTES = {
     ega: {
-      name: "EGA Classic",
+      name: "EGA / VGA Color",
       starHorizon: "#2e2e2e", starFar: "#555555", starMid: "#aaaaaa", starNear: "#ffffff",
       appleQuads: ["#ff5555", "#55ff55", "#5555ff", "#ffff55"],
       mystify: [
         { lead: "#55ffff", mid: "#00aaaa", tail: "#004d61" },
         { lead: "#ff55ff", mid: "#aa00aa", tail: "#5c005c" },
         { lead: "#ffff55", mid: "#aaaa00", tail: "#5c5c00" }
-      ],
-      titleBg: "#0000aa", titleFg: "#ffffff", outer: "#55ffff", inner: "#0000aa",
-      primary: "#55ffff", secondary: "#aaaaaa", accent: "#ffff55",
-      focusBg: "#0000aa", focusFg: "#ffffff", wordmark: "#5555ff", shadow: "#0000aa"
+      ]
     },
     amber: {
-      name: "Amber CRT",
+      name: "Amber Monochrome",
       starHorizon: "#381f00", starFar: "#754200", starMid: "#c77a0a", starNear: "#ffbd2e",
       appleQuads: ["#ffc233", "#e08f0f", "#b26605", "#f5a81e"],
       mystify: [
         { lead: "#ffd159", mid: "#c77a0a", tail: "#5c3400" },
         { lead: "#ffaa24", mid: "#9e5805", tail: "#4a2800" },
         { lead: "#ffe085", mid: "#b86b08", tail: "#543000" }
-      ],
-      titleBg: "#663a00", titleFg: "#ffe6a3", outer: "#ffbd2e", inner: "#754200",
-      primary: "#ffbd2e", secondary: "#b8781f", accent: "#ffe6a3",
-      focusBg: "#f09e14", focusFg: "#000000", wordmark: "#ffbd2e", shadow: "#6b3800"
+      ]
     },
     phosphor: {
-      name: "Green CRT",
+      name: "Green Phosphor",
       starHorizon: "#082e0d", starFar: "#0f611a", starMid: "#24b838", starNear: "#66ff73",
       appleQuads: ["#73ff80", "#38dc4c", "#1aa32e", "#57f066"],
       mystify: [
         { lead: "#66ff73", mid: "#1eb330", tail: "#0b4d14" },
         { lead: "#99ff9e", mid: "#2ec73e", tail: "#105c19" },
         { lead: "#3de052", mid: "#158f24", tail: "#083d0f" }
-      ],
-      titleBg: "#0f4714", titleFg: "#d9ffdc", outer: "#66ff73", inner: "#0f611a",
-      primary: "#66ff73", secondary: "#2ea03f", accent: "#d9ffdc",
-      focusBg: "#3ddc4c", focusFg: "#000000", wordmark: "#52f561", shadow: "#0f5c14"
+      ]
     },
     mono: {
-      name: "Mono White",
+      name: "White Monochrome",
       starHorizon: "#2e2e2e", starFar: "#555555", starMid: "#aaaaaa", starNear: "#ffffff",
       appleQuads: ["#ffffff", "#cccccc", "#999999", "#e6e6e6"],
       mystify: [
         { lead: "#ffffff", mid: "#999999", tail: "#424242" },
         { lead: "#d1d1d1", mid: "#757575", tail: "#333333" },
         { lead: "#ebebeb", mid: "#8a8a8a", tail: "#3d3d3d" }
-      ],
-      titleBg: "#2e2e2e", titleFg: "#ffffff", outer: "#e0e0e0", inner: "#575757",
-      primary: "#e6e6e6", secondary: "#8f8f8f", accent: "#ffffff",
-      focusBg: "#ffffff", focusFg: "#000000", wordmark: "#ffffff", shadow: "#525252"
+      ]
     }
   };
+
+  const SPEED_MAP = { 1: 0.5, 2: 1.0, 3: 1.5, 4: 2.0 };
+  const DENSITY_STARS = { low: 180, normal: 360, high: 540 };
+  const DENSITY_APPLES = { low: 28, normal: 48, high: 72 };
+  const DENSITY_POLYS = { low: 1, normal: 2, high: 3 };
 
   const APPLE_MASK = [
     "..........###...",
@@ -132,13 +97,11 @@
   const appleSprites = {};
   for (const [key, pal] of Object.entries(PALETTES)) {
     const off = document.createElement("canvas");
-    off.width = 16;
-    off.height = 18;
+    off.width = 16; off.height = 18;
     const octx = off.getContext("2d");
     for (let r = 0; r < APPLE_MASK.length; r++) {
-      const line = APPLE_MASK[r];
-      for (let c = 0; c < line.length; c++) {
-        if (line[c] === "#") {
+      for (let c = 0; c < APPLE_MASK[r].length; c++) {
+        if (APPLE_MASK[r][c] === "#") {
           octx.fillStyle = pal.appleQuads[(r < 9 ? 0 : 2) + (c < 8 ? 0 : 1)];
           octx.fillRect(c, r, 1, 1);
         }
@@ -149,10 +112,7 @@
 
   function makeStars(count, seed, spread) {
     let s = seed >>> 0;
-    const next = () => {
-      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-      return s / 4294967296;
-    };
+    const next = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
     const list = [];
     while (list.length < count) {
       const x = (next() * 2 - 1) * spread;
@@ -171,422 +131,202 @@
     [{ x0: 0.85, y0: 0.30, vx: -0.27, vy: 0.29 }, { x0: 0.42, y0: 0.12, vx: 0.33, vy: 0.24 }, { x0: 0.16, y0: 0.64, vx: 0.26, vy: -0.32 }, { x0: 0.72, y0: 0.88, vx: -0.35, vy: -0.22 }],
     [{ x0: 0.32, y0: 0.48, vx: 0.28, vy: -0.31 }, { x0: 0.68, y0: 0.26, vx: -0.32, vy: 0.22 }, { x0: 0.82, y0: 0.72, vx: -0.24, vy: -0.28 }, { x0: 0.28, y0: 0.84, vx: 0.31, vy: 0.26 }]
   ];
-
-  const tri = (v) => {
-    const m = ((v % 2) + 2) % 2;
-    return m <= 1 ? m : 2 - m;
-  };
+  const tri = (v) => { const m = ((v % 2) + 2) % 2; return m <= 1 ? m : 2 - m; };
   const horizonAlpha = (z) => (z > 0.96 ? 0.25 : z > 0.92 ? 0.5 : z > 0.88 ? 0.75 : 1.0);
-
-  // DOM refs
-  const stage = document.getElementById("stage");
-  const glCanvas = document.getElementById("gl-canvas");
-  const canvas = document.getElementById("crt-canvas");
-  const scanlinesEl = document.getElementById("scanlines-overlay");
-  const ctx = canvas.getContext("2d");
-  const glEngine = window.StarfieldWin95GL ? new window.StarfieldWin95GL(glCanvas) : null;
   const WIN95_GL_IDS = new Set(["pipes3d", "maze3d", "flowerbox3d", "flyingobjects3d", "text3d"]);
-  const clockEl = document.getElementById("clock-overlay");
-  const introEl = document.getElementById("intro-overlay");
-  const hudEl = document.getElementById("hud");
-  const setupBtn = document.getElementById("btn-setup");
-  const pauseBtn = document.getElementById("btn-pause");
-  const fsBtn = document.getElementById("btn-fullscreen");
-  const dialog = document.getElementById("setup-dialog");
-  const optPack = document.getElementById("opt-pack");
+
+  // DOM Elements
+  const displayWin = document.getElementById("display-dialog");
+  const taskDisplay = document.getElementById("task-display");
+  const iconDisplay = document.getElementById("icon-display");
+  const trayClock = document.getElementById("tray-clock");
+
+  const miniScreen = document.getElementById("mini-screen");
+  const miniGLCanvas = document.getElementById("mini-gl-canvas");
+  const mini2DCanvas = document.getElementById("mini-2d-canvas");
+  const mini2DCtx = mini2DCanvas.getContext("2d");
+  const miniScanlines = document.getElementById("mini-scanlines");
+
+  const previewStage = document.getElementById("preview-stage");
+  const fullGLCanvas = document.getElementById("full-gl-canvas");
+  const full2DCanvas = document.getElementById("full-2d-canvas");
+  const full2DCtx = full2DCanvas.getContext("2d");
+  const fullScanlines = document.getElementById("full-scanlines");
+
   const optEffect = document.getElementById("opt-effect");
-  const optPalette = document.getElementById("opt-palette");
-  const optSpeed = document.getElementById("opt-speed");
-  const optDensity = document.getElementById("opt-density");
-  const optScanlines = document.getElementById("opt-scanlines");
-  const optClock = document.getElementById("opt-clock");
-  const optAutoCycle = document.getElementById("opt-autocycle");
-  const optMotion = document.getElementById("opt-motion");
-  const btnDone = document.getElementById("btn-done");
+  const optWait = document.getElementById("opt-wait");
+  const btnSettings = document.getElementById("btn-settings");
+  const btnPreview = document.getElementById("btn-preview");
+  const btnOK = document.getElementById("btn-ok");
   const btnCancel = document.getElementById("btn-cancel");
-  const btnReset = document.getElementById("btn-reset");
+  const btnApply = document.getElementById("btn-apply");
+  const btnHelp = document.getElementById("btn-help");
+  const btnCloseWin = document.getElementById("btn-close-win");
+  const btnStart = document.getElementById("btn-start");
+
+  const settingsDialog = document.getElementById("settings-dialog");
+  const optPalette = document.getElementById("opt-palette");
+  const optDensity = document.getElementById("opt-density");
+  const optSpeed = document.getElementById("opt-speed");
+  const optScanlines = document.getElementById("opt-scanlines");
+  const optUseTime = document.getElementById("opt-usetime");
+  const btnSettingsOK = document.getElementById("btn-settings-ok");
+  const btnSettingsCancel = document.getElementById("btn-settings-cancel");
+  const btnSettingsClose = document.getElementById("btn-settings-close");
+
+  const aboutDialog = document.getElementById("about-dialog");
+  const btnAboutOK = document.getElementById("btn-about-ok");
+  const btnAboutClose = document.getElementById("btn-about-close");
+
+  // WebGL engines (mini monitor + full-screen preview)
+  const miniGL = window.StarfieldWin95GL ? new window.StarfieldWin95GL(miniGLCanvas) : null;
+  const fullGL = window.StarfieldWin95GL ? new window.StarfieldWin95GL(fullGLCanvas) : null;
 
   const DEFAULTS = {
-    pack: "all",
-    mode: "starfield",
+    mode: "pipes3d",
     palette: "ega",
-    speed: "1.0",
     density: "normal",
+    speedStep: 2,
     scanlines: false,
-    clockFormat: "off",
-    autoCycle: "0",
-    paused: false
+    useTime: false,
+    waitMin: 15
   };
 
   function loadSettings() {
     let s = { ...DEFAULTS };
     try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-      if (saved && typeof saved === "object") s = { ...s, ...saved, paused: false };
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      if (raw && typeof raw === "object") s = { ...s, ...raw };
     } catch {}
-    // URL hash overrides (e.g. #mode=pipes3d&palette=amber&scanlines=1)
-    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-    if (hash.has("mode") && MODE_BY_ID[hash.get("mode")]) s.mode = hash.get("mode");
-    if (hash.has("palette") && PALETTES[hash.get("palette")]) s.palette = hash.get("palette");
-    if (hash.has("scanlines")) s.scanlines = hash.get("scanlines") === "1";
-    if (hash.has("speed") && SPEEDS.some((x) => x.id === hash.get("speed"))) s.speed = hash.get("speed");
-    if (hash.has("clock") && CLOCK_FORMATS.some((x) => x.id === hash.get("clock"))) s.clockFormat = hash.get("clock");
-    if (!MODE_BY_ID[s.mode]) s.mode = "starfield";
+    const h = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    if (h.has("mode") && MODE_IDS.has(h.get("mode"))) s.mode = h.get("mode");
+    if (h.has("palette") && PALETTES[h.get("palette")]) s.palette = h.get("palette");
+    if (h.has("scanlines")) s.scanlines = h.get("scanlines") === "1";
+    if (!MODE_IDS.has(s.mode)) s.mode = "pipes3d";
     if (!PALETTES[s.palette]) s.palette = "ega";
-    if (!PACKS.some((p) => p.id === s.pack)) s.pack = "all";
     return s;
   }
 
-  function saveSettings() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        pack: settings.pack,
-        mode: settings.mode,
-        palette: settings.palette,
-        speed: settings.speed,
-        density: settings.density,
-        scanlines: settings.scanlines,
-        clockFormat: settings.clockFormat,
-        autoCycle: settings.autoCycle
-      }));
-    } catch {}
+  function saveSettings(s) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch {}
     const h = new URLSearchParams();
-    h.set("mode", settings.mode);
-    if (settings.palette !== "ega") h.set("palette", settings.palette);
-    if (settings.scanlines) h.set("scanlines", "1");
-    if (settings.speed !== "1.0") h.set("speed", settings.speed);
-    if (settings.clockFormat !== "off") h.set("clock", settings.clockFormat);
+    h.set("mode", s.mode);
+    if (s.palette !== "ega") h.set("palette", s.palette);
+    if (s.scanlines) h.set("scanlines", "1");
     window.history.replaceState(null, "", `#${h.toString()}`);
   }
 
-  const reduceMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-  let settings = loadSettings();
-  let savedBeforeSetup = null;
+  let applied = loadSettings();
+  let draft = { ...applied };
+  let subBackup = null;
+  let inPreview = false;
+  let previewEnteredAt = 0;
   let elapsed = 0.42;
-  let activeSpeed = 1.0;
   let lastTs = 0;
   let rafId = 0;
-  let skippedByVisibility = false;
-  let reduceMotion = reduceMotionQuery.matches;
-  let cssW = window.innerWidth;
-  let cssH = window.innerHeight;
-  let wakeLock = null;
-  let autoCycleTimer = 0;
-  let hudTimer = 0;
   let idleTimer = 0;
+  let windowMinimized = false;
+  const reduceMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-  function packModes(packId) {
-    return packId === "all" ? ALL_MODES : ALL_MODES.filter((m) => m.pack === packId);
-  }
+  // Populate dropdowns
+  ALL_MODES.forEach((m) => {
+    const o = document.createElement("option");
+    o.value = m.id;
+    o.textContent = m.label;
+    optEffect.appendChild(o);
+  });
+  Object.entries(PALETTES).forEach(([k, v]) => {
+    const o = document.createElement("option");
+    o.value = k;
+    o.textContent = v.name;
+    optPalette.appendChild(o);
+  });
 
-  function stepMode(delta) {
-    const pool = packModes(settings.pack);
-    const idx = pool.findIndex((m) => m.id === settings.mode);
-    const next = idx < 0 ? pool[0] : pool[(idx + delta + pool.length) % pool.length];
-    settings.mode = next.id;
-    saveSettings();
-    syncUI();
-    showHud(next.label);
-  }
-
-  function stepSpeed(delta) {
-    const idx = SPEEDS.findIndex((s) => s.id === settings.speed);
-    const nextIdx = Math.max(0, Math.min(SPEEDS.length - 1, idx + delta));
-    settings.speed = SPEEDS[nextIdx].id;
-    saveSettings();
-    syncUI();
-    showHud(`Speed ${SPEEDS[nextIdx].label}`);
-  }
-
-  function togglePause() {
-    settings.paused = !settings.paused;
-    syncUI();
-    updateWakeLock();
-    if (settings.paused) {
-      stopLoop();
-      showHud("Paused");
-    } else {
-      startLoop();
-      showHud("Resumed");
-    }
-  }
-
-  function populateSelect(el, items) {
-    el.innerHTML = "";
-    items.forEach((it) => {
-      const o = document.createElement("option");
-      o.value = it.id;
-      o.textContent = it.label;
-      el.appendChild(o);
-    });
-  }
-
-  function populateEffects() {
-    optEffect.innerHTML = "";
-    const pool = packModes(settings.pack);
-    if (settings.pack === "all") {
-      const sections = [
-        ["core", "Core (4)"],
-        ["win95", "Win95 OpenGL 3D (5)"],
-        ["classics", "1991–1998 Classics (50)"]
-      ];
-      sections.forEach(([pk, title]) => {
-        const g = document.createElement("optgroup");
-        g.label = title;
-        pool.filter((m) => m.pack === pk).forEach((m) => {
-          const o = document.createElement("option");
-          o.value = m.id;
-          o.textContent = m.label;
-          g.appendChild(o);
-        });
-        optEffect.appendChild(g);
-      });
-    } else {
-      populateSelect(optEffect, pool);
-    }
-    optEffect.value = settings.mode;
-  }
-
-  function applyPaletteVars() {
-    const p = PALETTES[settings.palette];
-    const r = document.documentElement.style;
-    r.setProperty("--pal-title-bg", p.titleBg);
-    r.setProperty("--pal-title-fg", p.titleFg);
-    r.setProperty("--pal-outer", p.outer);
-    r.setProperty("--pal-inner", p.inner);
-    r.setProperty("--pal-primary", p.primary);
-    r.setProperty("--pal-secondary", p.secondary);
-    r.setProperty("--pal-accent", p.accent);
-    r.setProperty("--pal-focus-bg", p.focusBg);
-    r.setProperty("--pal-focus-fg", p.focusFg);
-    r.setProperty("--pal-wordmark", p.wordmark);
-    r.setProperty("--pal-shadow", p.shadow);
-  }
-
-  function formatClock(date) {
-    if (settings.clockFormat === "off") return "";
-    const h24 = date.getHours();
-    const min = String(date.getMinutes()).padStart(2, "0");
-    if (settings.clockFormat === "24h") return `${String(h24).padStart(2, "0")}:${min}`;
-    const h12 = h24 % 12 || 12;
-    return `${h12}:${min} ${h24 < 12 ? "AM" : "PM"}`;
-  }
-
-  function updateClock() {
-    if (settings.clockFormat === "off") {
-      clockEl.hidden = true;
-      return;
-    }
+  function formatClock() {
     const now = new Date();
-    clockEl.textContent = formatClock(now);
-    clockEl.hidden = false;
-
-    // OLED-safe anchor corner rotation every 3 min + sub-pixel shift every min
-    const epochMin = Math.floor(now.getTime() / 60000);
-    const slot = Math.floor(epochMin / 3) % 4;
-    const shift = ((epochMin % 3) - 1) * 8;
-    clockEl.style.top = ""; clockEl.style.bottom = "";
-    clockEl.style.left = ""; clockEl.style.right = "";
-    if (slot === 0) { clockEl.style.bottom = `${22 - shift}px`; clockEl.style.right = `${28 - shift}px`; }
-    else if (slot === 1) { clockEl.style.bottom = `${22 - shift}px`; clockEl.style.left = `${28 + shift}px`; }
-    else if (slot === 2) { clockEl.style.top = `${66 + shift}px`; clockEl.style.right = `${28 - shift}px`; }
-    else { clockEl.style.top = `${22 + shift}px`; clockEl.style.left = `${28 + shift}px`; }
+    let h = now.getHours();
+    const m = String(now.getMinutes()).padStart(2, "0");
+    const ampm = h < 12 ? "AM" : "PM";
+    h = h % 12 || 12;
+    return `${h}:${m} ${ampm}`;
   }
 
-  function syncUI() {
-    applyPaletteVars();
-    optPack.value = settings.pack;
-    populateEffects();
-    optPalette.value = settings.palette;
-    optSpeed.value = settings.speed;
-    optDensity.value = settings.density;
-    optClock.value = settings.clockFormat;
-    optAutoCycle.value = settings.autoCycle;
-
-    optScanlines.setAttribute("aria-pressed", String(settings.scanlines));
-    optScanlines.querySelector(".setup-value").textContent = settings.scanlines ? "On" : "Off";
-
-    // Dynamic-label toggle button omits aria-pressed per WCAG / motion guidance
-    pauseBtn.textContent = settings.paused ? "Play" : "Pause";
-    optMotion.querySelector(".setup-value").textContent = settings.paused ? "Paused" : "Running";
-
-    fsBtn.textContent = document.fullscreenElement ? "Exit" : "Fullscreen";
-    updateClock();
-    restartAutoCycle();
-    renderFrame();
+  function updateTrayClock() {
+    trayClock.textContent = formatClock();
   }
 
-  function showHud(text) {
-    hudEl.textContent = text;
-    hudEl.hidden = false;
-    window.clearTimeout(hudTimer);
-    hudTimer = window.setTimeout(() => { hudEl.hidden = true; }, 1600);
+  function syncControls() {
+    optEffect.value = draft.mode;
+    optWait.value = draft.waitMin;
+    optPalette.value = draft.palette;
+    optDensity.value = draft.density;
+    optSpeed.value = draft.speedStep;
+    optScanlines.checked = draft.scanlines;
+    optUseTime.checked = draft.useTime;
+    miniScanlines.hidden = !draft.scanlines;
+    fullScanlines.hidden = !draft.scanlines;
   }
 
-  function dismissIntro() {
-    introEl.classList.add("is-hidden");
-  }
-
-  function wakeUI() {
-    stage.classList.remove("is-idle");
-    window.clearTimeout(idleTimer);
-    if (!dialog.open && !settings.paused) {
-      idleTimer = window.setTimeout(() => {
-        if (!dialog.open && !settings.paused) stage.classList.add("is-idle");
-      }, 2800);
-    }
-  }
-
-  function restartAutoCycle() {
-    window.clearInterval(autoCycleTimer);
-    const sec = Number(settings.autoCycle);
-    if (sec > 0 && !settings.paused && !dialog.open) {
-      autoCycleTimer = window.setInterval(() => stepMode(1), sec * 1000);
-    }
-  }
-
-  async function updateWakeLock() {
-    if (!("wakeLock" in navigator)) return;
-    if (!settings.paused && !document.hidden) {
-      if (!wakeLock) {
-        try { wakeLock = await navigator.wakeLock.request("screen"); } catch {}
-      }
-    } else if (wakeLock) {
-      try { await wakeLock.release(); } catch {}
-      wakeLock = null;
-    }
-  }
-
-  function toggleFullscreen() {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen?.().catch(() => {});
-    } else {
-      document.exitFullscreen?.().catch(() => {});
-    }
-  }
-
-  function openSetup() {
-    dismissIntro();
-    savedBeforeSetup = { ...settings };
-    stage.classList.remove("is-idle");
-    window.clearTimeout(idleTimer);
-    if (!dialog.open) dialog.showModal();
-    restartAutoCycle();
-  }
-
-  function acceptSetup() {
-    savedBeforeSetup = null;
-    saveSettings();
-    if (dialog.open) dialog.close();
-    restartAutoCycle();
-    wakeUI();
-  }
-
-  function cancelSetup() {
-    if (savedBeforeSetup) {
-      settings = { ...savedBeforeSetup };
-      savedBeforeSetup = null;
-      syncUI();
-      if (settings.paused) stopLoop(); else startLoop();
-    }
-    if (dialog.open) dialog.close();
-    restartAutoCycle();
-    wakeUI();
-  }
-
-  // Fallback light-dismiss for Safari (no native <dialog closedby="any"> yet)
-  if (!("closedBy" in HTMLDialogElement.prototype)) {
-    dialog.addEventListener("click", (event) => {
-      if (event.target !== dialog) return;
-      const r = dialog.getBoundingClientRect();
-      const inside = r.top <= event.clientY && event.clientY <= r.top + r.height &&
-                     r.left <= event.clientX && event.clientX <= r.left + r.width;
-      if (!inside) acceptSetup();
-    });
-  }
-
-  dialog.addEventListener("cancel", (e) => {
-    e.preventDefault();
-    cancelSetup();
-  });
-
-  dialog.addEventListener("close", () => {
-    savedBeforeSetup = null;
-    restartAutoCycle();
-    wakeUI();
-  });
-
-  function resizeCanvas() {
+  function resizeCanvases() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    cssW = window.innerWidth;
-    cssH = window.innerHeight;
-    canvas.width = Math.round(cssW * dpr);
-    canvas.height = Math.round(cssH * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (glEngine && glEngine.isSupported()) {
-      glEngine.resize(cssW, cssH, dpr);
+    // Mini monitor canvas
+    const mr = miniScreen.getBoundingClientRect();
+    if (mr.width > 0 && mr.height > 0) {
+      mini2DCanvas.width = Math.round(mr.width * dpr);
+      mini2DCanvas.height = Math.round(mr.height * dpr);
+      mini2DCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (miniGL && miniGL.isSupported()) miniGL.resize(mr.width, mr.height, dpr);
     }
-    renderFrame();
+    // Full preview canvas
+    const fw = window.innerWidth, fh = window.innerHeight;
+    full2DCanvas.width = Math.round(fw * dpr);
+    full2DCanvas.height = Math.round(fh * dpr);
+    full2DCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (fullGL && fullGL.isSupported()) fullGL.resize(fw, fh, dpr);
   }
 
-  function renderFrame() {
-    if (scanlinesEl) scanlinesEl.hidden = !settings.scanlines;
-
-    const useGL = glEngine && glEngine.isSupported() && WIN95_GL_IDS.has(settings.mode);
-    glCanvas.hidden = !useGL;
-    canvas.hidden = useGL;
-
-    if (useGL) {
-      glEngine.render(settings.mode, elapsed, settings.palette, settings.clockFormat === "off" ? "Starfield" : formatClock(new Date()));
-      return;
-    }
-
-    const pal = PALETTES[settings.palette];
-    const dens = DENSITIES.find((d) => d.id === settings.density) || DENSITIES[1];
-    const w = cssW, h = cssH;
+  function draw2D(ctx, w, h, s) {
+    const pal = PALETTES[s.palette];
+    const progress = ((elapsed % 1) + 1) % 1;
     const cx = w * 0.5, cy = h * 0.5;
     const sx = w * 0.52, sy = h * 0.52;
-    const progress = ((elapsed % 1) + 1) % 1;
-
     ctx.fillStyle = "#000000";
     ctx.fillRect(0, 0, w, h);
 
-    if (settings.mode === "starfield") {
+    if (s.mode === "starfield") {
+      const count = DENSITY_STARS[s.density] || 360;
       const tiers = [
         { c: pal.starHorizon, a: [] },
         { c: pal.starFar, a: [] },
         { c: pal.starMid, a: [] },
         { c: pal.starNear, a: [] }
       ];
-      for (let i = 0; i < dens.stars; i++) {
+      const dotScale = w < 320 ? 0.65 : 1.0;
+      for (let i = 0; i < count; i++) {
         const st = stars[i];
         const z = Math.max(0.01, 1 - ((st.z0 + progress) % 1));
-        const p = 1 / z;
-        const px = Math.floor(cx + st.x * sx * p);
-        const py = Math.floor(cy + st.y * sy * p);
+        const px = Math.floor(cx + st.x * sx / z), py = Math.floor(cy + st.y * sy / z);
         if (px < -6 || px > w + 6 || py < -6 || py > h + 6) continue;
-        if (z > 0.88) tiers[0].a.push(px, py, 1);
-        else if (z > 0.68) tiers[1].a.push(px, py, 2);
-        else if (z > 0.36) tiers[2].a.push(px, py, 3);
-        else tiers[3].a.push(px, py, z < 0.16 ? 5 : 4);
+        const sz = (z > 0.88 ? 1 : z > 0.68 ? 2 : z > 0.36 ? 3 : z < 0.16 ? 5 : 4) * dotScale;
+        tiers[z > 0.88 ? 0 : z > 0.68 ? 1 : z > 0.36 ? 2 : 3].a.push(px, py, Math.max(1, sz));
       }
       for (const t of tiers) {
         ctx.fillStyle = t.c;
-        for (let j = 0; j < t.a.length; j += 3) ctx.fillRect(t.a[j], t.a[j + 1], t.a[j + 2], t.a[j + 2]);
+        for (let j = 0; j < t.a.length; j += 3) ctx.fillRect(t.a[j], t.a[j+1], t.a[j+2], t.a[j+2]);
       }
-    } else if (settings.mode === "warp") {
-      const trailDepth = 0.02 + activeSpeed * 0.02;
+    } else if (s.mode === "warp") {
+      const count = DENSITY_STARS[s.density] || 360;
+      const trailDepth = 0.02 + (SPEED_MAP[s.speedStep] || 1) * 0.02;
       const tiers = [
-        { c: pal.starHorizon, lw: 1.5, a: [] },
-        { c: pal.starFar, lw: 2, a: [] },
-        { c: pal.starMid, lw: 2.8, a: [] },
-        { c: pal.starNear, lw: 3.8, a: [] }
+        { c: pal.starHorizon, lw: 1.2, a: [] },
+        { c: pal.starFar, lw: 1.6, a: [] },
+        { c: pal.starMid, lw: 2.2, a: [] },
+        { c: pal.starNear, lw: 3.0, a: [] }
       ];
-      for (let i = 0; i < dens.stars; i++) {
+      for (let i = 0; i < count; i++) {
         const st = stars[i];
         const rawZ = 1 - ((st.z0 + progress) % 1);
-        const z = Math.max(0.008, rawZ);
-        const tz = Math.min(1, rawZ + trailDepth);
+        const z = Math.max(0.008, rawZ), tz = Math.min(1, rawZ + trailDepth);
         const hx = Math.floor(cx + st.x * sx / z), hy = Math.floor(cy + st.y * sy / z);
         const tx = Math.floor(cx + st.x * sx / tz), ty = Math.floor(cy + st.y * sy / tz);
         if (Math.max(hx, tx) < -8 || Math.min(hx, tx) > w + 8 || Math.max(hy, ty) < -8 || Math.min(hy, ty) > h + 8) continue;
@@ -594,82 +334,106 @@
       }
       ctx.lineCap = "butt";
       for (const t of tiers) {
-        ctx.strokeStyle = t.c;
-        ctx.lineWidth = t.lw;
+        ctx.strokeStyle = t.c; ctx.lineWidth = w < 320 ? Math.max(1, t.lw * 0.6) : t.lw;
         ctx.beginPath();
-        for (let j = 0; j < t.a.length; j += 4) { ctx.moveTo(t.a[j], t.a[j + 1]); ctx.lineTo(t.a[j + 2], t.a[j + 3]); }
+        for (let j = 0; j < t.a.length; j += 4) { ctx.moveTo(t.a[j], t.a[j+1]); ctx.lineTo(t.a[j+2], t.a[j+3]); }
         ctx.stroke();
       }
-    } else if (settings.mode === "apples") {
-      const sprite = appleSprites[settings.palette];
+    } else if (s.mode === "apples") {
+      const sprite = appleSprites[s.palette];
+      const count = DENSITY_APPLES[s.density] || 48;
       ctx.imageSmoothingEnabled = false;
-      const projList = [];
-      for (let i = 0; i < dens.apples; i++) {
-        const st = apples[i];
-        projList.push({ st, z: Math.max(0.04, 1 - ((st.z0 + progress) % 1)) });
+      const list = [];
+      for (let i = 0; i < count; i++) {
+        list.push({ st: apples[i], z: Math.max(0.05, 1 - ((apples[i].z0 + progress) % 1)) });
       }
-      projList.sort((a, b) => b.z - a.z);
-      for (const it of projList) {
+      list.sort((a, b) => b.z - a.z);
+      for (const it of list) {
         const p = 1 / it.z;
         const px = cx + it.st.x * sx * p, py = cy + it.st.y * sy * p;
-        const aw = Math.max(8, Math.round((w * 0.019) * p)), ah = Math.round(aw * 1.125);
+        const aw = Math.max(5, Math.round((w * 0.022) * p)), ah = Math.round(aw * 1.125);
         if (px + aw < 0 || px - aw > w || py + ah < 0 || py - ah > h) continue;
         ctx.globalAlpha = horizonAlpha(it.z);
         ctx.drawImage(sprite, Math.round(px - aw * 0.5), Math.round(py - ah * 0.5), aw, ah);
       }
       ctx.globalAlpha = 1;
-    } else if (settings.mode === "mystify") {
+    } else if (s.mode === "mystify") {
+      const polys = DENSITY_POLYS[s.density] || 2;
       const tNow = elapsed * 3.1;
-      const step = 0.11;
+      const step = 0.09;
       ctx.lineJoin = "miter";
-      for (let pIdx = 0; pIdx < dens.polys; pIdx++) {
+      for (let pIdx = 0; pIdx < polys; pIdx++) {
         const verts = mystifyPolys[pIdx];
         const colors = pal.mystify[pIdx % pal.mystify.length];
-        const strokeGroup = (indices, color, lw) => {
-          ctx.strokeStyle = color;
-          ctx.lineWidth = lw;
+        const strokeEcho = (indices, color, lw) => {
+          ctx.strokeStyle = color; ctx.lineWidth = lw;
           ctx.beginPath();
           for (const e of indices) {
-            const t = tNow - e * step;
+            const tt = tNow - e * step;
             for (let v = 0; v < verts.length; v++) {
               const pt = verts[v];
-              const vx = tri(pt.x0 + pt.vx * t) * w, vy = tri(pt.y0 + pt.vy * t) * h;
+              const vx = tri(pt.x0 + pt.vx * tt) * w, vy = tri(pt.y0 + pt.vy * tt) * h;
               v === 0 ? ctx.moveTo(vx, vy) : ctx.lineTo(vx, vy);
             }
             ctx.closePath();
           }
           ctx.stroke();
         };
-        strokeGroup([6, 5, 4], colors.tail, 1.4);
-        strokeGroup([3, 2, 1], colors.mid, 1.9);
-        strokeGroup([0], colors.lead, 2.5);
+        strokeEcho([9,8,7,6,5], colors.tail, 1.0);
+        strokeEcho([4,3,2,1], colors.mid, 1.2);
+        strokeEcho([0], colors.lead, 1.4);
       }
-    } else if (window.StarfieldClassicsHD && window.StarfieldClassicsHD.draw(settings.mode, ctx, w, h, elapsed, settings.palette)) {
-      // Rendered by high-fidelity ImageData / shader-style module
+    } else if (window.StarfieldClassicsHD && window.StarfieldClassicsHD.draw(s.mode, ctx, w, h, elapsed, s.palette)) {
+      // Drawn by high-fidelity module
     } else if (window.StarfieldRetroModes) {
-      window.StarfieldRetroModes.draw(settings.mode, ctx, w, h, elapsed, settings.palette, formatClock(new Date()));
+      window.StarfieldRetroModes.draw(s.mode, ctx, w, h, elapsed, s.palette, s.useTime ? formatClock() : "");
+    }
+  }
+
+  function renderActiveTarget() {
+    const s = draft;
+    const textLabel = s.useTime ? formatClock() : "Starfield";
+    const wantGL = WIN95_GL_IDS.has(s.mode);
+
+    if (inPreview) {
+      const useGL = wantGL && fullGL && fullGL.isSupported();
+      fullGLCanvas.hidden = !useGL;
+      full2DCanvas.hidden = useGL;
+      if (useGL) {
+        fullGL.render(s.mode, elapsed, s.palette, textLabel);
+      } else {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        draw2D(full2DCtx, full2DCanvas.width / dpr, full2DCanvas.height / dpr, s);
+      }
+    } else if (!windowMinimized) {
+      const useGL = wantGL && miniGL && miniGL.isSupported();
+      miniGLCanvas.hidden = !useGL;
+      mini2DCanvas.hidden = useGL;
+      if (useGL) {
+        miniGL.render(s.mode, elapsed, s.palette, textLabel);
+      } else {
+        const mr = miniScreen.getBoundingClientRect();
+        if (mr.width > 0 && mr.height > 0) draw2D(mini2DCtx, mr.width, mr.height, s);
+      }
     }
   }
 
   function tick(ts) {
     rafId = 0;
-    if (settings.paused || document.hidden || skippedByVisibility) return;
-    const target = Number(settings.speed) || 1.0;
-    const desired = reduceMotion ? Math.min(target, 0.35) : target;
+    if (document.hidden) return;
     if (lastTs) {
       const dt = Math.min((ts - lastTs) / 1000, 0.1);
-      activeSpeed += (desired - activeSpeed) * Math.min(1, dt * 7.5);
-      elapsed += dt * activeSpeed * 0.22;
-    } else {
-      activeSpeed = desired;
+      const base = SPEED_MAP[draft.speedStep] || 1.0;
+      const spd = reduceMotionQuery.matches ? Math.min(base, 0.35) : base;
+      elapsed += dt * spd * 0.22;
     }
     lastTs = ts;
-    renderFrame();
+    renderActiveTarget();
     rafId = window.requestAnimationFrame(tick);
   }
 
   function startLoop() {
-    if (!rafId && !settings.paused && !document.hidden && !skippedByVisibility) {
+    if (!rafId && !document.hidden) {
       lastTs = 0;
       rafId = window.requestAnimationFrame(tick);
     }
@@ -682,119 +446,150 @@
     }
   }
 
-  // Controls wiring
-  populateSelect(optPack, PACKS);
-  populateSelect(optPalette, Object.entries(PALETTES).map(([id, p]) => ({ id, label: p.name })));
-  populateSelect(optSpeed, SPEEDS);
-  populateSelect(optDensity, DENSITIES);
-  populateSelect(optClock, CLOCK_FORMATS);
-  populateSelect(optAutoCycle, AUTO_CYCLES);
+  function resetIdleTimer() {
+    window.clearTimeout(idleTimer);
+    if (inPreview) return;
+    const mins = Math.max(1, Math.min(99, Number(draft.waitMin) || 15));
+    idleTimer = window.setTimeout(() => {
+      if (!inPreview && !settingsDialog.open && !aboutDialog.open) enterPreview();
+    }, mins * 60 * 1000);
+  }
 
-  optPack.addEventListener("change", () => {
-    settings.pack = optPack.value;
-    const pool = packModes(settings.pack);
-    if (settings.pack !== "all" && !pool.some((m) => m.id === settings.mode)) {
-      settings.mode = pool[0].id;
-    }
-    saveSettings();
-    syncUI();
-  });
-  optEffect.addEventListener("change", () => { settings.mode = optEffect.value; saveSettings(); syncUI(); });
-  optPalette.addEventListener("change", () => { settings.palette = optPalette.value; saveSettings(); syncUI(); });
-  optSpeed.addEventListener("change", () => { settings.speed = optSpeed.value; saveSettings(); syncUI(); });
-  optDensity.addEventListener("change", () => { settings.density = optDensity.value; saveSettings(); syncUI(); });
-  optClock.addEventListener("change", () => { settings.clockFormat = optClock.value; saveSettings(); syncUI(); });
-  optAutoCycle.addEventListener("change", () => { settings.autoCycle = optAutoCycle.value; saveSettings(); syncUI(); });
-  optScanlines.addEventListener("click", () => { settings.scanlines = !settings.scanlines; saveSettings(); syncUI(); });
-  optMotion.addEventListener("click", togglePause);
+  function enterPreview() {
+    if (inPreview) return;
+    inPreview = true;
+    previewEnteredAt = performance.now();
+    window.clearTimeout(idleTimer);
+    previewStage.hidden = false;
+    resizeCanvases();
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  }
 
-  btnDone.addEventListener("click", acceptSetup);
-  btnCancel.addEventListener("click", cancelSetup);
-  btnReset.addEventListener("click", () => {
-    settings = { ...DEFAULTS };
-    saveSettings();
-    syncUI();
-    startLoop();
-  });
+  function exitPreview() {
+    if (!inPreview) return;
+    inPreview = false;
+    previewStage.hidden = true;
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    resizeCanvases();
+    resetIdleTimer();
+  }
 
-  setupBtn.addEventListener("click", openSetup);
-  pauseBtn.addEventListener("click", togglePause);
-  fsBtn.addEventListener("click", toggleFullscreen);
-
-  // Canvas click/double-click/swipe
-  let touchStartX = 0, touchStartY = 0;
-  [canvas, glCanvas].forEach((el) => {
-    el.addEventListener("click", () => {
-      if (!dialog.open) openSetup();
-    });
-    el.addEventListener("dblclick", () => {
-      if (!dialog.open) toggleFullscreen();
-    });
-    el.addEventListener("touchstart", (e) => {
-      touchStartX = e.touches[0].clientX;
-      touchStartY = e.touches[0].clientY;
-    }, { passive: true });
-    el.addEventListener("touchend", (e) => {
-      const dx = e.changedTouches[0].clientX - touchStartX;
-      const dy = e.changedTouches[0].clientY - touchStartY;
-      if (Math.hypot(dx, dy) > 48 && !dialog.open) {
-        dismissIntro();
-        if (Math.abs(dx) > Math.abs(dy)) stepMode(dx < 0 ? 1 : -1);
-        else stepSpeed(dy < 0 ? 1 : -1);
-      }
-    }, { passive: true });
-  });
-
-  // Keyboard shortcuts
+  // Authentic 1995 exit behavior: ANY mouse move, click, or keypress ends Preview immediately
+  // (small 350ms grace window so the click on "Preview" itself doesn't exit immediately)
+  window.addEventListener("mousemove", () => {
+    if (inPreview && performance.now() - previewEnteredAt > 350) exitPreview();
+    else resetIdleTimer();
+  }, { passive: true });
+  window.addEventListener("mousedown", () => {
+    if (inPreview && performance.now() - previewEnteredAt > 350) exitPreview();
+    else resetIdleTimer();
+  }, { passive: true });
   window.addEventListener("keydown", (e) => {
-    if (e.target.tagName === "SELECT") return;
-    if (dialog.open) {
-      if (e.key === "ArrowLeft" || e.key === "ArrowRight") return;
+    if (inPreview && performance.now() - previewEnteredAt > 350) {
+      e.preventDefault();
+      exitPreview();
+    } else {
+      resetIdleTimer();
     }
-    if (e.code === "Space") { e.preventDefault(); dismissIntro(); togglePause(); }
-    else if (e.key === "ArrowLeft" && !dialog.open) { dismissIntro(); stepMode(-1); }
-    else if (e.key === "ArrowRight" && !dialog.open) { dismissIntro(); stepMode(1); }
-    else if (e.key === "ArrowUp" && !dialog.open) { dismissIntro(); stepSpeed(1); }
-    else if (e.key === "ArrowDown" && !dialog.open) { dismissIntro(); stepSpeed(-1); }
-    else if ((e.key === "s" || e.key === "S") && !dialog.open) { openSetup(); }
-    else if (e.key === "f" || e.key === "F") { toggleFullscreen(); }
-    else if (e.key === "c" || e.key === "C") {
-      const idx = CLOCK_FORMATS.findIndex((x) => x.id === settings.clockFormat);
-      settings.clockFormat = CLOCK_FORMATS[(idx + 1) % CLOCK_FORMATS.length].id;
-      saveSettings(); syncUI();
-      showHud(`Clock ${CLOCK_FORMATS.find((x) => x.id === settings.clockFormat).label}`);
-    }
-    wakeUI();
+  });
+  window.addEventListener("touchstart", () => {
+    if (inPreview && performance.now() - previewEnteredAt > 350) exitPreview();
+    else resetIdleTimer();
+  }, { passive: true });
+
+  // Control wiring
+  optEffect.addEventListener("change", () => {
+    draft.mode = optEffect.value;
+    syncControls();
+    resetIdleTimer();
+  });
+  optWait.addEventListener("change", () => {
+    draft.waitMin = Math.max(1, Math.min(99, Number(optWait.value) || 15));
+    optWait.value = draft.waitMin;
+    resetIdleTimer();
   });
 
-  window.addEventListener("pointermove", wakeUI, { passive: true });
-  window.addEventListener("resize", resizeCanvas, { passive: true });
-  window.addEventListener("hashchange", () => {
-    settings = loadSettings();
-    syncUI();
+  btnPreview.addEventListener("click", (e) => {
+    e.stopPropagation();
+    enterPreview();
   });
-  document.addEventListener("fullscreenchange", syncUI);
+
+  btnSettings.addEventListener("click", () => {
+    subBackup = { ...draft };
+    syncControls();
+    settingsDialog.showModal();
+  });
+  btnSettingsOK.addEventListener("click", () => {
+    draft.palette = optPalette.value;
+    draft.density = optDensity.value;
+    draft.speedStep = Number(optSpeed.value) || 2;
+    draft.scanlines = optScanlines.checked;
+    draft.useTime = optUseTime.checked;
+    subBackup = null;
+    syncControls();
+    settingsDialog.close();
+  });
+  const cancelSettings = () => {
+    if (subBackup) { draft = { ...subBackup }; subBackup = null; syncControls(); }
+    settingsDialog.close();
+  };
+  btnSettingsCancel.addEventListener("click", cancelSettings);
+  btnSettingsClose.addEventListener("click", cancelSettings);
+  settingsDialog.addEventListener("cancel", (e) => { e.preventDefault(); cancelSettings(); });
+
+  btnApply.addEventListener("click", () => {
+    applied = { ...draft };
+    saveSettings(applied);
+    resetIdleTimer();
+  });
+  btnOK.addEventListener("click", () => {
+    applied = { ...draft };
+    saveSettings(applied);
+    enterPreview();
+  });
+  btnCancel.addEventListener("click", () => {
+    draft = { ...applied };
+    syncControls();
+  });
+
+  btnHelp.addEventListener("click", () => aboutDialog.showModal());
+  btnAboutOK.addEventListener("click", () => aboutDialog.close());
+  btnAboutClose.addEventListener("click", () => aboutDialog.close());
+
+  function restoreWindow() {
+    windowMinimized = false;
+    displayWin.hidden = false;
+    taskDisplay.classList.add("is-active");
+    resizeCanvases();
+  }
+  btnCloseWin.addEventListener("click", () => {
+    windowMinimized = true;
+    displayWin.hidden = true;
+    taskDisplay.classList.remove("is-active");
+  });
+  taskDisplay.addEventListener("click", restoreWindow);
+  iconDisplay.addEventListener("click", restoreWindow);
+  btnStart.addEventListener("click", () => aboutDialog.showModal());
+
+  window.addEventListener("resize", resizeCanvases, { passive: true });
+  window.addEventListener("hashchange", () => {
+    const next = loadSettings();
+    draft = { ...next };
+    applied = { ...next };
+    syncControls();
+  });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) stopLoop();
     else startLoop();
-    updateWakeLock();
   });
-  stage.addEventListener("contentvisibilityautostatechange", (event) => {
-    skippedByVisibility = Boolean(event.skipped);
-    if (skippedByVisibility) stopLoop();
-    else startLoop();
-  });
-  reduceMotionQuery.addEventListener("change", (event) => {
-    reduceMotion = event.matches;
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement && inPreview) exitPreview();
   });
 
-  // Auto-hide intro after 3.2s
-  window.setTimeout(dismissIntro, 3200);
-  window.setInterval(updateClock, 15000);
-
-  syncUI();
-  resizeCanvas();
-  wakeUI();
-  updateWakeLock();
+  updateTrayClock();
+  window.setInterval(updateTrayClock, 15000);
+  syncControls();
+  resizeCanvases();
+  resetIdleTimer();
   startLoop();
 })();

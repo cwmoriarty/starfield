@@ -2,13 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#000000">
-  <title>Starfield — 59 Classic CRT &amp; Win95 3D Screensavers</title>
-  <meta name="description" content="Full-screen web version of StarfieldTV featuring 59 retro screensavers: Starfield, Warp Drive, Flying Apples, Mystify, all 5 Windows 95 OpenGL 3D screensavers, and 50 1991–1998 classics.">
-  <meta property="og:title" content="Starfield — Classic CRT Screensavers">
-  <meta property="og:description" content="59 retro CRT and Windows 95 OpenGL 3D screensavers right in your browser. Zero ads, zero tracking.">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Display Properties</title>
+  <meta name="description" content="59 classic 1991–1998 and Windows 95 OpenGL 3D screensavers inside a period-correct Windows 95 Display Properties interface.">
+  <meta property="og:title" content="Starfield — Display Properties (1995)">
+  <meta property="og:description" content="Authentic Windows 95 Screen Saver control panel with 59 classic screensavers and real-time WebGL 3D previews.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://starfield.cwmoriarty.com/">
   <meta property="og:image" content="https://starfield.cwmoriarty.com/assets/icon-256.png">
@@ -19,99 +18,198 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <main id="stage" class="stage" aria-label="Starfield screensaver canvas">
-    <canvas id="gl-canvas" aria-hidden="true" hidden></canvas>
-    <canvas id="crt-canvas" aria-hidden="true"></canvas>
-    <div id="scanlines-overlay" class="scanlines-overlay" aria-hidden="true" hidden></div>
-
-    <div id="clock-overlay" class="clock-overlay" aria-live="off" hidden>12:00 PM</div>
-
-    <div id="intro-overlay" class="intro-overlay" aria-hidden="true">
-      <div class="intro-wordmark">STARFIELD.EXE</div>
-      <div class="intro-sub">Click or press <kbd>S</kbd> for Setup &middot; <kbd>←</kbd><kbd>→</kbd> Effect &middot; <kbd>Space</kbd> Pause &middot; <kbd>F</kbd> Fullscreen</div>
+  <!-- Classic Windows 95 Teal Desktop -->
+  <div id="desktop" class="desktop">
+    <!-- Classic Desktop Icons -->
+    <div class="desktop-icons" aria-hidden="true">
+      <div class="desk-icon">
+        <div class="desk-glyph glyph-pc"></div>
+        <span>My Computer</span>
+      </div>
+      <div class="desk-icon">
+        <div class="desk-glyph glyph-bin"></div>
+        <span>Recycle Bin</span>
+      </div>
+      <button type="button" id="icon-display" class="desk-icon desk-icon-btn" title="Open Display Properties">
+        <div class="desk-glyph glyph-crt"></div>
+        <span>Screen Savers</span>
+      </button>
     </div>
 
-    <div id="hud" class="hud" aria-live="polite" hidden></div>
-
-    <div id="corner-bar" class="corner-bar" role="toolbar" aria-label="Screensaver controls">
-      <button type="button" id="btn-setup" class="bar-btn">Setup</button>
-      <button type="button" id="btn-pause" class="bar-btn">Pause</button>
-      <button type="button" id="btn-fullscreen" class="bar-btn">Fullscreen</button>
-    </div>
-  </main>
-
-  <!-- Native modal dialog with declarative closedby="any" + JS light-dismiss fallback -->
-  <dialog id="setup-dialog" class="setup-dialog" closedby="any" aria-labelledby="setup-title">
-    <div class="setup-window">
-      <header class="setup-titlebar">
-        <h1 id="setup-title" class="setup-title">STARFIELD.EXE</h1>
-        <span class="setup-subtitle">Setup</span>
+    <!-- Display Properties Window (desk.cpl) -->
+    <main id="display-dialog" class="win95-window" role="dialog" aria-labelledby="win-title">
+      <header class="win95-titlebar">
+        <h1 id="win-title" class="win95-title">Display Properties</h1>
+        <div class="win95-caption-btns">
+          <button type="button" id="btn-help" class="win95-cap-btn" aria-label="About">?</button>
+          <button type="button" id="btn-close-win" class="win95-cap-btn" aria-label="Minimize">×</button>
+        </div>
       </header>
 
-      <div class="setup-rows">
-        <label class="setup-row" for="opt-pack">
-          <span>Pack</span>
-          <select id="opt-pack" class="setup-select"></select>
-        </label>
+      <div class="win95-body">
+        <!-- Classic Win95 Property Sheet Tabs -->
+        <div class="win95-tabs" role="tablist" aria-label="Display Properties tabs">
+          <span class="win95-tab is-disabled" role="tab" aria-disabled="true">Background</span>
+          <span class="win95-tab is-active" role="tab" aria-selected="true">Screen Saver</span>
+          <span class="win95-tab is-disabled" role="tab" aria-disabled="true">Appearance</span>
+          <span class="win95-tab is-disabled" role="tab" aria-disabled="true">Settings</span>
+        </div>
 
-        <label class="setup-row" for="opt-effect">
-          <span>Effect</span>
-          <select id="opt-effect" class="setup-select"></select>
-        </label>
+        <div class="win95-tab-page" role="tabpanel">
+          <!-- Classic Beige 4:3 CRT Monitor Mockup with Live Miniature Preview -->
+          <div class="monitor-wrap">
+            <div class="monitor-shell">
+              <div class="monitor-bezel">
+                <div class="monitor-screen" id="mini-screen">
+                  <canvas id="mini-gl-canvas" hidden></canvas>
+                  <canvas id="mini-2d-canvas"></canvas>
+                  <div id="mini-scanlines" class="scanlines-layer" hidden></div>
+                </div>
+              </div>
+              <div class="monitor-chin">
+                <span class="monitor-badge"></span>
+                <span class="monitor-led"></span>
+              </div>
+            </div>
+            <div class="monitor-neck"></div>
+            <div class="monitor-base"></div>
+          </div>
 
-        <label class="setup-row" for="opt-palette">
-          <span>Palette</span>
-          <select id="opt-palette" class="setup-select"></select>
-        </label>
+          <!-- Classic Screen Saver Group Box -->
+          <fieldset class="win95-group">
+            <legend>Screen Saver</legend>
+            <div class="saver-row">
+              <select id="opt-effect" class="win95-select" aria-label="Screen Saver"></select>
+              <button type="button" id="btn-settings" class="win95-btn">Settings...</button>
+              <button type="button" id="btn-preview" class="win95-btn">Preview</button>
+            </div>
+            <div class="wait-row">
+              <label for="opt-wait">Wait:</label>
+              <input id="opt-wait" type="number" class="win95-input win95-wait" min="1" max="99" value="15">
+              <span>minutes</span>
+            </div>
+          </fieldset>
 
-        <label class="setup-row" for="opt-speed">
-          <span>Speed</span>
-          <select id="opt-speed" class="setup-select"></select>
-        </label>
+          <!-- Classic Energy Saving Decorative/Static Note matching Win95 -->
+          <fieldset class="win95-group energy-group">
+            <legend>Display</legend>
+            <div class="energy-row">
+              <div class="energy-icon" aria-hidden="true"></div>
+              <p class="energy-text">
+                Select a screen saver from the list above, or click <strong>Preview</strong> to run it full screen. Move the mouse or press any key to return.
+              </p>
+            </div>
+          </fieldset>
+        </div>
 
-        <label class="setup-row" for="opt-density">
-          <span>Density</span>
-          <select id="opt-density" class="setup-select"></select>
-        </label>
-
-        <button type="button" id="opt-scanlines" class="setup-row setup-toggle" aria-pressed="false">
-          <span>Scanlines</span>
-          <span class="setup-value">Off</span>
-        </button>
-
-        <label class="setup-row" for="opt-clock">
-          <span>Clock</span>
-          <select id="opt-clock" class="setup-select"></select>
-        </label>
-
-        <label class="setup-row" for="opt-autocycle">
-          <span>Auto-Cycle</span>
-          <select id="opt-autocycle" class="setup-select"></select>
-        </label>
-
-        <button type="button" id="opt-motion" class="setup-row setup-toggle">
-          <span>Motion</span>
-          <span class="setup-value">Running</span>
-        </button>
+        <!-- Bottom-right OK / Cancel / Apply Buttons -->
+        <footer class="win95-footer">
+          <button type="button" id="btn-ok" class="win95-btn win95-btn-default">OK</button>
+          <button type="button" id="btn-cancel" class="win95-btn">Cancel</button>
+          <button type="button" id="btn-apply" class="win95-btn">Apply</button>
+        </footer>
       </div>
+    </main>
 
-      <div class="setup-divider"></div>
+    <!-- Classic Windows 95 Taskbar -->
+    <footer class="taskbar" aria-label="Taskbar">
+      <button type="button" id="btn-start" class="start-btn">
+        <span class="start-flag" aria-hidden="true"></span>
+        <span>Start</span>
+      </button>
+      <div class="task-divider"></div>
+      <button type="button" id="task-display" class="task-btn is-active">Display Properties</button>
+      <div class="tray" aria-label="System clock">
+        <span id="tray-clock">12:00 AM</span>
+      </div>
+    </footer>
+  </div>
 
-      <footer class="setup-footer">
-        <p class="setup-legend">←→ Effect &middot; ↑↓ Speed &middot; Space Pause &middot; F Fullscreen &middot; Esc Revert</p>
-        <div class="setup-actions">
-          <button type="button" id="btn-done" class="setup-btn setup-btn-default">Done</button>
-          <button type="button" id="btn-cancel" class="setup-btn">Cancel</button>
-          <button type="button" id="btn-reset" class="setup-btn">Reset</button>
+  <!-- Nested Classic Win95 Screen Saver Settings Dialog -->
+  <dialog id="settings-dialog" class="win95-modal" aria-labelledby="settings-title">
+    <div class="win95-window win95-window-sub">
+      <header class="win95-titlebar">
+        <h2 id="settings-title" class="win95-title">Screen Saver Setup</h2>
+        <div class="win95-caption-btns">
+          <button type="button" id="btn-settings-close" class="win95-cap-btn" aria-label="Close">×</button>
         </div>
-        <div class="setup-links">
-          <a href="https://starfieldtv.cwmoriarty.com/" rel="noopener">Get Apple &amp; Android apps</a>
-          <span aria-hidden="true">&middot;</span>
-          <a href="https://cwmoriarty.com/" rel="noopener">cwmoriarty.com</a>
-        </div>
-      </footer>
+      </header>
+      <div class="win95-body">
+        <fieldset class="win95-group">
+          <legend>Display</legend>
+          <div class="sub-field">
+            <label for="opt-palette">Color palette:</label>
+            <select id="opt-palette" class="win95-select"></select>
+          </div>
+          <div class="sub-field">
+            <label for="opt-density">Density:</label>
+            <select id="opt-density" class="win95-select">
+              <option value="low">Low</option>
+              <option value="normal" selected>Normal</option>
+              <option value="high">High</option>
+            </select>
+          </div>
+          <div class="sub-field">
+            <label for="opt-speed">Warp speed:</label>
+            <div class="slider-wrap">
+              <span>Slow</span>
+              <input id="opt-speed" type="range" min="1" max="4" step="1" value="2" class="win95-range">
+              <span>Fast</span>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="win95-group">
+          <legend>Options</legend>
+          <label class="win95-check">
+            <input type="checkbox" id="opt-scanlines">
+            <span>CRT scanlines</span>
+          </label>
+          <label class="win95-check">
+            <input type="checkbox" id="opt-usetime">
+            <span>Use current time in 3D Text / Marquee</span>
+          </label>
+        </fieldset>
+
+        <footer class="win95-footer">
+          <button type="button" id="btn-settings-ok" class="win95-btn win95-btn-default">OK</button>
+          <button type="button" id="btn-settings-cancel" class="win95-btn">Cancel</button>
+        </footer>
+      </div>
     </div>
   </dialog>
+
+  <!-- Nested Classic About Dialog -->
+  <dialog id="about-dialog" class="win95-modal" aria-labelledby="about-title">
+    <div class="win95-window win95-window-sub">
+      <header class="win95-titlebar">
+        <h2 id="about-title" class="win95-title">About Screen Savers</h2>
+        <div class="win95-caption-btns">
+          <button type="button" id="btn-about-close" class="win95-cap-btn" aria-label="Close">×</button>
+        </div>
+      </header>
+      <div class="win95-body">
+        <div class="about-content">
+          <div class="desk-glyph glyph-crt"></div>
+          <div>
+            <p class="about-name"><strong>Starfield Screen Saver Pack</strong></p>
+            <p class="about-meta">Version 1.1 (1991–1998 Edition)<br>59 screen savers incl. Win95 OpenGL 3D</p>
+            <p class="about-meta"><a href="https://starfieldtv.cwmoriarty.com/" rel="noopener">starfieldtv.cwmoriarty.com</a></p>
+          </div>
+        </div>
+        <footer class="win95-footer">
+          <button type="button" id="btn-about-ok" class="win95-btn win95-btn-default">OK</button>
+        </footer>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Authentic Full-Screen Pitch-Black Screen Saver Preview (no HUD, no buttons, no cursor) -->
+  <div id="preview-stage" class="preview-stage" hidden>
+    <canvas id="full-gl-canvas" hidden></canvas>
+    <canvas id="full-2d-canvas"></canvas>
+    <div id="full-scanlines" class="scanlines-layer" hidden></div>
+  </div>
 
   <script src="js/gl-win95.js"></script>
   <script src="js/classics-hd.js"></script>
