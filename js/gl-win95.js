@@ -36,14 +36,18 @@
         1
       ]);
     },
-    mul(a, b) {
-      const o = new Float32Array(16);
+    mulInto(out, a, b) {
       for (let c = 0; c < 4; c++) {
-        for (let r = 0; r < 4; r++) {
-          o[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
-        }
+        const b0 = b[c*4], b1 = b[c*4+1], b2 = b[c*4+2], b3 = b[c*4+3];
+        out[c*4]   = a[0]*b0 + a[4]*b1 + a[8]*b2  + a[12]*b3;
+        out[c*4+1] = a[1]*b0 + a[5]*b1 + a[9]*b2  + a[13]*b3;
+        out[c*4+2] = a[2]*b0 + a[6]*b1 + a[10]*b2 + a[14]*b3;
+        out[c*4+3] = a[3]*b0 + a[7]*b1 + a[11]*b2 + a[15]*b3;
       }
-      return o;
+      return out;
+    },
+    mul(a, b) {
+      return m4.mulInto(new Float32Array(16), a, b);
     },
     translate(x, y, z) {
       const o = m4.identity(); o[12] = x; o[13] = y; o[14] = z; return o;
@@ -245,6 +249,22 @@
     return m;
   }
 
+  function bindMeshAttribs(gl, loc, mesh) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.pos);
+    gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(loc.aPos);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.norm);
+    gl.vertexAttribPointer(loc.aNorm, 3, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(loc.aNorm);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.uv);
+    gl.vertexAttribPointer(loc.aUV, 2, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(loc.aUV);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.col);
+    gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(loc.aCol);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.idx);
+  }
+
   function bindAndDraw(gl, loc, mesh, model, color, opts = {}) {
     gl.uniformMatrix4fv(loc.uModel, false, model);
     gl.uniform3fv(loc.uColor, color);
@@ -260,19 +280,7 @@
       gl.bindTexture(gl.TEXTURE_2D, opts.tex);
       gl.uniform1i(loc.uTex, 0);
     }
-    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.pos);
-    gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, 0, 0);
-    gl.enableVertexAttribArray(loc.aPos);
-    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.norm);
-    gl.vertexAttribPointer(loc.aNorm, 3, gl.FLOAT, false, 0, 0);
-    gl.enableVertexAttribArray(loc.aNorm);
-    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.uv);
-    gl.vertexAttribPointer(loc.aUV, 2, gl.FLOAT, false, 0, 0);
-    gl.enableVertexAttribArray(loc.aUV);
-    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.col);
-    gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, 0, 0);
-    gl.enableVertexAttribArray(loc.aCol);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.idx);
+    bindMeshAttribs(gl, loc, mesh);
     gl.drawElements(gl.TRIANGLES, mesh.count, mesh.idxType, 0);
   }
 
@@ -722,8 +730,8 @@
       occ.add(key(cx, cy, cz));
       let dir = Math.floor(r() * 6);
       const colorIdx = run % 8;
-      // Starting cap ball
-      items.push({ kind: "ball", pos: world(cx, cy, cz), colorIdx });
+      if (run === 0) items.push({ kind: "ball", pos: world(cx, cy, cz), colorIdx, model: m4.translate(...world(cx, cy, cz)) });
+      else items.push({ kind: "ball", pos: world(cx, cy, cz), colorIdx, model: m4.translate(...world(cx, cy, cz)) });
 
       for (let step = 0; step < 36; step++) {
         const wantStraight = r() < 0.64;
@@ -743,10 +751,23 @@
             if (step > 0 && c !== dir) {
               const isPot = teapots < 3 && r() < 0.10;
               if (isPot) teapots++;
-              items.push({ kind: isPot ? "teapot" : "ball", pos: world(cx, cy, cz), colorIdx, rot: r() * Math.PI * 2 });
+              const wp = world(cx, cy, cz);
+              const rot = r() * Math.PI * 2;
+              items.push({
+                kind: isPot ? "teapot" : "ball",
+                pos: wp,
+                colorIdx,
+                rot,
+                model: m4.translate(wp[0], wp[1], wp[2])
+              });
             }
             const a = world(cx, cy, cz), b = world(nx, ny, nz);
-            items.push({ kind: "pipe", a, b, dir: dirs[c], colorIdx });
+            const align = m4.fromAlignY(dirs[c][0], dirs[c][1], dirs[c][2]);
+            items.push({
+              kind: "pipe",
+              a, b, dir: dirs[c], colorIdx,
+              baseModel: m4.mul(m4.translate(a[0], a[1], a[2]), align)
+            });
             occ.add(key(nx, ny, nz));
             cx = nx; cy = ny; cz = nz; dir = c;
             moved = true;
@@ -755,7 +776,8 @@
         }
         if (!moved) break;
       }
-      items.push({ kind: "ball", pos: world(cx, cy, cz), colorIdx });
+      const endPos = world(cx, cy, cz);
+      items.push({ kind: "ball", pos: endPos, colorIdx, model: m4.translate(endPos[0], endPos[1], endPos[2]) });
     }
     return items;
   }
@@ -799,12 +821,18 @@
       this.textCacheKey = "";
       this.textMesh = null;
 
-      // Dynamic buffers for FlowerBox & Waving Flag
+      // Dynamic buffers & preallocated typed scratch arrays (zero GC churn per frame)
       this.dynPos = gl.createBuffer();
       this.dynNorm = gl.createBuffer();
       this.dynUV = gl.createBuffer();
       this.dynCol = gl.createBuffer();
       this.dynIdx = gl.createBuffer();
+      this.tmpMat = new Float32Array(16);
+      this.tmpMat2 = new Float32Array(16);
+      this.tmpCenter = new Float32Array(3);
+      this.tmpCam = new Float32Array(3);
+      this.tmpScale = new Float32Array(16);
+      this.tmpScale[0] = 1; this.tmpScale[5] = 1; this.tmpScale[10] = 1; this.tmpScale[15] = 1;
 
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
@@ -852,7 +880,7 @@
     renderPipes(t, pal) {
       const gl = this.gl;
       const total = this.pipes.length;
-      const prefill = Math.min(total, 95);
+      const prefill = Math.min(total, 115);
       const span = Math.max(20, total - prefill);
       const growRate = 28.0; // brisk authentic Win95 pipe build rate
       const period = span + 32;
@@ -865,45 +893,95 @@
       const visCount = Math.min(this.pipes.length, prefill + Math.max(1, Math.floor(cursor)));
       const tipFrac = Math.min(1, cursor - Math.floor(cursor));
 
-      // Compute bounding midpoint of visible pipes so the lattice stays centered in frame
-      let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minZ = 1e9, maxZ = -1e9;
+      // Center on visible pipe centroid so visual mass stays centered in frame
+      let sumX = 0, sumY = 0, sumZ = 0, nPts = 0;
       for (let i = 0; i < visCount; i++) {
         const it = this.pipes[i];
-        const pts = it.kind === "pipe" ? [it.a, it.b] : [it.pos];
-        for (const p of pts) {
-          if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0];
-          if (p[1] < minY) minY = p[1]; if (p[1] > maxY) maxY = p[1];
-          if (p[2] < minZ) minZ = p[2]; if (p[2] > maxZ) maxZ = p[2];
+        if (it.kind === "pipe") {
+          sumX += it.a[0] + it.b[0]; sumY += it.a[1] + it.b[1]; sumZ += it.a[2] + it.b[2];
+          nPts += 2;
+        } else {
+          sumX += it.pos[0]; sumY += it.pos[1]; sumZ += it.pos[2];
+          nPts += 1;
         }
       }
-      const center = isFinite(minX) ? [(minX + maxX) * 0.5, (minY + maxY) * 0.5, (minZ + maxZ) * 0.5] : [0, 0, 0];
 
-      // Fixed slightly elevated camera scaled smoothly for aspect ratio so pipes fill the room
+      // Authentic Win95 sspipes.scr: fixed slightly angled camera looking straight into the room
       const aspect = this.aspect || 1.6;
-      const dist = Math.max(12.2, 13.8 / Math.max(0.7, Math.min(1.15, aspect)));
-      const camYaw = 0.42 + Math.sin(t * 0.25) * 0.28;
-      const cam = [center[0] + Math.sin(camYaw) * dist, center[1] + 2.8 + Math.cos(t * 0.2) * 0.8, center[2] + Math.cos(camYaw) * dist];
-      gl.uniformMatrix4fv(this.loc.uView, false, m4.lookAt(cam, center, [0, 1, 0]));
-      gl.uniform3fv(this.loc.uCamPos, cam);
-      gl.uniform3fv(this.loc.uLightPos, [9, 13, 12]);
-      gl.uniform3fv(this.loc.uLight2Pos, [-10, -3, 8]);
-      gl.uniform1f(this.loc.uFogDensity, 0.024);
+      const dist = Math.max(11.6, 13.0 / Math.max(0.7, Math.min(1.15, aspect)));
+      const camYaw = 0.44;
+      const c = this.tmpCenter;
+      if (nPts > 0) {
+        c[0] = sumX / nPts;
+        c[1] = sumY / nPts;
+        c[2] = sumZ / nPts;
+      } else {
+        c[0] = 0; c[1] = 0; c[2] = 0;
+      }
+      const cam = this.tmpCam;
+      cam[0] = c[0] + Math.sin(camYaw) * dist;
+      cam[1] = c[1] + 2.6;
+      cam[2] = c[2] + Math.cos(camYaw) * dist;
 
+      gl.uniformMatrix4fv(this.loc.uView, false, m4.lookAt(cam, c, [0, 1, 0]));
+      gl.uniform3fv(this.loc.uCamPos, cam);
+      gl.uniform3f(this.loc.uLightPos, 9, 13, 12);
+      gl.uniform3f(this.loc.uLight2Pos, -10, -3, 8);
+      gl.uniform1f(this.loc.uFogDensity, 0.020);
+      gl.uniform1f(this.loc.uUseVertColor, 0.0);
+      gl.uniform1f(this.loc.uUseTex, 0.0);
+      gl.uniform1f(this.loc.uAlpha, 1.0);
+
+      // Pass 1: Pipes (single attribute bind for ALL cylinder segments!)
+      gl.uniform1f(this.loc.uChrome, 0.0);
+      gl.uniform1f(this.loc.uShininess, 96.0);
+      gl.uniform1f(this.loc.uSpecStrength, 0.94);
+      gl.uniform1f(this.loc.uAmbient, 0.28);
+      bindMeshAttribs(gl, this.loc, this.cyl);
       for (let i = 0; i < visCount; i++) {
         const it = this.pipes[i];
+        if (it.kind !== "pipe") continue;
         const col = pal.pipes[it.colorIdx % pal.pipes.length];
-        if (it.kind === "ball") {
-          bindAndDraw(gl, this.loc, this.sphere, m4.translate(it.pos[0], it.pos[1], it.pos[2]), col, { shininess: 96, spec: 0.95, ambient: 0.28 });
-        } else if (it.kind === "teapot") {
-          const M = m4.mul(m4.translate(it.pos[0], it.pos[1], it.pos[2]), m4.mul(m4.rotY(it.rot + t * 0.4), m4.scale(0.95, 0.95, 0.95)));
-          bindAndDraw(gl, this.loc, this.teapot, M, col, { shininess: 120, spec: 1.0, ambient: 0.30, chrome: true });
+        gl.uniform3f(this.loc.uColor, col[0], col[1], col[2]);
+        if (i === visCount - 1) {
+          this.tmpScale[5] = Math.max(0.08, tipFrac);
+          m4.mulInto(this.tmpMat, it.baseModel, this.tmpScale);
+          gl.uniformMatrix4fv(this.loc.uModel, false, this.tmpMat);
         } else {
-          const grow = i === visCount - 1 ? Math.max(0.08, tipFrac) : 1.0;
-          const align = m4.fromAlignY(it.dir[0], it.dir[1], it.dir[2]);
-          const sc = m4.scale(1, grow, 1);
-          const M = m4.mul(m4.translate(it.a[0], it.a[1], it.a[2]), m4.mul(align, sc));
-          bindAndDraw(gl, this.loc, this.cyl, M, col, { shininess: 92, spec: 0.92, ambient: 0.28 });
+          gl.uniformMatrix4fv(this.loc.uModel, false, it.baseModel);
         }
+        gl.drawElements(gl.TRIANGLES, this.cyl.count, this.cyl.idxType, 0);
+      }
+
+      // Pass 2: Spherical elbow joints (single attribute bind!)
+      gl.uniform1f(this.loc.uShininess, 108.0);
+      bindMeshAttribs(gl, this.loc, this.sphere);
+      for (let i = 0; i < visCount; i++) {
+        const it = this.pipes[i];
+        if (it.kind !== "ball") continue;
+        const col = pal.pipes[it.colorIdx % pal.pipes.length];
+        gl.uniform3f(this.loc.uColor, col[0], col[1], col[2]);
+        gl.uniformMatrix4fv(this.loc.uModel, false, it.model);
+        gl.drawElements(gl.TRIANGLES, this.sphere.count, this.sphere.idxType, 0);
+      }
+
+      // Pass 3: Classic chrome Utah teapot Easter eggs (single attribute bind!)
+      gl.uniform1f(this.loc.uChrome, 1.0);
+      gl.uniform1f(this.loc.uShininess, 128.0);
+      gl.uniform1f(this.loc.uSpecStrength, 1.0);
+      bindMeshAttribs(gl, this.loc, this.teapot);
+      for (let i = 0; i < visCount; i++) {
+        const it = this.pipes[i];
+        if (it.kind !== "teapot") continue;
+        const col = pal.pipes[it.colorIdx % pal.pipes.length];
+        gl.uniform3f(this.loc.uColor, col[0], col[1], col[2]);
+        const ry = m4.rotY(it.rot + t * 0.4);
+        this.tmpScale[0] = 0.95; this.tmpScale[5] = 0.95; this.tmpScale[10] = 0.95;
+        m4.mulInto(this.tmpMat2, ry, this.tmpScale);
+        m4.mulInto(this.tmpMat, it.model, this.tmpMat2);
+        this.tmpScale[0] = 1; this.tmpScale[5] = 1; this.tmpScale[10] = 1;
+        gl.uniformMatrix4fv(this.loc.uModel, false, this.tmpMat);
+        gl.drawElements(gl.TRIANGLES, this.teapot.count, this.teapot.idxType, 0);
       }
     }
 
@@ -1084,28 +1162,47 @@
         gl.uniform1i(this.loc.uTex, 0);
       }
 
+      const vCount = pos.length / 3;
+      const needPos = pos.length;
+      const needUV = vCount * 2;
+      if (!this._dynPosArr || this._dynPosArr.length < needPos) {
+        this._dynPosArr = new Float32Array(needPos);
+        this._dynNormArr = new Float32Array(needPos);
+        this._dynColArr = new Float32Array(needPos);
+        this._dynColArr.fill(1);
+        this._dynUVArr = new Float32Array(needUV);
+      }
+      if (!this._dynIdxArr || this._dynIdxArr.length < idx.length) {
+        this._dynIdxArr = new Uint16Array(idx.length);
+      }
+      this._dynPosArr.set(pos);
+      this._dynNormArr.set(norm);
+      if (uv) this._dynUVArr.set(uv);
+      if (col) this._dynColArr.set(col);
+      this._dynIdxArr.set(idx);
+
       gl.bindBuffer(gl.ARRAY_BUFFER, this.dynPos);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, this._dynPosArr.subarray(0, needPos), gl.DYNAMIC_DRAW);
       gl.vertexAttribPointer(this.loc.aPos, 3, gl.FLOAT, false, 0, 0);
       gl.enableVertexAttribArray(this.loc.aPos);
 
       gl.bindBuffer(gl.ARRAY_BUFFER, this.dynNorm);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(norm), gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, this._dynNormArr.subarray(0, needPos), gl.DYNAMIC_DRAW);
       gl.vertexAttribPointer(this.loc.aNorm, 3, gl.FLOAT, false, 0, 0);
       gl.enableVertexAttribArray(this.loc.aNorm);
 
       gl.bindBuffer(gl.ARRAY_BUFFER, this.dynUV);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(uv || new Array((pos.length / 3) * 2).fill(0)), gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, this._dynUVArr.subarray(0, needUV), gl.DYNAMIC_DRAW);
       gl.vertexAttribPointer(this.loc.aUV, 2, gl.FLOAT, false, 0, 0);
       gl.enableVertexAttribArray(this.loc.aUV);
 
       gl.bindBuffer(gl.ARRAY_BUFFER, this.dynCol);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(col || new Array(pos.length).fill(1)), gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, this._dynColArr.subarray(0, needPos), gl.DYNAMIC_DRAW);
       gl.vertexAttribPointer(this.loc.aCol, 3, gl.FLOAT, false, 0, 0);
       gl.enableVertexAttribArray(this.loc.aCol);
 
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.dynIdx);
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this._dynIdxArr.subarray(0, idx.length), gl.DYNAMIC_DRAW);
       gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_SHORT, 0);
     }
   }

@@ -155,6 +155,8 @@
 
   const optEffect = document.getElementById("opt-effect");
   const optWait = document.getElementById("opt-wait");
+  const btnWaitUp = document.getElementById("btn-wait-up");
+  const btnWaitDown = document.getElementById("btn-wait-down");
   const btnSettings = document.getElementById("btn-settings");
   const btnPreview = document.getElementById("btn-preview");
   const btnOK = document.getElementById("btn-ok");
@@ -226,6 +228,12 @@
   let rafId = 0;
   let idleTimer = 0;
   let windowMinimized = false;
+  let miniW = 212;
+  let miniH = 152;
+  let fullW = window.innerWidth;
+  let fullH = window.innerHeight;
+  let lastFullGL = null;
+  let lastMiniGL = null;
   const reduceMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   // Populate dropdowns
@@ -268,22 +276,30 @@
   }
 
   function resizeCanvases() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    // Mini monitor canvas
+    const dpr2D = Math.min(window.devicePixelRatio || 1, 2);
+    const dprGL = Math.min(window.devicePixelRatio || 1, 1.5);
+    // Mini monitor canvas (cached so zero layout reflow inside rAF!)
     const mr = miniScreen.getBoundingClientRect();
     if (mr.width > 0 && mr.height > 0) {
-      mini2DCanvas.width = Math.round(mr.width * dpr);
-      mini2DCanvas.height = Math.round(mr.height * dpr);
-      mini2DCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (miniGL && miniGL.isSupported()) miniGL.resize(mr.width, mr.height, dpr);
+      miniW = mr.width;
+      miniH = mr.height;
+      mini2DCanvas.width = Math.round(miniW * dpr2D);
+      mini2DCanvas.height = Math.round(miniH * dpr2D);
+      mini2DCtx.setTransform(dpr2D, 0, 0, dpr2D, 0, 0);
+      if (miniGL && miniGL.isSupported()) miniGL.resize(miniW, miniH, dprGL);
     }
     // Full preview canvas
-    const fw = window.innerWidth, fh = window.innerHeight;
-    full2DCanvas.width = Math.round(fw * dpr);
-    full2DCanvas.height = Math.round(fh * dpr);
-    full2DCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (fullGL && fullGL.isSupported()) fullGL.resize(fw, fh, dpr);
+    fullW = window.innerWidth;
+    fullH = window.innerHeight;
+    full2DCanvas.width = Math.round(fullW * dpr2D);
+    full2DCanvas.height = Math.round(fullH * dpr2D);
+    full2DCtx.setTransform(dpr2D, 0, 0, dpr2D, 0, 0);
+    if (fullGL && fullGL.isSupported()) fullGL.resize(fullW, fullH, dprGL);
   }
+
+  // Preallocated scratch buckets (zero per-frame allocations)
+  const starBuckets = [[], [], [], []];
+  const warpBuckets = [[], [], [], []];
 
   function draw2D(ctx, w, h, s) {
     const pal = PALETTES[s.palette];
@@ -294,35 +310,32 @@
     ctx.fillRect(0, 0, w, h);
 
     if (s.mode === "starfield") {
+      // Authentic Win95 ssstars.scr: crisp white square pixels (1x1 -> 4x4) on pure #000
       const count = DENSITY_STARS[s.density] || 360;
-      const tiers = [
-        { c: pal.starHorizon, a: [] },
-        { c: pal.starFar, a: [] },
-        { c: pal.starMid, a: [] },
-        { c: pal.starNear, a: [] }
-      ];
-      const dotScale = w < 320 ? 0.65 : 1.0;
+      starBuckets[0].length = 0; starBuckets[1].length = 0; starBuckets[2].length = 0; starBuckets[3].length = 0;
+      const mini = w < 320;
       for (let i = 0; i < count; i++) {
         const st = stars[i];
         const z = Math.max(0.01, 1 - ((st.z0 + progress) % 1));
         const px = Math.floor(cx + st.x * sx / z), py = Math.floor(cy + st.y * sy / z);
-        if (px < -6 || px > w + 6 || py < -6 || py > h + 6) continue;
-        const sz = (z > 0.88 ? 1 : z > 0.68 ? 2 : z > 0.36 ? 3 : z < 0.16 ? 5 : 4) * dotScale;
-        tiers[z > 0.88 ? 0 : z > 0.68 ? 1 : z > 0.36 ? 2 : 3].a.push(px, py, Math.max(1, sz));
+        if (px < -4 || px > w + 4 || py < -4 || py > h + 4) continue;
+        const b = z > 0.72 ? 0 : z > 0.44 ? 1 : z > 0.22 ? 2 : 3;
+        starBuckets[b].push(px, py);
       }
-      for (const t of tiers) {
-        ctx.fillStyle = t.c;
-        for (let j = 0; j < t.a.length; j += 3) ctx.fillRect(t.a[j], t.a[j+1], t.a[j+2], t.a[j+2]);
+      const sizes = mini ? [1, 1, 2, 2] : [1, 2, 3, 4];
+      const cols = s.palette === "ega" || s.palette === "mono"
+        ? ["#c0c0c0", "#ffffff", "#ffffff", "#ffffff"]
+        : [pal.starMid, pal.starNear, pal.starNear, pal.starNear];
+      for (let b = 0; b < 4; b++) {
+        const arr = starBuckets[b];
+        const sz = sizes[b];
+        ctx.fillStyle = cols[b];
+        for (let j = 0; j < arr.length; j += 2) ctx.fillRect(arr[j], arr[j + 1], sz, sz);
       }
     } else if (s.mode === "warp") {
       const count = DENSITY_STARS[s.density] || 360;
       const trailDepth = 0.02 + (SPEED_MAP[s.speedStep] || 1) * 0.02;
-      const tiers = [
-        { c: pal.starHorizon, lw: 1.2, a: [] },
-        { c: pal.starFar, lw: 1.6, a: [] },
-        { c: pal.starMid, lw: 2.2, a: [] },
-        { c: pal.starNear, lw: 3.0, a: [] }
-      ];
+      warpBuckets[0].length = 0; warpBuckets[1].length = 0; warpBuckets[2].length = 0; warpBuckets[3].length = 0;
       for (let i = 0; i < count; i++) {
         const st = stars[i];
         const rawZ = 1 - ((st.z0 + progress) % 1);
@@ -330,13 +343,17 @@
         const hx = Math.floor(cx + st.x * sx / z), hy = Math.floor(cy + st.y * sy / z);
         const tx = Math.floor(cx + st.x * sx / tz), ty = Math.floor(cy + st.y * sy / tz);
         if (Math.max(hx, tx) < -8 || Math.min(hx, tx) > w + 8 || Math.max(hy, ty) < -8 || Math.min(hy, ty) > h + 8) continue;
-        tiers[z > 0.88 ? 0 : z > 0.68 ? 1 : z > 0.36 ? 2 : 3].a.push(tx, ty, hx, hy);
+        warpBuckets[z > 0.88 ? 0 : z > 0.68 ? 1 : z > 0.36 ? 2 : 3].push(tx, ty, hx, hy);
       }
+      const cols = [pal.starHorizon, pal.starFar, pal.starMid, pal.starNear];
+      const lws = [1.2, 1.6, 2.2, 3.0];
       ctx.lineCap = "butt";
-      for (const t of tiers) {
-        ctx.strokeStyle = t.c; ctx.lineWidth = w < 320 ? Math.max(1, t.lw * 0.6) : t.lw;
+      for (let b = 0; b < 4; b++) {
+        const arr = warpBuckets[b];
+        ctx.strokeStyle = cols[b];
+        ctx.lineWidth = w < 320 ? Math.max(1, lws[b] * 0.6) : lws[b];
         ctx.beginPath();
-        for (let j = 0; j < t.a.length; j += 4) { ctx.moveTo(t.a[j], t.a[j+1]); ctx.lineTo(t.a[j+2], t.a[j+3]); }
+        for (let j = 0; j < arr.length; j += 4) { ctx.moveTo(arr[j], arr[j + 1]); ctx.lineTo(arr[j + 2], arr[j + 3]); }
         ctx.stroke();
       }
     } else if (s.mode === "apples") {
@@ -358,30 +375,29 @@
       }
       ctx.globalAlpha = 1;
     } else if (s.mode === "mystify") {
+      // Authentic Win95 ssmyst.scr: single-color razor-sharp 1px echoes (13 trails per polygon)
       const polys = DENSITY_POLYS[s.density] || 2;
       const tNow = elapsed * 3.1;
-      const step = 0.09;
+      const step = 0.068;
+      const echoes = w < 320 ? 10 : 13;
+      ctx.lineWidth = 1;
       ctx.lineJoin = "miter";
       for (let pIdx = 0; pIdx < polys; pIdx++) {
         const verts = mystifyPolys[pIdx];
         const colors = pal.mystify[pIdx % pal.mystify.length];
-        const strokeEcho = (indices, color, lw) => {
-          ctx.strokeStyle = color; ctx.lineWidth = lw;
-          ctx.beginPath();
-          for (const e of indices) {
-            const tt = tNow - e * step;
-            for (let v = 0; v < verts.length; v++) {
-              const pt = verts[v];
-              const vx = tri(pt.x0 + pt.vx * tt) * w, vy = tri(pt.y0 + pt.vy * tt) * h;
-              v === 0 ? ctx.moveTo(vx, vy) : ctx.lineTo(vx, vy);
-            }
-            ctx.closePath();
+        ctx.strokeStyle = colors.lead;
+        ctx.beginPath();
+        for (let e = echoes - 1; e >= 0; e--) {
+          const tt = tNow - e * step;
+          for (let v = 0; v < verts.length; v++) {
+            const pt = verts[v];
+            const vx = Math.round(tri(pt.x0 + pt.vx * tt) * w) + 0.5;
+            const vy = Math.round(tri(pt.y0 + pt.vy * tt) * h) + 0.5;
+            v === 0 ? ctx.moveTo(vx, vy) : ctx.lineTo(vx, vy);
           }
-          ctx.stroke();
-        };
-        strokeEcho([9,8,7,6,5], colors.tail, 1.0);
-        strokeEcho([4,3,2,1], colors.mid, 1.2);
-        strokeEcho([0], colors.lead, 1.4);
+          ctx.closePath();
+        }
+        ctx.stroke();
       }
     } else if (window.StarfieldClassicsHD && window.StarfieldClassicsHD.draw(s.mode, ctx, w, h, elapsed, s.palette)) {
       // Drawn by high-fidelity module
@@ -397,23 +413,27 @@
 
     if (inPreview) {
       const useGL = wantGL && fullGL && fullGL.isSupported();
-      fullGLCanvas.hidden = !useGL;
-      full2DCanvas.hidden = useGL;
+      if (lastFullGL !== useGL) {
+        lastFullGL = useGL;
+        fullGLCanvas.hidden = !useGL;
+        full2DCanvas.hidden = useGL;
+      }
       if (useGL) {
         fullGL.render(s.mode, elapsed, s.palette, textLabel);
       } else {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        draw2D(full2DCtx, full2DCanvas.width / dpr, full2DCanvas.height / dpr, s);
+        draw2D(full2DCtx, fullW, fullH, s);
       }
     } else if (!windowMinimized) {
       const useGL = wantGL && miniGL && miniGL.isSupported();
-      miniGLCanvas.hidden = !useGL;
-      mini2DCanvas.hidden = useGL;
+      if (lastMiniGL !== useGL) {
+        lastMiniGL = useGL;
+        miniGLCanvas.hidden = !useGL;
+        mini2DCanvas.hidden = useGL;
+      }
       if (useGL) {
         miniGL.render(s.mode, elapsed, s.palette, textLabel);
-      } else {
-        const mr = miniScreen.getBoundingClientRect();
-        if (mr.width > 0 && mr.height > 0) draw2D(mini2DCtx, mr.width, mr.height, s);
+      } else if (miniW > 0 && miniH > 0) {
+        draw2D(mini2DCtx, miniW, miniH, s);
       }
     }
   }
@@ -503,11 +523,26 @@
     syncControls();
     resetIdleTimer();
   });
+  const clampWait = (v) => Math.max(1, Math.min(99, parseInt(v, 10) || 15));
   optWait.addEventListener("change", () => {
-    draft.waitMin = Math.max(1, Math.min(99, Number(optWait.value) || 15));
+    draft.waitMin = clampWait(optWait.value);
     optWait.value = draft.waitMin;
     resetIdleTimer();
   });
+  if (btnWaitUp) {
+    btnWaitUp.addEventListener("click", () => {
+      draft.waitMin = Math.min(99, clampWait(draft.waitMin) + 1);
+      optWait.value = draft.waitMin;
+      resetIdleTimer();
+    });
+  }
+  if (btnWaitDown) {
+    btnWaitDown.addEventListener("click", () => {
+      draft.waitMin = Math.max(1, clampWait(draft.waitMin) - 1);
+      optWait.value = draft.waitMin;
+      resetIdleTimer();
+    });
+  }
 
   btnPreview.addEventListener("click", (e) => {
     e.stopPropagation();

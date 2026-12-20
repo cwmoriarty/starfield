@@ -5,12 +5,19 @@
   const offCanvas = document.createElement("canvas");
   const offCtx = offCanvas.getContext("2d");
 
+  const imgCache = new Map();
   function ensureBuf(w, h) {
     if (offCanvas.width !== w || offCanvas.height !== h) {
       offCanvas.width = w;
       offCanvas.height = h;
     }
-    return offCtx.createImageData(w, h);
+    const key = `${w}x${h}`;
+    let img = imgCache.get(key);
+    if (!img) {
+      img = offCtx.createImageData(w, h);
+      imgCache.set(key, img);
+    }
+    return img;
   }
 
   function blit(dstCtx, w, h, smooth = true) {
@@ -30,6 +37,22 @@
     if (t < 0.50) { const f = (t - 0.25) * 4; return [Math.round(36 + 14 * f), Math.round(120 + 125 * f), Math.round(240 - 60 * f)]; }
     if (t < 0.75) { const f = (t - 0.50) * 4; return [Math.round(50 + 205 * f), Math.round(245 - 65 * f), Math.round(180 - 150 * f)]; }
     const f = (t - 0.75) * 4; return [255, Math.round(180 + 75 * f), Math.round(30 + 225 * f)];
+  }
+
+  // Precomputed 256-entry VGA DAC palettes (zero Math.pow inside pixel loops!)
+  const PAL_LUT = {};
+  const FIRE_LUT = {};
+  for (const pk of ["ega", "amber", "phosphor", "mono"]) {
+    const p = new Uint8Array(256 * 3);
+    const f = new Uint8Array(256 * 3);
+    for (let i = 0; i < 256; i++) {
+      const [r, g, b] = palRampRGB(pk, i / 255);
+      p[i*3] = r; p[i*3+1] = g; p[i*3+2] = b;
+      const [fr, fg, fb] = fireRampRGB(pk, i);
+      f[i*3] = fr; f[i*3+1] = fg; f[i*3+2] = fb;
+    }
+    PAL_LUT[pk] = p;
+    FIRE_LUT[pk] = f;
   }
 
   function fireRampRGB(palKey, h) {
@@ -91,9 +114,10 @@
       }
       const img = ensureBuf(FW, FH);
       const d = img.data;
+      const lut = FIRE_LUT[palKey] || FIRE_LUT.ega;
       for (let i = 0; i < FW * FH; i++) {
-        const [r, g, b] = fireRampRGB(palKey, fireBuf[i]);
-        d[i*4] = r; d[i*4+1] = g; d[i*4+2] = b; d[i*4+3] = 255;
+        const li = Math.min(255, Math.max(0, fireBuf[i] | 0)) * 3;
+        d[i*4] = lut[li]; d[i*4+1] = lut[li+1]; d[i*4+2] = lut[li+2]; d[i*4+3] = 255;
       }
       offCtx.putImageData(img, 0, 0);
       blit(ctx, w, h, true);
@@ -103,6 +127,7 @@
     if (mode === "plasma") {
       const W = 160, H = 90;
       const img = ensureBuf(W, H), d = img.data;
+      const lut = PAL_LUT[palKey] || PAL_LUT.ega;
       const tm = t * 3.4;
       for (let y = 0; y < H; y++) {
         const ny = (y / H - 0.5) * 6.0;
@@ -113,10 +138,9 @@
           const cx = nx + 2.4 * Math.sin(tm * 0.35), cy = ny + 1.8 * Math.cos(tm * 0.4);
           const v3 = Math.sin(Math.sqrt(cx*cx + cy*cy + 1.0) * 1.8 - tm * 1.2);
           const v4 = Math.sin((nx + ny) * 0.6 - tm * 0.8);
-          const norm = 0.5 + 0.5 * Math.sin((v1 + v2 + v3 + v4) * 0.9);
-          const [r, g, b] = palRampRGB(palKey, norm);
+          const li = Math.min(255, Math.max(0, ((0.5 + 0.5 * Math.sin((v1 + v2 + v3 + v4) * 0.9)) * 255) | 0)) * 3;
           const p = (y * W + x) * 4;
-          d[p] = r; d[p+1] = g; d[p+2] = b; d[p+3] = 255;
+          d[p] = lut[li]; d[p+1] = lut[li+1]; d[p+2] = lut[li+2]; d[p+3] = 255;
         }
       }
       offCtx.putImageData(img, 0, 0);
@@ -127,6 +151,7 @@
     if (mode === "metaballs") {
       const W = 160, H = 90;
       const img = ensureBuf(W, H), d = img.data;
+      const lut = PAL_LUT[palKey] || PAL_LUT.ega;
       const bs = Array.from({ length: 6 }, (_, i) => ({
         x: 0.5 + 0.34 * Math.cos(t * (1.1 + i * 0.23) + i * 1.4),
         y: 0.5 + 0.34 * Math.sin(t * (0.95 + i * 0.21) + i * 2.1),
@@ -137,7 +162,8 @@
         for (let x = 0; x < W; x++) {
           const nx = x / W;
           let sum = 0;
-          for (const b of bs) {
+          for (let i = 0; i < 6; i++) {
+            const b = bs[i];
             const dx = (nx - b.x) * 1.77, dy = ny - b.y;
             sum += b.r / Math.max(0.0025, dx*dx + dy*dy);
           }
@@ -145,10 +171,11 @@
           if (sum > 0.85) {
             const edge = Math.min(1, (sum - 0.85) * 0.62);
             const spec = sum > 2.2 ? Math.min(1, (sum - 2.2) * 0.55) : 0;
-            const [r, g, b] = palRampRGB(palKey, Math.min(1, 0.25 + edge * 0.62 + spec * 0.35));
-            d[p] = Math.min(255, r + spec * 80);
-            d[p+1] = Math.min(255, g + spec * 80);
-            d[p+2] = Math.min(255, b + spec * 80);
+            const li = Math.min(255, ((Math.min(1, 0.25 + edge * 0.62 + spec * 0.35)) * 255) | 0) * 3;
+            const add = (spec * 80) | 0;
+            d[p] = Math.min(255, lut[li] + add);
+            d[p+1] = Math.min(255, lut[li+1] + add);
+            d[p+2] = Math.min(255, lut[li+2] + add);
           } else {
             d[p] = 0; d[p+1] = 0; d[p+2] = 0;
           }
@@ -163,6 +190,7 @@
     if (mode === "mandelbrot" || mode === "julia") {
       const W = 192, H = 108;
       const img = ensureBuf(W, H), d = img.data;
+      const lut = PAL_LUT[palKey] || PAL_LUT.ega;
       const isJulia = mode === "julia";
       const jcr = 0.7885 * Math.cos(t * 0.72), jci = 0.7885 * Math.sin(t * 0.72);
       const zoom = (t * 0.9) % 7.5;
@@ -186,8 +214,8 @@
         else {
           const smooth = it + 1 - Math.log(Math.log(Math.sqrt(zx*zx+zy*zy))) / Math.log(2);
           const v = ((smooth * 0.065 + t * 0.08) % 1 + 1) % 1;
-          const [r, g, b] = palRampRGB(palKey, v);
-          d[p]=r; d[p+1]=g; d[p+2]=b;
+          const li = Math.min(255, Math.max(0, (v * 255) | 0)) * 3;
+          d[p]=lut[li]; d[p+1]=lut[li+1]; d[p+2]=lut[li+2];
         }
         d[p+3] = 255;
       }
@@ -199,6 +227,7 @@
     if (mode === "tunnel3d") {
       const W = 160, H = 90;
       const img = ensureBuf(W, H), d = img.data;
+      const lut = PAL_LUT[palKey] || PAL_LUT.ega;
       const shiftX = Math.sin(t * 0.9) * 0.14, shiftY = Math.cos(t * 0.7) * 0.12;
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
         const dx = (x / W - 0.5 - shiftX) * 1.77;
@@ -209,10 +238,9 @@
         const u = Math.floor(depth * 3.5), v = Math.floor(ang * 2.0);
         const checker = ((u + v) & 1) === 0;
         const fog = Math.min(1, dist * 2.9);
-        const shade = (checker ? 0.95 : 0.28) * fog;
-        const [r, g, b] = palRampRGB(palKey, shade * (checker ? 0.9 : 0.35));
+        const li = Math.min(255, Math.max(0, ((checker ? 0.855 : 0.098) * fog * 255) | 0)) * 3;
         const p = (y * W + x) * 4;
-        d[p]=r; d[p+1]=g; d[p+2]=b; d[p+3]=255;
+        d[p]=lut[li]; d[p+1]=lut[li+1]; d[p+2]=lut[li+2]; d[p+3]=255;
       }
       offCtx.putImageData(img, 0, 0);
       blit(ctx, w, h, true);
@@ -222,16 +250,17 @@
     if (mode === "tvstatic") {
       const W = 320, H = 180;
       const img = ensureBuf(W, H), d = img.data;
+      const lut = PAL_LUT[palKey] || PAL_LUT.ega;
       const barY = ((t * 0.85) % 1) * H;
       for (let y = 0; y < H; y++) {
         const distBar = Math.abs(y - barY);
         const hum = distBar < 14 ? 0.38 + (distBar / 14) * 0.62 : 1.0;
         for (let x = 0; x < W; x++) {
           const n = Math.random();
-          const lum = n * n * 0.45 + n * 0.55;
-          const [r, g, b] = palRampRGB(palKey, lum * hum);
+          const lum = (n * n * 0.45 + n * 0.55) * hum;
+          const li = Math.min(255, Math.max(0, (lum * 255) | 0)) * 3;
           const p = (y * W + x) * 4;
-          d[p]=r; d[p+1]=g; d[p+2]=b; d[p+3]=255;
+          d[p]=lut[li]; d[p+1]=lut[li+1]; d[p+2]=lut[li+2]; d[p+3]=255;
         }
       }
       offCtx.putImageData(img, 0, 0);

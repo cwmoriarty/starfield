@@ -41,8 +41,8 @@
       <header class="win95-titlebar">
         <h1 id="win-title" class="win95-title">Display Properties</h1>
         <div class="win95-caption-btns">
-          <button type="button" id="btn-help" class="win95-cap-btn" aria-label="About">?</button>
-          <button type="button" id="btn-close-win" class="win95-cap-btn" aria-label="Minimize">×</button>
+          <button type="button" id="btn-help" class="win95-cap-btn cap-help" aria-label="About"></button>
+          <button type="button" id="btn-close-win" class="win95-cap-btn cap-close" aria-label="Minimize"></button>
         </div>
       </header>
 
@@ -79,13 +79,21 @@
           <fieldset class="win95-group">
             <legend>Screen Saver</legend>
             <div class="saver-row">
-              <select id="opt-effect" class="win95-select" aria-label="Screen Saver"></select>
+              <div class="win95-select-wrap">
+                <select id="opt-effect" class="win95-select" aria-label="Screen Saver"></select>
+              </div>
               <button type="button" id="btn-settings" class="win95-btn">Settings...</button>
               <button type="button" id="btn-preview" class="win95-btn">Preview</button>
             </div>
             <div class="wait-row">
               <label for="opt-wait">Wait:</label>
-              <input id="opt-wait" type="number" class="win95-input win95-wait" min="1" max="99" value="15">
+              <div class="win95-spin-wrap">
+                <input id="opt-wait" type="text" inputmode="numeric" class="win95-input win95-wait" maxlength="2" value="15" aria-label="Wait minutes">
+                <div class="win95-spin-btns">
+                  <button type="button" id="btn-wait-up" class="win95-spin-btn spin-up" aria-label="Increase wait minutes"></button>
+                  <button type="button" id="btn-wait-down" class="win95-spin-btn spin-down" aria-label="Decrease wait minutes"></button>
+                </div>
+              </div>
               <span>minutes</span>
             </div>
           </fieldset>
@@ -118,8 +126,12 @@
         <span>Start</span>
       </button>
       <div class="task-divider"></div>
-      <button type="button" id="task-display" class="task-btn is-active">Display Properties</button>
+      <button type="button" id="task-display" class="task-btn is-active">
+        <span class="task-icon" aria-hidden="true"></span>
+        <span>Display Properties</span>
+      </button>
       <div class="tray" aria-label="System clock">
+        <span class="tray-speaker" aria-hidden="true"></span>
         <span id="tray-clock">12:00 AM</span>
       </div>
     </footer>
@@ -131,7 +143,7 @@
       <header class="win95-titlebar">
         <h2 id="settings-title" class="win95-title">Screen Saver Setup</h2>
         <div class="win95-caption-btns">
-          <button type="button" id="btn-settings-close" class="win95-cap-btn" aria-label="Close">×</button>
+          <button type="button" id="btn-settings-close" class="win95-cap-btn cap-close" aria-label="Close"></button>
         </div>
       </header>
       <div class="win95-body">
@@ -139,15 +151,19 @@
           <legend>Display</legend>
           <div class="sub-field">
             <label for="opt-palette">Color palette:</label>
-            <select id="opt-palette" class="win95-select"></select>
+            <div class="win95-select-wrap" style="width:148px;">
+              <select id="opt-palette" class="win95-select"></select>
+            </div>
           </div>
           <div class="sub-field">
             <label for="opt-density">Density:</label>
-            <select id="opt-density" class="win95-select">
-              <option value="low">Low</option>
-              <option value="normal" selected>Normal</option>
-              <option value="high">High</option>
-            </select>
+            <div class="win95-select-wrap" style="width:148px;">
+              <select id="opt-density" class="win95-select">
+                <option value="low">Low</option>
+                <option value="normal" selected>Normal</option>
+                <option value="high">High</option>
+              </select>
+            </div>
           </div>
           <div class="sub-field">
             <label for="opt-speed">Warp speed:</label>
@@ -185,7 +201,7 @@
       <header class="win95-titlebar">
         <h2 id="about-title" class="win95-title">About Screen Savers</h2>
         <div class="win95-caption-btns">
-          <button type="button" id="btn-about-close" class="win95-cap-btn" aria-label="Close">×</button>
+          <button type="button" id="btn-about-close" class="win95-cap-btn cap-close" aria-label="Close"></button>
         </div>
       </header>
       <div class="win95-body">
