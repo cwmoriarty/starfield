@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#000000">
+  <title>Starfield — 59 Classic CRT &amp; Win95 3D Screensavers</title>
+  <meta name="description" content="Full-screen web version of StarfieldTV featuring 59 retro screensavers: Starfield, Warp Drive, Flying Apples, Mystify, all 5 Windows 95 OpenGL 3D screensavers, and 50 1991–1998 classics.">
+  <meta property="og:title" content="Starfield — Classic CRT Screensavers">
+  <meta property="og:description" content="59 retro CRT and Windows 95 OpenGL 3D screensavers right in your browser. Zero ads, zero tracking.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://starfield.cwmoriarty.com/">
+  <meta property="og:image" content="https://starfield.cwmoriarty.com/assets/icon-256.png">
+  <link rel="canonical" href="https://starfield.cwmoriarty.com/">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png">
+  <link rel="apple-touch-icon" href="assets/icon-256.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="stage" class="stage" aria-label="Starfield screensaver canvas">
+    <canvas id="crt-canvas" aria-hidden="true"></canvas>
+
+    <div id="clock-overlay" class="clock-overlay" aria-live="off" hidden>12:00 PM</div>
+
+    <div id="intro-overlay" class="intro-overlay" aria-hidden="true">
+      <div class="intro-wordmark">STARFIELD.EXE</div>
+      <div class="intro-sub">Click or press <kbd>S</kbd> for Setup &middot; <kbd>←</kbd><kbd>→</kbd> Effect &middot; <kbd>Space</kbd> Pause &middot; <kbd>F</kbd> Fullscreen</div>
+    </div>
+
+    <div id="hud" class="hud" aria-live="polite" hidden></div>
+
+    <div id="corner-bar" class="corner-bar" role="toolbar" aria-label="Screensaver controls">
+      <button type="button" id="btn-setup" class="bar-btn">Setup</button>
+      <button type="button" id="btn-pause" class="bar-btn">Pause</button>
+      <button type="button" id="btn-fullscreen" class="bar-btn">Fullscreen</button>
+    </div>
+  </main>
+
+  <!-- Native modal dialog with declarative closedby="any" + JS light-dismiss fallback -->
+  <dialog id="setup-dialog" class="setup-dialog" closedby="any" aria-labelledby="setup-title">
+    <div class="setup-window">
+      <header class="setup-titlebar">
+        <h1 id="setup-title" class="setup-title">STARFIELD.EXE</h1>
+        <span class="setup-subtitle">Setup</span>
+      </header>
+
+      <div class="setup-rows">
+        <label class="setup-row" for="opt-pack">
+          <span>Pack</span>
+          <select id="opt-pack" class="setup-select"></select>
+        </label>
+
+        <label class="setup-row" for="opt-effect">
+          <span>Effect</span>
+          <select id="opt-effect" class="setup-select"></select>
+        </label>
+
+        <label class="setup-row" for="opt-palette">
+          <span>Palette</span>
+          <select id="opt-palette" class="setup-select"></select>
+        </label>
+
+        <label class="setup-row" for="opt-speed">
+          <span>Speed</span>
+          <select id="opt-speed" class="setup-select"></select>
+        </label>
+
+        <label class="setup-row" for="opt-density">
+          <span>Density</span>
+          <select id="opt-density" class="setup-select"></select>
+        </label>
+
+        <button type="button" id="opt-scanlines" class="setup-row setup-toggle" aria-pressed="false">
+          <span>Scanlines</span>
+          <span class="setup-value">Off</span>
+        </button>
+
+        <label class="setup-row" for="opt-clock">
+          <span>Clock</span>
+          <select id="opt-clock" class="setup-select"></select>
+        </label>
+
+        <label class="setup-row" for="opt-autocycle">
+          <span>Auto-Cycle</span>
+          <select id="opt-autocycle" class="setup-select"></select>
+        </label>
+
+        <button type="button" id="opt-motion" class="setup-row setup-toggle">
+          <span>Motion</span>
+          <span class="setup-value">Running</span>
+        </button>
+      </div>
+
+      <div class="setup-divider"></div>
+
+      <footer class="setup-footer">
+        <p class="setup-legend">←→ Effect &middot; ↑↓ Speed &middot; Space Pause &middot; F Fullscreen &middot; Esc Revert</p>
+        <div class="setup-actions">
+          <button type="button" id="btn-done" class="setup-btn setup-btn-default">Done</button>
+          <button type="button" id="btn-cancel" class="setup-btn">Cancel</button>
+          <button type="button" id="btn-reset" class="setup-btn">Reset</button>
+        </div>
+        <div class="setup-links">
+          <a href="https://starfieldtv.cwmoriarty.com/" rel="noopener">Get Apple &amp; Android apps</a>
+          <span aria-hidden="true">&middot;</span>
+          <a href="https://cwmoriarty.com/" rel="noopener">cwmoriarty.com</a>
+        </div>
+      </footer>
+    </div>
+  </dialog>
+
+  <script src="js/retro-modes.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
