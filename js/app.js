@@ -74,35 +74,39 @@
   const DENSITY_POLYS = { low: 1, normal: 2, high: 3 };
 
   const APPLE_MASK = [
-    "..........###...",
-    ".........####...",
     ".........###....",
-    "........##......",
-    "...####...####..",
-    "..############..",
+    "........####....",
+    "........###.....",
+    ".......##.......",
+    "..#####..#####..",
     ".##############.",
-    ".############...",
+    "##############..",
+    "#############...",
     "############....",
     "############....",
-    "############....",
-    "############....",
-    ".############...",
+    "#############...",
+    "##############..",
     ".##############.",
-    "..#############.",
+    ".##############.",
     "..############..",
-    "...###########..",
-    "....####..###..."
+    "...##########...",
+    "....###..###...."
   ];
 
+  const EGA_APPLE_STRIPES = ["#61bb46", "#fdb827", "#f5821f", "#e03a3e", "#963d97", "#009ddc"];
   const appleSprites = {};
   for (const [key, pal] of Object.entries(PALETTES)) {
     const off = document.createElement("canvas");
-    off.width = 16; off.height = 18;
+    off.width = 16; off.height = 17;
     const octx = off.getContext("2d");
     for (let r = 0; r < APPLE_MASK.length; r++) {
       for (let c = 0; c < APPLE_MASK[r].length; c++) {
         if (APPLE_MASK[r][c] === "#") {
-          octx.fillStyle = pal.appleQuads[(r < 9 ? 0 : 2) + (c < 8 ? 0 : 1)];
+          if (key === "ega") {
+            octx.fillStyle = r < 4 ? "#61bb46" : EGA_APPLE_STRIPES[Math.min(5, Math.floor((r - 4) / 2.2))];
+          } else {
+            octx.fillStyle = pal.appleQuads[r < 4 ? 0 : Math.floor((r - 4) / 3.3) % pal.appleQuads.length];
+          }
           octx.fillRect(c, r, 1, 1);
         }
       }
@@ -223,6 +227,10 @@
   let subBackup = null;
   let inPreview = false;
   let previewEnteredAt = 0;
+  let previewMouseInit = false;
+  let previewMouseX = 0;
+  let previewMouseY = 0;
+  let lastIdleResetAt = 0;
   let elapsed = 0.42;
   let lastTs = 0;
   let rafId = 0;
@@ -259,8 +267,29 @@
     return `${h}:${m} ${ampm}`;
   }
 
+  function formatClockSeconds() {
+    const now = new Date();
+    let h = now.getHours();
+    const m = String(now.getMinutes()).padStart(2, "0");
+    const sec = String(now.getSeconds()).padStart(2, "0");
+    h = h % 12 || 12;
+    return `${h}:${m}:${sec}`;
+  }
+
   function updateTrayClock() {
     trayClock.textContent = formatClock();
+  }
+
+  function isDirty() {
+    return (
+      draft.mode !== applied.mode ||
+      draft.palette !== applied.palette ||
+      draft.density !== applied.density ||
+      draft.speedStep !== applied.speedStep ||
+      draft.scanlines !== applied.scanlines ||
+      draft.useTime !== applied.useTime ||
+      draft.waitMin !== applied.waitMin
+    );
   }
 
   function syncControls() {
@@ -273,6 +302,7 @@
     optUseTime.checked = draft.useTime;
     miniScanlines.hidden = !draft.scanlines;
     fullScanlines.hidden = !draft.scanlines;
+    btnApply.disabled = !isDirty();
   }
 
   function resizeCanvases() {
@@ -357,35 +387,44 @@
         ctx.stroke();
       }
     } else if (s.mode === "apples") {
+      // Zero-sort, zero-allocation painter's order: apples[] is pre-sorted by z0!
       const sprite = appleSprites[s.palette];
-      const count = DENSITY_APPLES[s.density] || 48;
+      const count = Math.min(apples.length, DENSITY_APPLES[s.density] || 48);
       ctx.imageSmoothingEnabled = false;
-      const list = [];
+      let split = count;
       for (let i = 0; i < count; i++) {
-        list.push({ st: apples[i], z: Math.max(0.05, 1 - ((apples[i].z0 + progress) % 1)) });
+        if (apples[i].z0 + progress >= 1) { split = i; break; }
       }
-      list.sort((a, b) => b.z - a.z);
-      for (const it of list) {
-        const p = 1 / it.z;
-        const px = cx + it.st.x * sx * p, py = cy + it.st.y * sy * p;
-        const aw = Math.max(5, Math.round((w * 0.022) * p)), ah = Math.round(aw * 1.125);
-        if (px + aw < 0 || px - aw > w || py + ah < 0 || py - ah > h) continue;
-        ctx.globalAlpha = horizonAlpha(it.z);
+      const drawOne = (idx) => {
+        const st = apples[idx];
+        const z = Math.max(0.05, 1 - ((st.z0 + progress) % 1));
+        const p = 1 / z;
+        const px = cx + st.x * sx * p, py = cy + st.y * sy * p;
+        const aw = Math.max(5, Math.round((w * 0.022) * p)), ah = Math.round(aw * 1.0625);
+        if (px + aw < 0 || px - aw > w || py + ah < 0 || py - ah > h) return;
+        ctx.globalAlpha = horizonAlpha(z);
         ctx.drawImage(sprite, Math.round(px - aw * 0.5), Math.round(py - ah * 0.5), aw, ah);
-      }
+      };
+      // Far (largest z -> smallest (z0+progress)%1) to near (smallest z -> largest (z0+progress)%1):
+      for (let i = split; i < count; i++) drawOne(i);
+      for (let i = 0; i < split; i++) drawOne(i);
       ctx.globalAlpha = 1;
     } else if (s.mode === "mystify") {
-      // Authentic Win95 ssmyst.scr: single-color razor-sharp 1px echoes (13 trails per polygon)
+      // Authentic Win95 ssmyst.scr: 2 independent 4-vertex bouncing polygons, razor-sharp 1px echoes & smooth hue cycling!
       const polys = DENSITY_POLYS[s.density] || 2;
-      const tNow = elapsed * 3.1;
-      const step = 0.068;
-      const echoes = w < 320 ? 10 : 13;
+      const tNow = elapsed * 2.85;
+      const step = 0.062;
+      const echoes = w < 320 ? 9 : 12;
       ctx.lineWidth = 1;
       ctx.lineJoin = "miter";
       for (let pIdx = 0; pIdx < polys; pIdx++) {
         const verts = mystifyPolys[pIdx];
-        const colors = pal.mystify[pIdx % pal.mystify.length];
-        ctx.strokeStyle = colors.lead;
+        if (s.palette === "ega") {
+          const hue = Math.round((elapsed * 42 + pIdx * 145) % 360);
+          ctx.strokeStyle = `hsl(${hue}, 92%, 60%)`;
+        } else {
+          ctx.strokeStyle = pal.mystify[pIdx % pal.mystify.length].lead;
+        }
         ctx.beginPath();
         for (let e = echoes - 1; e >= 0; e--) {
           const tt = tNow - e * step;
@@ -402,13 +441,14 @@
     } else if (window.StarfieldClassicsHD && window.StarfieldClassicsHD.draw(s.mode, ctx, w, h, elapsed, s.palette)) {
       // Drawn by high-fidelity module
     } else if (window.StarfieldRetroModes) {
-      window.StarfieldRetroModes.draw(s.mode, ctx, w, h, elapsed, s.palette, s.useTime ? formatClock() : "");
+      const clockStr = (s.mode === "bouncingclock" || s.useTime) ? formatClockSeconds() : "";
+      window.StarfieldRetroModes.draw(s.mode, ctx, w, h, elapsed, s.palette, clockStr);
     }
   }
 
   function renderActiveTarget() {
     const s = draft;
-    const textLabel = s.useTime ? formatClock() : "Starfield";
+    const textLabel = s.useTime ? formatClockSeconds() : "OpenGL";
     const wantGL = WIN95_GL_IDS.has(s.mode);
 
     if (inPreview) {
@@ -466,9 +506,12 @@
     }
   }
 
-  function resetIdleTimer() {
-    window.clearTimeout(idleTimer);
+  function resetIdleTimer(throttled = false) {
     if (inPreview) return;
+    const now = performance.now();
+    if (throttled && idleTimer && now - lastIdleResetAt < 1000) return;
+    lastIdleResetAt = now;
+    window.clearTimeout(idleTimer);
     const mins = Math.max(1, Math.min(99, Number(draft.waitMin) || 15));
     idleTimer = window.setTimeout(() => {
       if (!inPreview && !settingsDialog.open && !aboutDialog.open) enterPreview();
@@ -479,7 +522,9 @@
     if (inPreview) return;
     inPreview = true;
     previewEnteredAt = performance.now();
+    previewMouseInit = false;
     window.clearTimeout(idleTimer);
+    idleTimer = 0;
     previewStage.hidden = false;
     resizeCanvases();
     document.documentElement.requestFullscreen?.().catch(() => {});
@@ -491,30 +536,41 @@
     previewStage.hidden = true;
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
     resizeCanvases();
-    resetIdleTimer();
+    resetIdleTimer(false);
   }
 
-  // Authentic 1995 exit behavior: ANY mouse move, click, or keypress ends Preview immediately
-  // (small 350ms grace window so the click on "Preview" itself doesn't exit immediately)
-  window.addEventListener("mousemove", () => {
-    if (inPreview && performance.now() - previewEnteredAt > 350) exitPreview();
-    else resetIdleTimer();
+  // Authentic Win95 SCRNSAVE.LIB exit threshold: >= 5px physical cursor delta exits Preview
+  // (prevents synthetic 0-delta mousemove events during fullscreen transitions from kicking out!)
+  window.addEventListener("mousemove", (e) => {
+    if (inPreview) {
+      if (performance.now() - previewEnteredAt <= 400 || !previewMouseInit) {
+        previewMouseX = e.clientX;
+        previewMouseY = e.clientY;
+        previewMouseInit = true;
+        return;
+      }
+      if (Math.hypot(e.clientX - previewMouseX, e.clientY - previewMouseY) >= 5) {
+        exitPreview();
+      }
+    } else {
+      resetIdleTimer(true);
+    }
   }, { passive: true });
   window.addEventListener("mousedown", () => {
     if (inPreview && performance.now() - previewEnteredAt > 350) exitPreview();
-    else resetIdleTimer();
+    else resetIdleTimer(false);
   }, { passive: true });
   window.addEventListener("keydown", (e) => {
     if (inPreview && performance.now() - previewEnteredAt > 350) {
       e.preventDefault();
       exitPreview();
     } else {
-      resetIdleTimer();
+      resetIdleTimer(false);
     }
   });
   window.addEventListener("touchstart", () => {
     if (inPreview && performance.now() - previewEnteredAt > 350) exitPreview();
-    else resetIdleTimer();
+    else resetIdleTimer(false);
   }, { passive: true });
 
   // Control wiring
@@ -526,20 +582,20 @@
   const clampWait = (v) => Math.max(1, Math.min(99, parseInt(v, 10) || 15));
   optWait.addEventListener("change", () => {
     draft.waitMin = clampWait(optWait.value);
-    optWait.value = draft.waitMin;
+    syncControls();
     resetIdleTimer();
   });
   if (btnWaitUp) {
     btnWaitUp.addEventListener("click", () => {
       draft.waitMin = Math.min(99, clampWait(draft.waitMin) + 1);
-      optWait.value = draft.waitMin;
+      syncControls();
       resetIdleTimer();
     });
   }
   if (btnWaitDown) {
     btnWaitDown.addEventListener("click", () => {
       draft.waitMin = Math.max(1, clampWait(draft.waitMin) - 1);
-      optWait.value = draft.waitMin;
+      syncControls();
       resetIdleTimer();
     });
   }
@@ -549,19 +605,28 @@
     enterPreview();
   });
 
+  const applySubDraftLive = () => {
+    draft.palette = optPalette.value;
+    draft.density = optDensity.value;
+    draft.speedStep = Number(optSpeed.value) || 2;
+    draft.scanlines = optScanlines.checked;
+    draft.useTime = optUseTime.checked;
+    syncControls();
+  };
+  optPalette.addEventListener("change", applySubDraftLive);
+  optDensity.addEventListener("change", applySubDraftLive);
+  optSpeed.addEventListener("input", applySubDraftLive);
+  optScanlines.addEventListener("change", applySubDraftLive);
+  optUseTime.addEventListener("change", applySubDraftLive);
+
   btnSettings.addEventListener("click", () => {
     subBackup = { ...draft };
     syncControls();
     settingsDialog.showModal();
   });
   btnSettingsOK.addEventListener("click", () => {
-    draft.palette = optPalette.value;
-    draft.density = optDensity.value;
-    draft.speedStep = Number(optSpeed.value) || 2;
-    draft.scanlines = optScanlines.checked;
-    draft.useTime = optUseTime.checked;
+    applySubDraftLive();
     subBackup = null;
-    syncControls();
     settingsDialog.close();
   });
   const cancelSettings = () => {
@@ -572,19 +637,29 @@
   btnSettingsClose.addEventListener("click", cancelSettings);
   settingsDialog.addEventListener("cancel", (e) => { e.preventDefault(); cancelSettings(); });
 
+  function minimizeWindow() {
+    windowMinimized = true;
+    displayWin.hidden = true;
+    taskDisplay.classList.remove("is-active");
+  }
+
   btnApply.addEventListener("click", () => {
     applied = { ...draft };
     saveSettings(applied);
+    syncControls();
     resetIdleTimer();
   });
   btnOK.addEventListener("click", () => {
     applied = { ...draft };
     saveSettings(applied);
-    enterPreview();
+    syncControls();
+    minimizeWindow();
+    resetIdleTimer();
   });
   btnCancel.addEventListener("click", () => {
     draft = { ...applied };
     syncControls();
+    minimizeWindow();
   });
 
   btnHelp.addEventListener("click", () => aboutDialog.showModal());
@@ -597,12 +672,11 @@
     taskDisplay.classList.add("is-active");
     resizeCanvases();
   }
-  btnCloseWin.addEventListener("click", () => {
-    windowMinimized = true;
-    displayWin.hidden = true;
-    taskDisplay.classList.remove("is-active");
+  btnCloseWin.addEventListener("click", minimizeWindow);
+  taskDisplay.addEventListener("click", () => {
+    if (windowMinimized) restoreWindow();
+    else minimizeWindow();
   });
-  taskDisplay.addEventListener("click", restoreWindow);
   iconDisplay.addEventListener("click", restoreWindow);
   btnStart.addEventListener("click", () => aboutDialog.showModal());
 

@@ -563,13 +563,19 @@ html, body {
     inset -2px -2px 0 var(--w95-dark);
 }
 
-.win95-btn:active {
+.win95-btn:not(:disabled):active {
   border-top: 1px solid var(--w95-dark);
   border-left: 1px solid var(--w95-dark);
   border-right: 1px solid var(--w95-hi);
   border-bottom: 1px solid var(--w95-hi);
   box-shadow: inset 1px 1px 0 var(--w95-shadow);
   padding: 1px 9px 0 11px;
+}
+
+.win95-btn:disabled {
+  color: var(--w95-shadow);
+  text-shadow: 1px 1px 0 var(--w95-hi);
+  cursor: default;
 }
 
 .win95-btn:focus-visible {
