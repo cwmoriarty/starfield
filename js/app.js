@@ -1,7 +1,7 @@
 /* Starfield — Period-correct Windows 95 Display Properties (desk.cpl) controller
  * Only authentic 1995 behavior:
  *   - Miniature live preview inside the beige CRT monitor mockup
- *   - Screen Saver dropdown (91 savers), Settings... dialog, Preview button, Wait minutes
+ *   - Screen Saver dropdown (147 savers & demos), Settings... dialog, Preview button, Wait minutes
  *   - Full-screen Preview hides cursor immediately; ANY mouse move, click, or keypress exits Preview
  *   - Idle Wait timer automatically launches Preview just like Windows 95
  */
@@ -32,7 +32,17 @@
     label: m.label
   }));
 
-  const ALL_MODES = CORE_MODES.concat(EXTRA_MODES, MS_PLUS98_MODES, MACOS_PPC_MODES);
+  const THIRD_PARTY_MODES = (window.StarfieldThirdParty?.LIST || []).map((m) => ({
+    id: m.id,
+    label: m.label
+  }));
+
+  const DEMOSCENE_MODES = (window.StarfieldDemoscene?.LIST || []).map((m) => ({
+    id: m.id,
+    label: m.label
+  }));
+
+  const ALL_MODES = CORE_MODES.concat(EXTRA_MODES, MS_PLUS98_MODES, MACOS_PPC_MODES, THIRD_PARTY_MODES, DEMOSCENE_MODES);
   const MODE_IDS = new Set(ALL_MODES.map((m) => m.id));
 
   const PALETTES = {
@@ -369,7 +379,68 @@
     cubefield: ["90s", "Cube Field"],
     circuit: ["90s", "Circuit"],
     sonar: ["90s", "Sonar"],
-    tvstatic: ["90s", "TV Static"]
+    tvstatic: ["90s", "TV Static"],
+    // After Dark & 3rd-Party (AD)
+    ad_toasters: ["AD", "Flying Toasters"],
+    ad_starrynight: ["AD", "Starry Night"],
+    ad_mowingman: ["AD", "Mowing Man"],
+    ad_spotlight: ["AD", "Spotlight"],
+    ad_stringart: ["AD", "String Art"],
+    ad_lunatic: ["AD", "Lunatic Fringe"],
+    ad_baddog: ["AD", "Bad Dog"],
+    ad_aquarium: ["AD", "Tropical Reef"],
+    // Unix / XScreenSaver / SGI / NeXT / BeOS
+    x11_boids: ["X11", "Flocking Boids"],
+    x11_substrate: ["X11", "Substrate"],
+    x11_truchet: ["X11", "Truchet Tiles"],
+    x11_penrose: ["X11", "Penrose Aperiodic"],
+    x11_pyro: ["X11", "Pyro"],
+    x11_rorschach: ["X11", "Rorschach"],
+    x11_coral: ["X11", "Coral Growth"],
+    x11_glmatrix: ["X11", "GLMatrix"],
+    x11_voronoi: ["X11", "Voronoi Cells"],
+    sgi_gears: ["SGI", "Gears (glxgears)"],
+    sgi_atlantis: ["SGI", "Atlantis"],
+    sgi_hypercube: ["SGI", "4D Hypercube"],
+    next_swirl: ["NeXT", "Color Swirl"],
+    beos_teapot: ["BeOS", "Floating Cubes"],
+    // Commodore 64 / Amiga / Atari ST
+    c64_10print: ["C64", "10 PRINT Maze"],
+    c64_basic: ["C64", "READY Cursor"],
+    c64_rasters: ["C64", "VIC-II Rasters"],
+    c64_dycp: ["C64", "DYCP Scroller"],
+    c64_sprites: ["C64", "Sprite Mux"],
+    amiga_guru: ["AMIGA", "Guru Meditation"],
+    amiga_vectorballs: ["AMIGA", "Vector Balls"],
+    amiga_glenz: ["AMIGA", "Glenz Vectors"],
+    amiga_twister: ["AMIGA", "Twister Bar"],
+    amiga_bobs: ["AMIGA", "Unlimited Bobs"],
+    st_tunnel: ["ST", "Star Tunnel"],
+    st_palette: ["ST", "Palette Cycle"],
+    st_cubes: ["ST", "Wire Cubes"],
+    st_wave: ["ST", "Blitter Wave"],
+    // ZX Spectrum / BBC Micro / Acorn / X68000 / PC-98 / MSX / Apple II
+    zx_tapeloader: ["ZX", "Tape Loader"],
+    zx_attrclash: ["ZX", "Attribute Clash"],
+    zx_elite: ["ZX", "Wireframe Ship"],
+    bbc_teletext: ["BBC", "Mode 7 Teletext"],
+    acorn_solid: ["ACORN", "Archimedes Solid"],
+    acorn_mandel: ["ACORN", "RISC Plasma"],
+    x68k_cybergrid: ["X68K", "Neon Grid"],
+    x68k_starlanes: ["X68K", "Star Lanes"],
+    pc98_sunset: ["PC98", "Dither Sunset"],
+    pc98_kanji: ["PC98", "Terminal Rain"],
+    msx_sprites: ["MSX", "VDP Waves"],
+    msx_city: ["MSX", "Night Flight"],
+    a2_hgr: ["A2", "HGR Spirograph"],
+    a2_lores: ["A2", "Lo-Res Quilt"],
+    // Demoscene Productions (DEMO)
+    demo_secondreality: ["DEMO", "Second Reality (1993)"],
+    demo_stateoftheart: ["DEMO", "State of the Art (1992)"],
+    demo_elevated: ["DEMO", "Elevated 4K (2009)"],
+    demo_fr08: ["DEMO", ".the .product (2000)"],
+    demo_coppermaster: ["DEMO", "Copper Master (Amiga)"],
+    demo_rotozoom: ["DEMO", "Rotozoom & Scroller"]
   };
 
   const PLATFORM_FOLDERS = [
@@ -392,6 +463,26 @@
     {
       label: "Mac OS X PowerPC (OS10.0-10.5)",
       ids: ["osx_computername", "osx_abstract", "osx_cosmos", "osx_beach", "osx_forest", "osx_floatingapple", "osx_flurry", "osx_naturepatterns", "osx_spectrum", "osx_rss", "osx_itunes", "osx_arabesque", "osx_shell", "osx_wordoftheday", "osx_papershadow"]
+    },
+    {
+      label: "After Dark & 3rd-Party (AD)",
+      ids: ["ad_toasters", "ad_starrynight", "ad_mowingman", "ad_spotlight", "ad_stringart", "ad_lunatic", "ad_baddog", "ad_aquarium"]
+    },
+    {
+      label: "Unix / SGI / NeXT / BeOS (X11 / SGI)",
+      ids: ["x11_boids", "x11_substrate", "x11_truchet", "x11_penrose", "x11_pyro", "x11_rorschach", "x11_coral", "x11_glmatrix", "x11_voronoi", "sgi_gears", "sgi_atlantis", "sgi_hypercube", "next_swirl", "beos_teapot"]
+    },
+    {
+      label: "C64 / Amiga / Atari ST",
+      ids: ["c64_10print", "c64_basic", "c64_rasters", "c64_dycp", "c64_sprites", "amiga_guru", "amiga_vectorballs", "amiga_glenz", "amiga_twister", "amiga_bobs", "st_tunnel", "st_palette", "st_cubes", "st_wave"]
+    },
+    {
+      label: "ZX / BBC / Acorn / X68K / PC98 / MSX / A2",
+      ids: ["zx_tapeloader", "zx_attrclash", "zx_elite", "bbc_teletext", "acorn_solid", "acorn_mandel", "x68k_cybergrid", "x68k_starlanes", "pc98_sunset", "pc98_kanji", "msx_sprites", "msx_city", "a2_hgr", "a2_lores"]
+    },
+    {
+      label: "Demoscene Productions (DEMO)",
+      ids: ["demo_secondreality", "demo_stateoftheart", "demo_elevated", "demo_fr08", "demo_coppermaster", "demo_rotozoom"]
     },
     {
       label: "DOS / Amiga / Arcade / 90s",
@@ -723,6 +814,10 @@
       // Drawn by Microsoft Plus! 95 / Plus! 98 / Windows 98 module
     } else if (window.StarfieldMacOSPPC && window.StarfieldMacOSPPC.draw(s.mode, ctx, w, h, elapsed, s.palette, s.useTime ? formatClockSeconds() : "")) {
       // Drawn by Mac OS X 10.0-10.5 PowerPC module
+    } else if (window.StarfieldThirdParty && window.StarfieldThirdParty.draw(s.mode, ctx, w, h, elapsed, s.palette, s.useTime ? formatClockSeconds() : "")) {
+      // Drawn by third-party & non-IBM/Mac vintage module
+    } else if (window.StarfieldDemoscene && window.StarfieldDemoscene.draw(s.mode, ctx, w, h, elapsed)) {
+      // Drawn by choreographed demoscene productions module
     } else if (window.StarfieldRetroModes) {
       const clockStr = (s.mode === "bouncingclock" || s.useTime) ? formatClockSeconds() : "";
       window.StarfieldRetroModes.draw(s.mode, ctx, w, h, elapsed, s.palette, clockStr);
