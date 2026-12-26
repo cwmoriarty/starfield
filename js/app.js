@@ -256,8 +256,154 @@
   let lastMiniGLMode = "";
   const reduceMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-  // Populate dropdowns
+  const MODE_META = {
+    // Windows 95 (W95)
+    starfield: ["W95", "Starfield Simulation"],
+    mystify: ["W95", "Mystify Your Mind"],
+    pipes3d: ["W95", "3D Pipes"],
+    maze3d: ["W95", "3D Maze (Original)"],
+    maze3d_hd: ["W95", "3D Maze (HD)"],
+    flowerbox3d: ["W95", "3D FlowerBox"],
+    flyingobjects3d: ["W95", "3D Flying Objects"],
+    text3d: ["W95", "3D Text"],
+    marquee: ["W95", "Marquee"],
+    bezier: ["W95", "Bézier"],
+    // Microsoft Plus! for Windows 95 (P95)
+    plus95_golden: ["P95", "The Golden Era"],
+    plus95_davinci: ["P95", "Leonardo da Vinci"],
+    plus95_science: ["P95", "Science"],
+    plus95_mystery: ["P95", "Mystery"],
+    plus95_nature: ["P95", "Nature"],
+    plus95_insidepc: ["P95", "Inside Your Computer"],
+    plus95_space: ["P95", "Space"],
+    plus95_underwater: ["P95", "Underwater"],
+    plus95_danger: ["P95", "Dangerous Creatures"],
+    plus95_60s: ["P95", "The 60's USA"],
+    plus95_jungle: ["P95", "Jungle"],
+    plus95_travel: ["P95", "Travel"],
+    // Windows 98 & Plus! 98 (W98 / P98)
+    win98_flag: ["W98", "Flying Windows 98"],
+    win98_leaves: ["P98", "Falling Leaves"],
+    win98_geometry: ["P98", "Geometry"],
+    win98_organic: ["P98", "Organic Art"],
+    win98_scifi: ["P98", "Science Fiction"],
+    // Classic Mac OS (OS9)
+    apples: ["OS9", "Flying Apples"],
+    fishtank: ["OS9", "Fish Tank"],
+    cityskyline: ["OS9", "City Skyline"],
+    moire: ["OS9", "Moiré"],
+    kaleidoscope: ["OS9", "Kaleidoscope"],
+    raindropsglass: ["OS9", "Window Rain"],
+    // Mac OS X PowerPC G3 / G4 / G5 (OS10.0–10.5)
+    osx_computername: ["OS10.0", "Computer Name"],
+    osx_abstract: ["OS10.0", "Abstract"],
+    osx_cosmos: ["OS10.0", "Cosmos"],
+    osx_beach: ["OS10.0", "Beach"],
+    osx_forest: ["OS10.0", "Forest"],
+    osx_floatingapple: ["OS10.1", "Aqua Apple"],
+    osx_flurry: ["OS10.2", "Flurry"],
+    osx_naturepatterns: ["OS10.3", "Nature Patterns"],
+    osx_spectrum: ["OS10.4", "Spectrum"],
+    osx_rss: ["OS10.4", "RSS Visualizer"],
+    osx_itunes: ["OS10.4", "iTunes Artwork"],
+    osx_arabesque: ["OS10.5", "Arabesque"],
+    osx_shell: ["OS10.5", "Shell"],
+    osx_wordoftheday: ["OS10.5", "Word of the Day"],
+    osx_papershadow: ["OS10.5", "Paper Shadow"],
+    // DOS / Amiga / Arcade / 1991–1998 Classics
+    warp: ["DOS", "Warp Drive"],
+    fire: ["DOS", "Fire"],
+    plasma: ["DOS", "Plasma"],
+    tunnel3d: ["DOS", "3D Tunnel"],
+    mandelbrot: ["DOS", "Mandelbrot"],
+    julia: ["DOS", "Julia"],
+    hopalong: ["DOS", "Hopalong"],
+    metaballs: ["DOS", "Metaballs"],
+    starburst: ["DOS", "Starburst"],
+    gridflight: ["DOS", "Grid Flight"],
+    bounceball: ["AMIGA", "Bounce Ball"],
+    rasterbars: ["AMIGA", "Raster Bars"],
+    checkerboard: ["AMIGA", "Checkerboard"],
+    pong: ["ARC", "Pong"],
+    breakout: ["ARC", "Breakout"],
+    snake: ["ARC", "Snake"],
+    life: ["90s", "Game of Life"],
+    langtonsant: ["90s", "Langton's Ant"],
+    fireworks: ["90s", "Fireworks"],
+    lissajous: ["90s", "Lissajous"],
+    rain: ["90s", "Rain"],
+    snowfall: ["90s", "Snowfall"],
+    lightning: ["90s", "Lightning"],
+    spirograph: ["90s", "Spirograph"],
+    radar: ["90s", "Radar"],
+    bouncingclock: ["90s", "Bouncing Clock"],
+    ribbons: ["90s", "Ribbons"],
+    spiral: ["90s", "Spiral"],
+    swirl: ["90s", "Swirl"],
+    waves: ["90s", "Waves"],
+    sierpinski: ["90s", "Sierpinski"],
+    dragoncurve: ["90s", "Dragon Curve"],
+    fractaltree: ["90s", "Fractal Tree"],
+    kochsnowflake: ["90s", "Koch Snowflake"],
+    lorenz: ["90s", "Lorenz"],
+    rossler: ["90s", "Rössler"],
+    harmonograph: ["90s", "Harmonograph"],
+    pendulumwave: ["90s", "Pendulum Wave"],
+    orbits: ["90s", "Orbits"],
+    helix: ["90s", "Helix"],
+    cubefield: ["90s", "Cube Field"],
+    circuit: ["90s", "Circuit"],
+    sonar: ["90s", "Sonar"],
+    tvstatic: ["90s", "TV Static"]
+  };
+
+  const PLATFORM_FOLDERS = [
+    {
+      label: "Windows 95 (W95)",
+      ids: ["pipes3d", "maze3d", "maze3d_hd", "flowerbox3d", "flyingobjects3d", "text3d", "starfield", "mystify", "marquee", "bezier"]
+    },
+    {
+      label: "Microsoft Plus! 95 (P95)",
+      ids: ["plus95_golden", "plus95_davinci", "plus95_science", "plus95_mystery", "plus95_nature", "plus95_insidepc", "plus95_space", "plus95_underwater", "plus95_danger", "plus95_60s", "plus95_jungle", "plus95_travel"]
+    },
+    {
+      label: "Windows 98 & Plus! 98 (W98 / P98)",
+      ids: ["win98_flag", "win98_leaves", "win98_geometry", "win98_organic", "win98_scifi"]
+    },
+    {
+      label: "Classic Mac OS (OS9)",
+      ids: ["apples", "fishtank", "cityskyline", "moire", "kaleidoscope", "raindropsglass"]
+    },
+    {
+      label: "Mac OS X PowerPC (OS10.0-10.5)",
+      ids: ["osx_computername", "osx_abstract", "osx_cosmos", "osx_beach", "osx_forest", "osx_floatingapple", "osx_flurry", "osx_naturepatterns", "osx_spectrum", "osx_rss", "osx_itunes", "osx_arabesque", "osx_shell", "osx_wordoftheday", "osx_papershadow"]
+    },
+    {
+      label: "DOS / Amiga / Arcade / 90s",
+      ids: ["warp", "fire", "plasma", "tunnel3d", "mandelbrot", "julia", "hopalong", "metaballs", "starburst", "gridflight", "bounceball", "rasterbars", "checkerboard", "pong", "breakout", "snake", "life", "langtonsant", "fireworks", "lissajous", "rain", "snowfall", "lightning", "spirograph", "radar", "bouncingclock", "ribbons", "spiral", "swirl", "waves", "sierpinski", "dragoncurve", "fractaltree", "kochsnowflake", "lorenz", "rossler", "harmonograph", "pendulumwave", "orbits", "helix", "cubefield", "circuit", "sonar", "tvstatic"]
+    }
+  ];
+
+  // Populate dropdown organized in platform folders with short-code prefixes
+  const addedModeIds = new Set();
+  const modeById = new Map(ALL_MODES.map((m) => [m.id, m]));
+  PLATFORM_FOLDERS.forEach((folder) => {
+    const grp = document.createElement("optgroup");
+    grp.label = folder.label;
+    folder.ids.forEach((id) => {
+      if (!modeById.has(id) || addedModeIds.has(id)) return;
+      const meta = MODE_META[id];
+      const o = document.createElement("option");
+      o.value = id;
+      o.textContent = meta ? `${meta[0]}: ${meta[1]}` : modeById.get(id).label;
+      grp.appendChild(o);
+      addedModeIds.add(id);
+    });
+    if (grp.children.length > 0) optEffect.appendChild(grp);
+  });
+  // Safety fallback: include any uncategorized mode so nothing can ever be hidden
   ALL_MODES.forEach((m) => {
+    if (addedModeIds.has(m.id)) return;
     const o = document.createElement("option");
     o.value = m.id;
     o.textContent = m.label;

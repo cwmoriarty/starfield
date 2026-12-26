@@ -481,6 +481,23 @@ canvas.pixelated {
   border-radius: 0;
 }
 
+.win95-select optgroup {
+  font-family: var(--w95-font);
+  font-size: 11px;
+  font-weight: 700;
+  font-style: normal;
+  background: #dfdfdf;
+  color: #000000;
+}
+
+.win95-select option {
+  font-family: var(--w95-font);
+  font-size: 11px;
+  font-weight: 400;
+  background: #ffffff;
+  color: #000000;
+}
+
 .win95-input {
   appearance: none;
   -webkit-appearance: none;
