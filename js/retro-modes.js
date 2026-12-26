@@ -13,11 +13,11 @@
     { id: "flowerbox3d", label: "3D FlowerBox", pack: "Win95 3D" },
     { id: "flyingobjects3d", label: "3D Flying Objects", pack: "Win95 3D" },
     { id: "text3d", label: "3D Text", pack: "Win95 3D" },
-    // 1991–1998 Classics (50)
-    { id: "bezier", label: "Bézier", pack: "90s Classics" },
+    // 1991-1998 Classics (50)
+    { id: "bezier", label: "Bezier", pack: "90s Classics" },
     { id: "marquee", label: "Marquee", pack: "90s Classics" },
     { id: "fishtank", label: "Fish Tank", pack: "90s Classics" },
-    { id: "moire", label: "Moiré", pack: "90s Classics" },
+    { id: "moire", label: "Moire", pack: "90s Classics" },
     { id: "kaleidoscope", label: "Kaleidoscope", pack: "90s Classics" },
     { id: "life", label: "Game of Life", pack: "90s Classics" },
     { id: "plasma", label: "Plasma", pack: "90s Classics" },
@@ -48,7 +48,7 @@
     { id: "kochsnowflake", label: "Koch Snowflake", pack: "90s Classics" },
     { id: "hopalong", label: "Hopalong", pack: "90s Classics" },
     { id: "lorenz", label: "Lorenz", pack: "90s Classics" },
-    { id: "rossler", label: "Rössler", pack: "90s Classics" },
+    { id: "rossler", label: "Rossler", pack: "90s Classics" },
     { id: "harmonograph", label: "Harmonograph", pack: "90s Classics" },
     { id: "pendulumwave", label: "Pendulum Wave", pack: "90s Classics" },
     { id: "orbits", label: "Orbits", pack: "90s Classics" },
@@ -617,11 +617,13 @@
     return { x: x2 * cz - y1 * sz, y: x2 * sz + y1 * cz, z: z2 };
   };
 
-  function draw(mode, ctx, w, h, elapsed, palKey, clockText) {
+  function draw(mode, ctx, w, h, elapsed, palKey, clockText, isHD, density) {
+    void isHD;
     const realSec = elapsed / 0.22;
     const t = elapsed * 0.42;
     const cx = w * 0.5, cy = h * 0.5;
     const minS = Math.min(w, h);
+    const dMul = density === "low" ? 0.6 : density === "high" ? 1.5 : 1.0;
 
     // Lightweight 2D Canvas fallbacks for the Win95 3D modes (only used if WebGL is unavailable)
     if (mode === "pipes3d" || mode === "maze3d" || mode === "flowerbox3d" || mode === "flyingobjects3d" || mode === "text3d") {
@@ -637,7 +639,7 @@
       case "marquee": {
         // Authentic Windows 3.1 / 95 ssmarque.scr:
         // Steady horizontal right-to-left TrueType banner (ZERO sine-wave bobbing!), changing row & color each pass!
-        const msg = clockText ? `${clockText}  —  Windows 95` : "Windows 95";
+        const msg = clockText || "Windows 95";
         const fontPx = Math.max(15, Math.round(h * 0.145));
         ctx.save();
         ctx.font = `bold ${fontPx}px 'Times New Roman', Georgia, serif`;
@@ -680,9 +682,9 @@
       }
 
       case "moire": {
-        // Authentic 1990s optical Moiré interference fringes: 52 crisp 1px concentric rings per drifting center!
+        // Authentic 1990s optical Moire interference fringes: crisp 1px concentric rings per drifting center!
         const mr = Math.hypot(w, h) * 0.66;
-        const rings = w < 320 ? 32 : 54;
+        const rings = Math.max(20, Math.round((w < 320 ? 32 : 54) * dMul));
         const sp = mr / rings;
         const centers = [
           [cx + Math.cos(realSec * 0.48) * w * 0.22, cy + Math.sin(realSec * 0.61) * h * 0.20],
@@ -741,7 +743,8 @@
 
       case "fireworks": {
         // Authentic 3D spherical fireworks with mortar comet trails, parabolic gravity & twinkling crackle tips!
-        for (let b = 0; b < 5; b++) {
+        const fBursts = Math.max(3, Math.round(5 * dMul));
+        for (let b = 0; b < fBursts; b++) {
           const per = 3.1 + (b % 3) * 0.65;
           const raw = realSec * 1.05 + b * 0.83;
           const loc = raw % per;
@@ -846,7 +849,8 @@
         ctx.strokeStyle = palKey === "ega" ? "rgba(155, 205, 255, 0.62)" : shaded(palKey, 0, 0.9, 0.62);
         ctx.lineWidth = 1.2;
         ctx.beginPath();
-        for (let i = 0; i < 85; i++) {
+        const rainDrops = Math.max(40, Math.round(85 * dMul));
+        for (let i = 0; i < rainDrops; i++) {
           const x0 = r() * (w + 80);
           const spd = 0.85 + r() * 0.75;
           const p = (realSec * spd + r() * 5) % 1;
@@ -896,7 +900,8 @@
         ctx.fill();
 
         const r = rng(0x51001993);
-        for (let i = 0; i < 135; i++) {
+        const flakes = Math.max(60, Math.round(135 * dMul));
+        for (let i = 0; i < flakes; i++) {
           const depth = 0.28 + r() * 0.72;
           const bx = r() * w;
           const spd = 0.08 + depth * 0.16;
@@ -1019,7 +1024,7 @@
 
       case "ribbons": {
         // Authentic 1991 "Qix" / "Mystic Lines" bouncing dual-endpoint line-fan screensaver!
-        const echoes = w < 320 ? 18 : 28;
+        const echoes = Math.max(10, Math.round((w < 320 ? 18 : 28) * dMul));
         ctx.lineWidth = 1.2;
         for (let g = 0; g < 2; g++) {
           const off = g * 11.7;
@@ -1041,9 +1046,9 @@
       }
 
       case "spiral": {
-        // Golden-angle phyllotaxis vortex spiral (320 depth-cued glowing orbs)
+        // Golden-angle phyllotaxis vortex spiral (depth-cued glowing orbs)
         const mr = minS * 0.46;
-        const N = w < 320 ? 180 : 320;
+        const N = Math.max(96, Math.round((w < 320 ? 180 : 320) * dMul));
         const rot = realSec * 1.4;
         const pulse = 0.88 + 0.12 * Math.sin(realSec * 1.8);
         for (let i = 0; i < N; i++) {
@@ -1117,13 +1122,14 @@
       }
 
       case "checkerboard": {
-        // Geometrically exact 1/z raycast Amiga 3D Perspective Checkerboard Plane (ZERO perspective swim!)
+        // Geometrically exact 1/z raycast Amiga 3D Perspective Checkerboard Plane + Stepped Copper Horizon Bars
         const hor = Math.floor(h * 0.40);
-        const sky = ctx.createLinearGradient(0, 0, 0, hor);
-        sky.addColorStop(0, "#02030a");
-        sky.addColorStop(1, palKey === "ega" ? "#1d1238" : shaded(palKey, 5, 0.22));
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, w, hor);
+        const copper = ["#000008", "#050414", "#0b0822", "#130d30", "#1c123f", "#271752"];
+        const bh = Math.ceil(hor / copper.length);
+        for (let b = 0; b < copper.length; b++) {
+          ctx.fillStyle = palKey === "ega" ? copper[b] : shaded(palKey, 5, 0.04 + b * 0.04);
+          ctx.fillRect(0, b * bh, w, bh + 1);
+        }
 
         const strips = w < 320 ? 34 : 64;
         const floorH = h - hor;
@@ -1215,7 +1221,7 @@
 
       case "starburst": {
         const mr = Math.hypot(w, h) * 0.58;
-        const rays = 64;
+        const rays = Math.max(32, Math.round(64 * dMul));
         for (let i = 0; i < rays; i++) {
           const a = (i / rays) * Math.PI * 2 + realSec * 0.35;
           const p = (realSec * 0.72 + (i * 0.173) % 1) % 1;
@@ -1452,21 +1458,23 @@
         ctx.strokeStyle = shaded(palKey, 5, 0.65);
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(w * 0.22, topY);
-        ctx.lineTo(w * 0.78, topY);
+        ctx.moveTo(w * 0.20, topY);
+        ctx.lineTo(w * 0.80, topY);
         ctx.stroke();
 
         const count = 16;
         for (let i = 0; i < count; i++) {
           const f = i / (count - 1);
+          const ax = w * (0.22 + f * 0.56);
           const l = h * (0.24 + f * 0.58);
-          const omega = 2.1 + i * 0.115; // exact harmonic phase realignment wave!
-          const a = Math.sin(realSec * omega) * 0.44;
-          const bx = cx + Math.sin(a) * l, by = topY + Math.cos(a) * l;
+          // True pendulum physics: shorter strings (smaller f) have higher angular frequency omega!
+          const omega = 2.1 + (count - 1 - i) * 0.115;
+          const a = Math.sin(realSec * omega) * 0.34;
+          const bx = ax + Math.sin(a) * l, by = topY + Math.cos(a) * l;
           ctx.strokeStyle = shaded(palKey, 5, 0.45, 0.55);
           ctx.lineWidth = 1.1;
           ctx.beginPath();
-          ctx.moveTo(cx, topY);
+          ctx.moveTo(ax, topY);
           ctx.lineTo(bx, by);
           ctx.stroke();
 
@@ -1480,14 +1488,13 @@
       }
 
       case "orbits": {
-        // Keplerian Solar System with Sun corona, Earth + orbiting Moon, Saturn + tilted rings, and directional lighting!
+        // Keplerian Solar System with stepped Sun corona, Earth + orbiting Moon, Saturn + tilted rings
         const mr = minS * 0.44;
         const sunR = Math.max(6, mr * 0.105);
-        const sunGlow = ctx.createRadialGradient(cx, cy, sunR * 0.4, cx, cy, sunR * 2.6);
-        sunGlow.addColorStop(0, palKey === "ega" ? "rgba(255, 230, 90, 0.65)" : shaded(palKey, 3, 1, 0.55));
-        sunGlow.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = sunGlow;
-        ctx.beginPath(); ctx.arc(cx, cy, sunR * 2.6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = palKey === "ega" ? "#3b2200" : shaded(palKey, 3, 0.25);
+        ctx.beginPath(); ctx.arc(cx, cy, sunR * 1.65, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = palKey === "ega" ? "#995c00" : shaded(palKey, 3, 0.55);
+        ctx.beginPath(); ctx.arc(cx, cy, sunR * 1.28, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = palKey === "ega" ? "#ffe45c" : shaded(palKey, 3, 1.15);
         ctx.beginPath(); ctx.arc(cx, cy, sunR, 0, Math.PI * 2); ctx.fill();
 
@@ -1584,7 +1591,8 @@
         const faces = [[0,1,2,3],[5,4,7,6],[4,0,3,7],[1,5,6,2],[3,2,6,7],[4,5,1,0]];
         const r = rng(0xC0BE1996);
         const cubes = [];
-        for (let i = 0; i < 18; i++) {
+        const nCubes = Math.max(10, Math.round(18 * dMul));
+        for (let i = 0; i < nCubes; i++) {
           const bx = (r() - 0.5) * 7.8;
           const by = (r() - 0.5) * 4.6;
           const z = 1.2 + (1 - ((realSec * 0.36 + r()) % 1)) * 10.5;
@@ -1615,12 +1623,13 @@
       }
 
       case "raindropsglass": {
-        // Night city bokeh lights behind dark glass + refracting glossy sliding water droplets!
-        const bg = ctx.createLinearGradient(0, 0, 0, h);
-        bg.addColorStop(0, "#040712");
-        bg.addColorStop(1, palKey === "ega" ? "#0d1629" : "#050505");
-        ctx.fillStyle = bg;
-        ctx.fillRect(0, 0, w, h);
+        // Night city lights behind dark glass + sliding water droplets (stepped 16-bit bands, zero smooth CSS gradient)
+        const bands = ["#040712", "#060a17", "#080d1d", "#0b1223", "#0d1629"];
+        const bh = Math.ceil(h / bands.length);
+        for (let b = 0; b < bands.length; b++) {
+          ctx.fillStyle = palKey === "ega" ? bands[b] : "#050505";
+          ctx.fillRect(0, b * bh, w, bh + 1);
+        }
 
         const br = rng(0xB04E1997);
         for (let i = 0; i < 18; i++) {
@@ -1632,7 +1641,8 @@
         }
 
         const r = rng(0xD2091997);
-        for (let i = 0; i < 36; i++) {
+        const nDrops = Math.max(18, Math.round(36 * dMul));
+        for (let i = 0; i < nDrops; i++) {
           const baseX = r() * w;
           const spd = 0.06 + r() * 0.14;
           const p = (realSec * spd + r() * 5) % 1;

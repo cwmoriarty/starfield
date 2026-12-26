@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>Starfield — Vintage Screen Savers</title>
-  <meta name="description" content="147 vintage screensavers and demoscene productions with 6 era-authentic selector interfaces (Windows 95, After Dark, MAME, MS-DOS, X11/SGI Motif, Amiga Workbench), hardware-accurate Original rendering, and GPU emulator antialiasing.">
-  <meta property="og:title" content="Starfield — Vintage Screen Savers (1982–2009)">
-  <meta property="og:description" content="147 classic screensavers &amp; demoscene productions across 6 playable vintage selector UIs: Win95, After Dark, MAME, MS-DOS, Unix Motif, and Amiga Workbench.">
+  <title>Starfield - Vintage Screen Savers</title>
+  <meta name="description" content="150 vintage screensavers and demoscene productions with 6 era-authentic selector interfaces (Windows 95, After Dark, MAME, MS-DOS QBasic, X11/SGI Motif, Amiga Workbench), hardware-accurate Original rendering, and GPU emulator antialiasing.">
+  <meta property="og:title" content="Starfield - Vintage Screen Savers (1982-2009)">
+  <meta property="og:description" content="150 classic screensavers and demoscene productions across 6 playable vintage selector UIs: Win95, After Dark, MAME, MS-DOS QBasic, Unix Motif, and Amiga Workbench.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://starfield.cwmoriarty.com/">
   <meta property="og:image" content="https://starfield.cwmoriarty.com/assets/icon-256.png">
@@ -27,12 +27,12 @@
   <!-- 1. WINDOWS 95 DISPLAY PROPERTIES (desk.cpl, 1995)                     -->
   <!-- ===================================================================== -->
   <div id="shell-win95" class="vintage-shell desktop">
-    <div class="desktop-icons" aria-hidden="true">
-      <div class="desk-icon">
+    <div class="desktop-icons">
+      <div class="desk-icon" aria-hidden="true">
         <div class="desk-glyph glyph-pc"></div>
         <span>My Computer</span>
       </div>
-      <div class="desk-icon">
+      <div class="desk-icon" aria-hidden="true">
         <div class="desk-glyph glyph-bin"></div>
         <span>Recycle Bin</span>
       </div>
@@ -90,6 +90,10 @@
               <button type="button" id="btn-preview" class="win95-btn" data-action="preview">Preview</button>
             </div>
             <div class="wait-row">
+              <label class="win95-check wait-pass">
+                <input type="checkbox" id="opt-pass">
+                <span>Password protected</span>
+              </label>
               <label for="opt-wait">Wait:</label>
               <div class="win95-spin-wrap">
                 <input id="opt-wait" type="text" inputmode="numeric" class="win95-input win95-wait" maxlength="2" value="15">
@@ -103,12 +107,19 @@
           </fieldset>
 
           <fieldset class="win95-group energy-group">
-            <legend>Display</legend>
+            <legend>Energy saving features of monitor</legend>
             <div class="energy-row">
               <div class="energy-icon" aria-hidden="true"></div>
-              <p class="energy-text">
-                Use <strong>Up / Down</strong> keys to scroll savers, or click <strong>Preview</strong> for full screen.
-              </p>
+              <div class="energy-controls">
+                <label class="win95-check">
+                  <input type="checkbox" id="opt-standby" checked>
+                  <span>Low-power standby</span>
+                </label>
+                <label class="win95-check">
+                  <input type="checkbox" id="opt-shutoff">
+                  <span>Shut off monitor</span>
+                </label>
+              </div>
             </div>
           </fieldset>
         </div>
@@ -144,7 +155,6 @@
       <span>Edit</span>
       <span>Module</span>
       <span>Help</span>
-      <span class="mac7-clock" data-clock>12:00 PM</span>
     </header>
 
     <div class="mac7-window" role="region" aria-label="After Dark Control Panel">
@@ -170,7 +180,7 @@
           </div>
           <div class="ad-module-bar">
             <strong data-meta-title>Flying Toasters</strong>
-            <span data-meta-sys>Berkeley After Dark · 1991</span>
+            <span data-meta-sys>Berkeley After Dark (1991)</span>
           </div>
           <div class="ad-controls">
             <button type="button" class="mac7-btn mac7-btn-default" data-action="preview">Demo</button>
@@ -190,7 +200,7 @@
     <div class="mame-cabinet" role="region" aria-label="MAME Arcade Selector">
       <header class="mame-header">
         <div class="mame-brand">M.A.M.E. <span class="mame-sub">VINTAGE SAVER FRONTEND v0.36</span></div>
-        <div class="mame-count">147 ROMS / MODULES</div>
+        <div class="mame-count">150 ROMS / MODULES</div>
       </header>
       <div class="mame-split">
         <div class="mame-left">
@@ -209,7 +219,7 @@
             <div><dt>TITLE</dt><dd data-meta-title>3D Maze</dd></div>
             <div><dt>SYSTEM</dt><dd data-meta-sys>Windows 95 OpenGL 1.1</dd></div>
             <div><dt>VIDEO</dt><dd data-meta-video>opengl32.dll 15-bit Dither</dd></div>
-            <div><dt>OUTPUT</dt><dd data-meta-render>Original · Nearest</dd></div>
+            <div><dt>OUTPUT</dt><dd data-meta-render>Original / Nearest</dd></div>
           </dl>
           <div class="mame-actions">
             <button type="button" class="mame-btn mame-btn-play" data-action="preview">LAUNCH (ENTER)</button>
@@ -220,46 +230,54 @@
       </div>
     </div>
     <footer class="era-taskbar mame-taskbar" aria-hidden="true">
-      <span>M.A.M.E. v0.36 · 147 MODULES</span>
+      <span>M.A.M.E. v0.36 / 150 MODULES</span>
     </footer>
   </div>
 
   <!-- ===================================================================== -->
-  <!-- 4. MS-DOS NORTON COMMANDER / FRACTINT TUI (VGA 80x25, 1992)           -->
+  <!-- 4. MS-DOS QBASIC.EXE / EDIT.EXE IDE (IBM VGA 8x16 80x25, 1991)        -->
   <!-- ===================================================================== -->
   <div id="shell-dos" class="vintage-shell shell-dos" hidden>
-    <div class="dos-screen" role="region" aria-label="MS-DOS Saver Commander">
-      <header class="dos-topbar">
-        <span>C:\SAVERS&gt; SAVERCMD.EXE — VGA 80x25</span>
-        <span data-clock>12:00 PM</span>
+    <div class="dos-screen" role="region" aria-label="MS-DOS QBasic Screen Saver Selector">
+      <header class="dos-topbar" aria-hidden="true">
+        <div class="dos-menubar-items">
+          <span><b>F</b>ile</span>
+          <span><b>E</b>dit</span>
+          <span><b>V</b>iew</span>
+          <span><b>S</b>earch</span>
+          <span><b>R</b>un</span>
+          <span><b>O</b>ptions</span>
+        </div>
+        <span><b>H</b>elp</span>
       </header>
       <div class="dos-panels">
         <div class="dos-box dos-left-box">
-          <div class="dos-box-title"> C:\SAVERS\*.* (147) </div>
+          <div class="dos-box-title"> SAVERS.BAS (150) </div>
           <div class="dos-col-head" aria-hidden="true">
-            <span>Name     Ext</span>
-            <span>Description</span>
+            <span class="dos-col-file">Module.Ext</span>
+            <span class="dos-col-desc">Title</span>
+            <span class="dos-col-sys">Sys</span>
           </div>
           <div id="list-slot-dos" class="list-slot dos-list-wrap"></div>
         </div>
         <div class="dos-box dos-right-box">
-          <div class="dos-box-title"> VGA MODE 13H PREVIEW </div>
+          <div class="dos-box-title"> Immediate / VGA Output </div>
           <div class="dos-vga-frame">
             <div id="slot-dos" class="preview-slot dos-preview-slot"></div>
           </div>
           <div class="dos-status">
-            <div>FILE : <span data-meta-dos>PIPES3D .SCR</span></div>
+            <div>SUB  : <span data-meta-dos>PIPES3D .SCR</span></div>
             <div>ARCH : <span data-meta-sys>MS-DOS 6.22 486DX2</span></div>
-            <div>MODE : <span data-meta-video>VGA Mode 13h 320x200 70Hz</span></div>
-            <div>CONF : <span data-meta-render>Original · Nearest</span></div>
+            <div>VIDEO: <span data-meta-video>VGA Mode 13h 320x200 70Hz</span></div>
+            <div>MODE : <span data-meta-render>Original / Nearest</span></div>
           </div>
         </div>
       </div>
       <footer class="dos-fkey-bar">
-        <button type="button" class="dos-fkey" data-action="about"><span>1</span>Help</button>
-        <button type="button" class="dos-fkey" data-action="settings"><span>2</span>Setup</button>
-        <button type="button" class="dos-fkey" data-action="preview"><span>3</span>RunFull</button>
-        <button type="button" class="dos-fkey" data-action="toggle-render"><span>4</span>Orig/HD</button>
+        <button type="button" class="dos-fkey" data-action="about">&lt;F1=Help&gt;</button>
+        <button type="button" class="dos-fkey" data-action="settings">&lt;F2=Options&gt;</button>
+        <button type="button" class="dos-fkey" data-action="preview">&lt;F5=Run&gt;</button>
+        <button type="button" class="dos-fkey" data-action="toggle-render">&lt;F4=Orig/HD&gt;</button>
       </footer>
     </div>
   </div>
@@ -271,7 +289,7 @@
     <div class="motif-wm-frame" role="region" aria-label="XScreenSaver Motif Demo">
       <header class="motif-titlebar">
         <span class="motif-sysbtn" aria-hidden="true"></span>
-        <span class="motif-title">XScreenSaver 3.24 — indy.sgi</span>
+        <span class="motif-title">XScreenSaver 3.24 - indy.sgi</span>
         <span class="motif-sysbtn" aria-hidden="true"></span>
       </header>
       <div class="motif-menubar" aria-hidden="true">
@@ -291,7 +309,7 @@
           <div class="motif-info">
             <div data-meta-title>Flocking Boids</div>
             <div class="motif-sub" data-meta-video>X11 8-bit PseudoColor</div>
-            <div class="motif-sub">Blank After: <span data-meta-wait>15</span> min · <span data-meta-render>Original</span></div>
+            <div class="motif-sub">Blank After: <span data-meta-wait>15</span> min / <span data-meta-render>Original</span></div>
           </div>
           <div class="motif-btns">
             <button type="button" class="motif-btn" data-action="preview">Blank Now</button>
@@ -302,7 +320,7 @@
       </div>
     </div>
     <footer class="era-taskbar motif-taskbar" aria-hidden="true">
-      <span>4Dwm · indy.sgi</span>
+      <span>4Dwm / indy.sgi</span>
     </footer>
   </div>
 
@@ -345,7 +363,7 @@
       </div>
     </div>
     <footer class="era-taskbar amiga-taskbar" aria-hidden="true">
-      <span>Workbench 3.0 · Garshneblanker</span>
+      <span>Workbench 3.0 / Garshneblanker</span>
     </footer>
   </div>
 
@@ -405,17 +423,12 @@
         <fieldset class="win95-group">
           <legend>Options</legend>
           <div class="sub-field">
-            <label for="opt-sub-wait">Idle wait:</label>
-            <div class="win95-select-wrap">
-              <select id="opt-sub-wait" class="win95-select">
-                <option value="1">1 minute</option>
-                <option value="5">5 minutes</option>
-                <option value="10">10 minutes</option>
-                <option value="15" selected>15 minutes</option>
-                <option value="30">30 minutes</option>
-                <option value="60">60 minutes</option>
-              </select>
-            </div>
+            <label for="opt-sub-wait">Idle wait (min):</label>
+            <input id="opt-sub-wait" type="text" inputmode="numeric" maxlength="2" value="15" class="win95-input">
+          </div>
+          <div class="sub-field">
+            <label for="opt-text">Custom text:</label>
+            <input id="opt-text" type="text" maxlength="24" placeholder="OpenGL / Windows 95" class="win95-input">
           </div>
           <label class="win95-check">
             <input type="checkbox" id="opt-usetime">
@@ -445,7 +458,7 @@
           <div class="desk-glyph glyph-crt"></div>
           <div>
             <p class="about-name"><strong>Starfield Screen Saver Pack</strong></p>
-            <p class="about-meta">Version 1.6 (1982–2009 Edition)<br>147 savers · 6 vintage selector UIs</p>
+            <p class="about-meta">Version 1.7 (1982-2009 Edition)<br>150 savers / 6 vintage selector UIs</p>
             <p class="about-meta"><a href="https://starfieldtv.cwmoriarty.com/" rel="noopener">starfieldtv.cwmoriarty.com</a></p>
           </div>
         </div>
@@ -474,7 +487,7 @@
       <span class="ui-trigger-arrow" aria-hidden="true"></span>
     </button>
     <div id="ui-menu" popover="auto" class="ui-menu">
-      <div id="ui-menu-group" class="ui-menu-scroll" focusgroup="menu nomemory" aria-labelledby="ui-trigger">
+      <div id="ui-menu-group" class="ui-menu-scroll" role="menu" focusgroup="menu nomemory" aria-labelledby="ui-trigger">
         <div role="group" aria-label="Selector interface">
           <button type="button" role="menuitemradio" class="ui-menu-item" data-ui-target="win95" data-ui-short="Win95" aria-checked="true">
             <span class="ui-item-name">Windows 95</span>

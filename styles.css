@@ -1,4 +1,9 @@
-/* Authentic Windows 95 Display Properties (desk.cpl) stylesheet */
+/* Authentic Vintage Bitmap Fonts:
+ *   1. MS Sans Serif 8pt (Windows 95 / Unix Motif / MAME32) - exact bold unicode-range prevents Arial fallback on punctuation
+ *   2. IBM VGA 8x16 CP437 BIOS ROM (MS-DOS QBASIC.EXE / EDIT.EXE, int10h.org CC BY-SA 4.0)
+ *   3. Chicago Kare 12pt (Macintosh System 7 / After Dark 3.0, Susan Kare pixel reproduction, MIT)
+ *   4. Amiga Topaz 8 A1200 (Commodore Amiga Workbench 2.x/3.0 Kickstart ROM, GPL + Font Exception)
+ */
 @font-face {
   font-family: "Pixelated MS Sans Serif";
   src: url("fonts/ms_sans_serif.woff2") format("woff2"),
@@ -15,14 +20,39 @@
   font-weight: 700;
   font-style: normal;
   font-display: block;
+  unicode-range: U+0020-0021, U+0023-0026, U+0028-0029, U+002D, U+0030-003B, U+0040-005B, U+005D-005E, U+0060-007B, U+007D-007E, U+00A0, U+00AD, U+2000-200A, U+2010-2014, U+202F, U+205F, U+25FC;
 }
 
 @font-face {
-  /* Authentic IBM PS/2 & PC AT VGA 8x16 CP437 BIOS ROM font (QBASIC.EXE / EDIT.EXE)
-   * From VileR's Ultimate Oldschool PC Font Pack (int10h.org, CC BY-SA 4.0) */
+  font-family: "Pixelated MS Sans Serif Base";
+  src: url("fonts/ms_sans_serif.woff2") format("woff2"),
+       url("fonts/ms_sans_serif.woff") format("woff");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
   font-family: "IBM VGA 8x16";
   src: url("fonts/ibm_vga_8x16.woff") format("woff");
-  font-weight: 400;
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Chicago Kare";
+  src: url("fonts/chicago_kare.woff2") format("woff2"),
+       url("fonts/chicago_kare.woff") format("woff");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Amiga Topaz";
+  src: url("fonts/topaz_a1200.ttf") format("truetype");
+  font-weight: 100 900;
   font-style: normal;
   font-display: block;
 }
@@ -37,8 +67,10 @@
   --w95-navy: #000080;
   --w95-text: #000000;
   --w95-muted: #404040;
-  --w95-font: "Pixelated MS Sans Serif", "MS Sans Serif", Arial, sans-serif;
-  --dos-font: "IBM VGA 8x16", ui-monospace, "Courier New", monospace;
+  --w95-font: "Pixelated MS Sans Serif", "Pixelated MS Sans Serif Base", "MS Sans Serif", sans-serif;
+  --dos-font: "IBM VGA 8x16", "Courier New", monospace;
+  --mac7-font: "Chicago Kare", "Pixelated MS Sans Serif Base", sans-serif;
+  --amiga-font: "Amiga Topaz", "IBM VGA 8x16", monospace;
 }
 
 *, *::before, *::after {
@@ -50,9 +82,11 @@ html, body {
   padding: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
   font-family: var(--w95-font);
   font-size: 11px;
+  font-synthesis: none;
   color: var(--w95-text);
   background: var(--w95-desktop);
   -webkit-font-smoothing: none;
@@ -141,7 +175,7 @@ html, body {
   position: relative;
   z-index: 5;
   width: min(414px, calc(100vw - 24px));
-  max-height: calc(100vh - 52px);
+  max-height: calc(100dvh - 52px);
   overflow-y: auto;
   background: var(--w95-face);
   padding: 3px;
@@ -414,6 +448,11 @@ canvas.pixelated {
   justify-content: flex-end;
 }
 
+.wait-pass {
+  margin-right: auto;
+  margin-bottom: 0 !important;
+}
+
 .energy-group {
   margin-bottom: 2px;
 }
@@ -421,22 +460,25 @@ canvas.pixelated {
 .energy-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .energy-icon {
-  width: 30px;
+  width: 34px;
   height: 30px;
   flex-shrink: 0;
   background-repeat: no-repeat;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' shape-rendering='crispEdges'%3E%3Crect x='2' y='4' width='24' height='16' fill='%23d4d0c8' stroke='%23000' stroke-width='1.5'/%3E%3Crect x='5' y='7' width='18' height='10' fill='%23008000'/%3E%3Crect x='10' y='20' width='8' height='3' fill='%23808080'/%3E%3Crect x='6' y='23' width='16' height='3' fill='%23c0c0c0' stroke='%23000' stroke-width='1'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='30' shape-rendering='crispEdges'%3E%3Crect x='2' y='3' width='26' height='18' fill='%23d4d0c8' stroke='%23000' stroke-width='1.5'/%3E%3Crect x='5' y='6' width='20' height='12' fill='%23004d26'/%3E%3Cpath fill='%23ffd833' d='M14 8h2v2h3v2h-2v3h-2v-2h-3v-2h2z'/%3E%3Crect x='11' y='21' width='8' height='3' fill='%23808080'/%3E%3Crect x='7' y='24' width='16' height='3' fill='%23c0c0c0' stroke='%23000' stroke-width='1'/%3E%3C/svg%3E");
 }
 
-.energy-text {
-  margin: 0;
-  font-size: 11px;
-  line-height: 1.38;
-  color: var(--w95-text);
+.energy-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.energy-controls .win95-check {
+  margin-bottom: 0;
 }
 
 /* Sunken Selects & Inputs (pixel-accurate Win95 dropdown button & spinner) */
@@ -661,11 +703,11 @@ canvas.pixelated {
 }
 
 .sub-field .win95-select-wrap {
-  width: 164px !important;
+  width: 100%;
 }
 
 .slider-wrap {
-  width: 164px;
+  width: 100%;
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
@@ -802,7 +844,7 @@ canvas.pixelated {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 3px;
+  padding: 2px 198px 2px 3px;
 }
 
 .start-btn {
@@ -844,7 +886,11 @@ canvas.pixelated {
   align-items: center;
   gap: 5px;
   height: 22px;
-  min-width: 158px;
+  min-width: 0;
+  width: 160px;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
   padding: 0 8px 0 5px;
   text-align: left;
   font-family: var(--w95-font);
@@ -976,29 +1022,30 @@ canvas.pixelated {
   gap: 4px;
 }
 
-body:not([data-ui="win95"]) .tray-speaker {
+body:not([data-ui="win95"]) .tray-speaker,
+body:not([data-ui="win95"]) .ui-trigger-icon {
   display: none;
 }
 
 .ui-trigger {
+  anchor-name: --ui-trigger;
   position: relative;
   height: 22px;
-  min-width: 112px;
-  padding: 0 20px 0 5px;
+  min-width: 106px;
+  padding: 0 19px 0 5px;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   font-family: var(--w95-font);
   font-size: 11px;
   font-weight: 400;
   line-height: 1;
   color: #000000;
-  background: #ffffff;
+  background: var(--w95-face);
   border-top: 1px solid var(--w95-shadow);
   border-left: 1px solid var(--w95-shadow);
   border-right: 1px solid var(--w95-hi);
   border-bottom: 1px solid var(--w95-hi);
-  box-shadow: inset 1px 1px 0 var(--w95-dark), inset -1px -1px 0 var(--w95-light);
   cursor: pointer;
 }
 
@@ -1057,6 +1104,7 @@ body:not([data-ui="win95"]) .tray-speaker {
 
 @supports (position-area: block-start) {
   .ui-menu {
+    position-anchor: --ui-trigger;
     inset: auto;
     margin: 0 0 4px 0;
     position-area: block-start span-inline-start;
@@ -1107,13 +1155,15 @@ body:not([data-ui="win95"]) .tray-speaker {
 .ui-menu-scroll button::before {
   content: "";
   flex: none;
-  inline-size: var(--menu-icon-size);
-  text-align: center;
-  font-weight: 700;
+  width: 9px;
+  height: 9px;
+  display: inline-block;
 }
 
 .ui-menu-scroll button[aria-checked="true"]::before {
-  content: "✓" / "";
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7' shape-rendering='crispEdges'%3E%3Cpath fill='%23000' d='M6 0h1v3H6zM5 1h1v3H5zM4 2h1v3H4zM3 3h1v3H3zM2 4h1v3H2zM1 3h1v3H1zM0 2h1v3H0z'/%3E%3C/svg%3E") center / 7px 7px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7' shape-rendering='crispEdges'%3E%3Cpath fill='%23000' d='M6 0h1v3H6zM5 1h1v3H5zM4 2h1v3H4zM3 3h1v3H3zM2 4h1v3H2zM1 3h1v3H1zM0 2h1v3H0z'/%3E%3C/svg%3E") center / 7px 7px no-repeat;
 }
 
 .ui-menu-scroll button[aria-checked="true"] .ui-item-name {
@@ -1147,8 +1197,10 @@ body:not([data-ui="win95"]) .tray-speaker {
   z-index: 20;
   display: flex;
   align-items: center;
-  padding: 0 10px;
+  padding: 0 198px 0 10px;
   font-size: 11px;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .ui-trigger:focus-visible,
@@ -1175,15 +1227,43 @@ body:not([data-ui="win95"]) .tray-speaker {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
+  scrollbar-gutter: stable;
   user-select: none;
 }
 
 .saver-group-hdr {
-  padding: 4px 6px 2px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px 3px;
   font-weight: 700;
   font-size: 10px;
-  letter-spacing: 0.03em;
-  opacity: 0.78;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  user-select: none;
+}
+
+.saver-group-hdr::before {
+  content: "[-]";
+  font-family: var(--dos-font);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1;
+  opacity: 0.85;
+}
+
+.saver-group-hdr[aria-expanded="false"]::before {
+  content: "[+]";
+}
+
+.saver-group-hdr .hdr-count {
+  margin-left: auto;
+  opacity: 0.72;
+  font-weight: 400;
+}
+
+.saver-option.is-folder-hidden {
+  display: none !important;
 }
 
 .saver-option {
@@ -1222,7 +1302,7 @@ body:not([data-ui="win95"]) .tray-speaker {
 }
 
 /* =========================================================================
- * 2. BERKELEY SYSTEMS AFTER DARK 3.0 (Macintosh System 7, 1994)
+ * 2. BERKELEY SYSTEMS AFTER DARK 3.0 (Macintosh System 7, Chicago 12pt, 1994)
  * ========================================================================= */
 .shell-mac7 {
   position: fixed;
@@ -1230,7 +1310,11 @@ body:not([data-ui="win95"]) .tray-speaker {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 28px 14px 14px;
+  padding: 28px 14px 36px;
+  font-family: var(--mac7-font);
+  font-size: 12px;
+  font-weight: 400;
+  font-synthesis: none;
   background-color: #7b7da6;
   background-image:
     linear-gradient(45deg, #65678f 25%, transparent 25%),
@@ -1251,10 +1335,11 @@ body:not([data-ui="win95"]) .tray-speaker {
   border-bottom: 1px solid #000000;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   padding: 0 12px;
-  font-weight: 700;
-  font-size: 11px;
+  font-family: var(--mac7-font);
+  font-weight: 400;
+  font-size: 12px;
   color: #000000;
   z-index: 10;
 }
@@ -1272,8 +1357,8 @@ body:not([data-ui="win95"]) .tray-speaker {
 }
 
 .mac7-window {
-  width: min(636px, calc(100vw - 24px));
-  height: min(440px, calc(100vh - 54px));
+  width: min(646px, calc(100vw - 24px));
+  height: min(444px, calc(100dvh - 58px));
   background: #dedede;
   border: 1px solid #000000;
   box-shadow: 2px 2px 0 #000000;
@@ -1311,8 +1396,9 @@ body:not([data-ui="win95"]) .tray-speaker {
 .mac7-title {
   background: #ffffff;
   padding: 0 8px;
-  font-weight: 700;
-  font-size: 11px;
+  font-family: var(--mac7-font);
+  font-weight: 400;
+  font-size: 12px;
 }
 
 .ad-body {
@@ -1336,7 +1422,7 @@ body:not([data-ui="win95"]) .tray-speaker {
   align-items: center;
   gap: 8px;
   padding: 7px 9px;
-  background: linear-gradient(135deg, #0b0726, #28175c);
+  background: #140c3a;
   color: #ffffff;
   border: 1px solid #000000;
 }
@@ -1346,17 +1432,19 @@ body:not([data-ui="win95"]) .tray-speaker {
   height: 24px;
   flex-shrink: 0;
   background-repeat: no-repeat;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%23ffe678'/%3E%3Ccircle cx='15' cy='10' r='8' fill='%23160d3d'/%3E%3Crect x='18' y='4' width='2' height='2' fill='%23fff'/%3E%3Crect x='20' y='15' width='2' height='2' fill='%23fff'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' shape-rendering='crispEdges'%3E%3Crect x='7' y='3' width='8' height='2' fill='%23ffe678'/%3E%3Crect x='5' y='5' width='6' height='2' fill='%23ffe678'/%3E%3Crect x='4' y='7' width='5' height='3' fill='%23ffe678'/%3E%3Crect x='3' y='10' width='5' height='4' fill='%23ffe678'/%3E%3Crect x='4' y='14' width='5' height='3' fill='%23ffe678'/%3E%3Crect x='5' y='17' width='6' height='2' fill='%23ffe678'/%3E%3Crect x='7' y='19' width='8' height='2' fill='%23ffe678'/%3E%3Crect x='17' y='4' width='2' height='2' fill='%23fff'/%3E%3Crect x='20' y='14' width='2' height='2' fill='%23fff'/%3E%3C/svg%3E");
 }
 
 .ad-logo-text {
-  font-weight: 700;
-  font-size: 13px;
+  font-family: var(--mac7-font);
+  font-weight: 400;
+  font-size: 14px;
   color: #ffe885;
 }
 
 .ad-ver-text {
-  font-size: 10px;
+  font-family: var(--mac7-font);
+  font-size: 11px;
   color: #c8c4f0;
 }
 
@@ -1367,21 +1455,28 @@ body:not([data-ui="win95"]) .tray-speaker {
 }
 
 .ad-list-wrap .saver-group-hdr {
-  background: #ededf5;
-  color: #2b1d5e;
+  background: #e6e6f2;
+  color: #1f1454;
+  font-size: 12px;
+  font-weight: 400;
   border-top: 1px solid #cccccc;
   border-bottom: 1px solid #cccccc;
 }
 
 .ad-list-wrap .saver-option {
   color: #000000;
+  font-size: 12px;
   border-bottom: 1px dotted #ececec;
 }
 
+.ad-list-wrap .saver-option .row-code {
+  display: none;
+}
+
 .ad-list-wrap .saver-option[aria-selected="true"] {
-  background: #1f1454;
+  background: #000000;
   color: #ffffff;
-  font-weight: 700;
+  font-weight: 400;
 }
 
 .ad-main {
@@ -1421,10 +1516,15 @@ body:not([data-ui="win95"]) .tray-speaker {
   gap: 8px;
 }
 
+.ad-module-bar strong {
+  font-weight: 400;
+}
+
 .mac7-btn {
-  font-family: var(--w95-font);
-  font-size: 11px;
-  font-weight: 700;
+  font-family: var(--mac7-font);
+  font-size: 12px;
+  font-weight: 400;
+  font-synthesis: none;
   min-height: 24px;
   padding: 3px 14px;
   background: #ffffff;
@@ -1451,7 +1551,7 @@ body:not([data-ui="win95"]) .tray-speaker {
 }
 
 /* =========================================================================
- * 3. MAME32 / ARCADE CABINET FRONT-END (1998)
+ * 3. MAME32 / ARCADE CABINET FRONT-END (1998, crisp bitmap & hard bevels)
  * ========================================================================= */
 .shell-mame {
   position: fixed;
@@ -1460,16 +1560,22 @@ body:not([data-ui="win95"]) .tray-speaker {
   align-items: center;
   justify-content: center;
   padding: 14px 14px 40px;
-  background: radial-gradient(circle at 50% 35%, #182338, #080b12 80%);
+  background-color: #0c111d;
+  background-image:
+    linear-gradient(0deg, #101726 50%, #0b101b 50%);
+  background-size: 100% 4px;
   color: #e2eaf8;
 }
 
 .mame-cabinet {
   width: min(740px, calc(100vw - 24px));
-  height: min(470px, calc(100vh - 58px));
+  height: min(470px, calc(100dvh - 58px));
   background: #141c2b;
-  border: 2px solid #3f5882;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.7), inset 0 1px 0 #6a8bc2;
+  border-top: 2px solid #597cb8;
+  border-left: 2px solid #597cb8;
+  border-right: 2px solid #070a10;
+  border-bottom: 2px solid #070a10;
+  box-shadow: 4px 4px 0 #000000;
   display: flex;
   flex-direction: column;
 }
@@ -1478,8 +1584,8 @@ body:not([data-ui="win95"]) .tray-speaker {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 7px 12px;
-  background: linear-gradient(90deg, #0b3a75, #182642);
+  padding: 6px 12px;
+  background: #0b3a75;
   border-bottom: 2px solid #3f5882;
 }
 
@@ -1487,7 +1593,7 @@ body:not([data-ui="win95"]) .tray-speaker {
   font-weight: 700;
   font-size: 13px;
   color: #ffd23f;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
 }
 
 .mame-sub {
@@ -1497,8 +1603,9 @@ body:not([data-ui="win95"]) .tray-speaker {
 }
 
 .mame-count {
-  font-family: "Courier New", Courier, monospace;
-  font-weight: 700;
+  font-family: var(--dos-font);
+  font-size: 16px;
+  font-weight: 400;
   color: #55ffff;
 }
 
@@ -1521,12 +1628,17 @@ body:not([data-ui="win95"]) .tray-speaker {
 
 .mame-col-head {
   display: grid;
-  grid-template-columns: 1fr 48px 36px;
-  padding: 4px 8px;
+  grid-template-columns: 1fr 48px 40px;
+  padding: 4px 20px 4px 8px;
   background: #202d45;
   color: #9ec0f5;
   font-weight: 700;
   border-bottom: 1px solid #34486b;
+}
+
+.mame-col-head span:nth-child(2),
+.mame-col-head span:nth-child(3) {
+  text-align: right;
 }
 
 .mame-list-wrap .saver-group-hdr {
@@ -1584,18 +1696,20 @@ body:not([data-ui="win95"]) .tray-speaker {
   background: #0a0f18;
   border: 1px solid #2e4060;
   display: grid;
-  gap: 3px;
-  font-family: "Courier New", Courier, monospace;
+  gap: 2px;
+  font-family: var(--dos-font);
+  font-size: 16px;
+  line-height: 1.15;
 }
 
 .mame-specs > div {
   display: grid;
-  grid-template-columns: 62px 1fr;
+  grid-template-columns: 68px 1fr;
 }
 
 .mame-specs dt {
   color: #6ea0e8;
-  font-weight: 700;
+  font-weight: 400;
 }
 
 .mame-specs dd {
@@ -1631,7 +1745,7 @@ body:not([data-ui="win95"]) .tray-speaker {
 }
 
 /* =========================================================================
- * 4. MS-DOS QBASIC / EDIT.EXE / VGA MENU (CP437 8x16 80x25, 1991-1993)
+ * 4. MS-DOS QBASIC.EXE / EDIT.EXE IDE (IBM VGA 8x16 80x25, 1991-1993)
  * ========================================================================= */
 .shell-dos {
   position: fixed;
@@ -1642,7 +1756,6 @@ body:not([data-ui="win95"]) .tray-speaker {
   font-size: 16px;
   font-weight: 400;
   font-synthesis: none;
-  font-size-adjust: from-font;
   line-height: 1.15;
   display: flex;
   flex-direction: column;
@@ -1656,23 +1769,33 @@ body:not([data-ui="win95"]) .tray-speaker {
 }
 
 .dos-topbar {
-  height: 24px;
+  height: 22px;
   background: #aaaaaa;
   color: #000000;
   font-weight: 400;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 10px;
+  padding: 0 12px;
+}
+
+.dos-menubar-items {
+  display: flex;
+  gap: 18px;
+}
+
+.dos-topbar b {
+  font-weight: 400;
+  color: #ffffff;
 }
 
 .dos-panels {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 1.08fr 1fr;
+  grid-template-columns: 1.12fr 1fr;
   gap: 8px;
-  padding: 16px 10px 8px;
+  padding: 14px 10px 8px;
 }
 
 .dos-box {
@@ -1698,21 +1821,31 @@ body:not([data-ui="win95"]) .tray-speaker {
 }
 
 .dos-col-head {
-  display: flex;
-  gap: 12px;
-  padding: 2px 6px 4px;
+  display: grid;
+  grid-template-columns: 13ch 1fr 6ch;
+  gap: 6px;
+  padding: 2px 18px 4px 6px;
   color: #ffff55;
   font-weight: 400;
   border-bottom: 1px solid #aaaaaa;
 }
 
+.dos-col-sys {
+  text-align: right;
+}
+
 .dos-list-wrap .saver-group-hdr {
   color: #ffff55;
   background: #000080;
+  font-family: var(--dos-font);
   font-size: 16px;
   font-weight: 400;
   letter-spacing: 0;
-  opacity: 1;
+}
+
+.dos-list-wrap .saver-group-hdr::before {
+  font-size: 16px;
+  color: #55ffff;
 }
 
 .dos-list-wrap .saver-option {
@@ -1730,8 +1863,10 @@ body:not([data-ui="win95"]) .tray-speaker {
 }
 
 .dos-list-wrap .saver-option .row-code {
+  width: 6ch;
+  text-align: right;
   font-size: 16px;
-  opacity: 0.9;
+  opacity: 0.95;
   color: #55ffff;
 }
 
@@ -1774,8 +1909,10 @@ body:not([data-ui="win95"]) .tray-speaker {
   border-top: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 8px;
+  gap: 8px;
+  padding: 0 226px 0 8px;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .dos-fkey {
@@ -1787,15 +1924,13 @@ body:not([data-ui="win95"]) .tray-speaker {
   background: transparent;
   color: #000000;
   border: 0;
-  padding: 2px 6px 2px 0;
+  padding: 2px 4px;
   cursor: pointer;
 }
 
-.dos-fkey span {
-  background: transparent;
-  color: #ffffff;
-  padding: 0 2px;
-  margin-right: 2px;
+.dos-fkey:hover {
+  background: #000000;
+  color: #55ffff;
 }
 
 /* =========================================================================
@@ -1815,7 +1950,7 @@ body:not([data-ui="win95"]) .tray-speaker {
 
 .motif-wm-frame {
   width: min(670px, calc(100vw - 24px));
-  height: min(450px, calc(100vh - 56px));
+  height: min(450px, calc(100dvh - 56px));
   padding: 5px;
   background: #9fa4b8;
   border-top: 2px solid #dcdfec;
@@ -1897,6 +2032,10 @@ body:not([data-ui="win95"]) .tray-speaker {
   color: #2b3040;
 }
 
+.motif-list-wrap .saver-option .row-code {
+  display: none;
+}
+
 .motif-list-wrap .saver-option[aria-selected="true"] {
   background: #4e5b80;
   color: #ffffff;
@@ -1966,7 +2105,7 @@ body:not([data-ui="win95"]) .tray-speaker {
 }
 
 /* =========================================================================
- * 6. AMIGA WORKBENCH 3.0 SCREENBLANKER (Commodore Intuition, 1993)
+ * 6. AMIGA WORKBENCH 3.0 SCREENBLANKER (Commodore Topaz 8 ROM Font, 1993)
  * ========================================================================= */
 .shell-amiga {
   position: fixed;
@@ -1976,8 +2115,11 @@ body:not([data-ui="win95"]) .tray-speaker {
   align-items: center;
   justify-content: center;
   padding: 28px 14px 40px;
-  font-family: "Courier New", Courier, monospace;
-  font-size: 12px;
+  font-family: var(--amiga-font);
+  font-size: 16px;
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: 1.15;
 }
 
 .amiga-screenbar {
@@ -1993,20 +2135,23 @@ body:not([data-ui="win95"]) .tray-speaker {
   align-items: center;
   justify-content: space-between;
   padding: 0 8px;
-  font-weight: 700;
+  font-weight: 400;
   z-index: 10;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .amiga-screendepth {
   width: 18px;
   height: 14px;
+  flex-shrink: 0;
   background: #959595;
   border: 1px solid #000000;
 }
 
 .amiga-window {
-  width: min(676px, calc(100vw - 24px));
-  height: min(446px, calc(100vh - 54px));
+  width: min(706px, calc(100vw - 24px));
+  height: min(454px, calc(100dvh - 54px));
   background: #959595;
   border-top: 2px solid #ffffff;
   border-left: 2px solid #ffffff;
@@ -2017,10 +2162,10 @@ body:not([data-ui="win95"]) .tray-speaker {
 }
 
 .amiga-dragbar {
-  height: 21px;
+  height: 22px;
   background: #3b67a2;
   color: #ffffff;
-  font-weight: 700;
+  font-weight: 400;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2063,13 +2208,27 @@ body:not([data-ui="win95"]) .tray-speaker {
 }
 
 .amiga-list-wrap .saver-group-hdr {
-  background: #7e7e7e;
+  background: #787878;
   color: #ffffff;
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.amiga-list-wrap .saver-group-hdr::before {
+  font-family: var(--amiga-font);
+  font-size: 16px;
 }
 
 .amiga-list-wrap .saver-option {
   color: #000000;
-  font-weight: 700;
+  font-weight: 400;
+  font-size: 16px;
+  padding: 2px 6px;
+}
+
+.amiga-list-wrap .saver-option .row-code {
+  display: none;
 }
 
 .amiga-list-wrap .saver-option[aria-selected="true"] {
@@ -2131,15 +2290,21 @@ body:not([data-ui="win95"]) .tray-speaker {
   border-bottom: 1px solid #ffffff;
 }
 
+.amiga-meta strong {
+  font-weight: 400;
+  color: #ffffff;
+}
+
 .amiga-gadgets {
   display: flex;
   gap: 8px;
 }
 
 .amiga-btn {
-  font-family: "Courier New", Courier, monospace;
-  font-size: 12px;
-  font-weight: 700;
+  font-family: var(--amiga-font);
+  font-size: 16px;
+  font-weight: 400;
+  font-synthesis: none;
   min-height: 26px;
   padding: 3px 14px;
   background: #959595;
@@ -2167,6 +2332,23 @@ body:not([data-ui="win95"]) .tray-speaker {
   .motif-body,
   .amiga-body {
     grid-template-columns: 1fr;
+    grid-template-rows: minmax(140px, 1fr) auto;
+    overflow-y: auto;
+  }
+  .ad-monitor-frame,
+  .mame-crt-bezel,
+  .dos-vga-frame,
+  .motif-preview-well,
+  .amiga-1084-bezel {
+    min-height: 132px;
+    height: 148px;
+  }
+  .dos-menubar-items {
+    gap: 10px;
+  }
+  .dos-fkey-bar {
+    gap: 4px;
+    padding-right: 176px;
   }
 }
 
@@ -2197,7 +2379,9 @@ body[data-ui="afterdark"] .ui-trigger {
   background: #ffffff;
   border: 1px solid #000000;
   box-shadow: 1px 1px 0 #000000;
-  font-weight: 700;
+  font-family: var(--mac7-font);
+  font-size: 12px;
+  font-weight: 400;
 }
 body[data-ui="afterdark"] .ui-trigger-arrow {
   background-color: #dedede;
@@ -2210,7 +2394,9 @@ body[data-ui="afterdark"] .tray {
   border: 0;
   border-left: 1px solid #888888;
   padding: 0 6px 0 8px;
-  font-weight: 700;
+  font-family: var(--mac7-font);
+  font-size: 12px;
+  font-weight: 400;
 }
 body[data-ui="afterdark"] .ui-menu {
   background: #ffffff;
@@ -2219,8 +2405,17 @@ body[data-ui="afterdark"] .ui-menu {
   padding: 0;
 }
 body[data-ui="afterdark"] .ui-menu-scroll {
+  width: 204px;
   border: 0;
   scrollbar-color: #999999 #ededed;
+}
+body[data-ui="afterdark"] .ui-menu-scroll > [role="group"] > button {
+  font-family: var(--mac7-font);
+  font-size: 12px;
+  font-weight: 400;
+}
+body[data-ui="afterdark"] .ui-menu-scroll button[aria-checked="true"] .ui-item-name {
+  font-weight: 400;
 }
 body[data-ui="afterdark"] .ui-menu-scroll button:hover,
 body[data-ui="afterdark"] .ui-menu-scroll button:focus {
@@ -2232,6 +2427,9 @@ body[data-ui="afterdark"] .win95-modal .win95-window {
   border: 1px solid #000000;
   box-shadow: 2px 2px 0 #000000;
   padding: 0;
+  font-family: var(--mac7-font);
+  font-size: 12px;
+  font-weight: 400;
 }
 body[data-ui="afterdark"] .win95-modal .win95-titlebar {
   background: repeating-linear-gradient(to bottom, #fff 0px, #fff 2px, #777 2px, #777 3px, #fff 3px);
@@ -2243,6 +2441,9 @@ body[data-ui="afterdark"] .win95-modal .win95-titlebar {
 body[data-ui="afterdark"] .win95-modal .win95-title {
   background: #ffffff;
   padding: 0 8px;
+  font-family: var(--mac7-font);
+  font-size: 12px;
+  font-weight: 400;
 }
 body[data-ui="afterdark"] .win95-modal .win95-caption-btns {
   position: absolute;
@@ -2263,13 +2464,34 @@ body[data-ui="afterdark"] .win95-modal .win95-group,
 body[data-ui="afterdark"] .win95-modal .win95-group legend {
   background: #dedede;
   border-color: #888888;
+  font-family: var(--mac7-font);
+  font-size: 12px;
+}
+body[data-ui="afterdark"] .win95-modal .win95-select-wrap,
+body[data-ui="afterdark"] .win95-modal .win95-input,
+body[data-ui="afterdark"] .win95-modal .win95-check input[type="checkbox"] {
+  border: 1px solid #000000;
+  box-shadow: none;
+}
+body[data-ui="afterdark"] .win95-modal .win95-select,
+body[data-ui="afterdark"] .win95-modal .win95-input {
+  font-family: var(--mac7-font);
+  font-size: 12px;
+}
+body[data-ui="afterdark"] .win95-modal .win95-select-wrap::after {
+  background-color: #dedede;
+  border: 0;
+  border-left: 1px solid #000000;
+  box-shadow: none;
 }
 body[data-ui="afterdark"] .win95-modal .win95-btn {
   background: #ffffff;
   border: 1px solid #000000;
   border-radius: 5px;
   box-shadow: 1px 1px 0 #000000;
-  font-weight: 700;
+  font-family: var(--mac7-font);
+  font-size: 12px;
+  font-weight: 400;
 }
 
 /* MAME Arcade Cabinet */
@@ -2277,8 +2499,9 @@ body[data-ui="afterdark"] .win95-modal .win95-btn {
   background: #101725;
   color: #8fa9d4;
   border-top: 1px solid #354b73;
-  font-family: "Courier New", Courier, monospace;
-  font-weight: 700;
+  font-family: var(--dos-font);
+  font-size: 16px;
+  font-weight: 400;
 }
 body[data-ui="mame"] .ui-trigger {
   background: #0b1220;
@@ -2303,7 +2526,7 @@ body[data-ui="mame"] .ui-menu {
   background: #141c2b;
   color: #e6efff;
   border: 1px solid #4f70a8;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.75);
+  box-shadow: 3px 3px 0 #000000;
 }
 body[data-ui="mame"] .ui-menu-scroll {
   background: #0b1220;
@@ -2319,10 +2542,10 @@ body[data-ui="mame"] .win95-modal .win95-window {
   background: #141c2b;
   color: #e4eeff;
   border: 2px solid #3f5882;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.75);
+  box-shadow: 4px 4px 0 #000000;
 }
 body[data-ui="mame"] .win95-modal .win95-titlebar {
-  background: linear-gradient(90deg, #0b3a75, #182642);
+  background: #0b3a75;
   color: #ffd23f;
 }
 body[data-ui="mame"] .win95-modal .win95-group {
@@ -2356,9 +2579,29 @@ body[data-ui="mame"] .win95-modal .win95-select-wrap::after {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='4' shape-rendering='crispEdges'%3E%3Cpath fill='%23ffd23f' d='M0 0h7v1H0zM1 1h5v1H1zM2 2h3v1H2zM3 3h1v1H3z'/%3E%3C/svg%3E");
 }
 body[data-ui="mame"] .win95-modal .win95-select,
-body[data-ui="mame"] .win95-modal .win95-select option {
+body[data-ui="mame"] .win95-modal .win95-select option,
+body[data-ui="mame"] .win95-modal .win95-input {
   background: #0b1220;
   color: #e6efff;
+}
+body[data-ui="mame"] .win95-modal .win95-input,
+body[data-ui="mame"] .win95-modal .win95-check input[type="checkbox"] {
+  background-color: #0b1220;
+  border: 1px solid #44608f;
+  box-shadow: none;
+}
+body[data-ui="mame"] .win95-modal .win95-check input[type="checkbox"]:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7' shape-rendering='crispEdges'%3E%3Cpath fill='%23ffd23f' d='M6 0h1v3H6zM5 1h1v3H5zM4 2h1v3H4zM3 3h1v3H3zM2 4h1v3H2zM1 3h1v3H1zM0 2h1v3H0z'/%3E%3C/svg%3E");
+}
+body[data-ui="mame"] .win95-modal .win95-range::-webkit-slider-runnable-track {
+  background: #0b1220;
+  border: 1px solid #44608f;
+  box-shadow: none;
+}
+body[data-ui="mame"] .win95-modal .win95-range::-webkit-slider-thumb {
+  background: #233352;
+  border: 1px solid #ffd23f;
+  box-shadow: none;
 }
 body[data-ui="mame"] .win95-modal .win95-cap-btn {
   background-color: #233352;
@@ -2377,8 +2620,7 @@ body[data-ui="dos"] .ui-trigger {
   font-size: 16px;
   font-weight: 400;
   font-synthesis: none;
-  font-size-adjust: from-font;
-  min-width: 128px;
+  min-width: 118px;
 }
 body[data-ui="dos"] .ui-trigger-arrow {
   background-color: #aaaaaa;
@@ -2437,7 +2679,7 @@ body[data-ui="dos"] .ui-menu-scroll button:focus .hint {
   color: #000000;
 }
 body[data-ui="dos"] .win95-modal .win95-window {
-  width: min(444px, calc(100vw - 24px));
+  width: min(468px, calc(100vw - 24px));
   background: #aaaaaa;
   color: #000000;
   border: 3px double #000000;
@@ -2446,7 +2688,6 @@ body[data-ui="dos"] .win95-modal .win95-window {
   font-size: 16px;
   font-weight: 400;
   font-synthesis: none;
-  font-size-adjust: from-font;
 }
 body[data-ui="dos"] .win95-modal .win95-titlebar {
   height: 24px;
@@ -2502,7 +2743,8 @@ body[data-ui="dos"] .win95-modal .win95-select-wrap::after {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='4' shape-rendering='crispEdges'%3E%3Cpath fill='%23000000' d='M0 0h7v1H0zM1 1h5v1H1zM2 2h3v1H2zM3 3h1v1H3z'/%3E%3C/svg%3E");
 }
 body[data-ui="dos"] .win95-modal .win95-select,
-body[data-ui="dos"] .win95-modal .win95-select option {
+body[data-ui="dos"] .win95-modal .win95-select option,
+body[data-ui="dos"] .win95-modal .win95-input {
   background: #0000aa;
   color: #ffff55;
   font-family: var(--dos-font);
@@ -2511,6 +2753,35 @@ body[data-ui="dos"] .win95-modal .win95-select option {
   padding-right: 20px;
   font-weight: 400;
   font-synthesis: none;
+}
+body[data-ui="dos"] .win95-modal .win95-input {
+  height: 24px;
+  padding-right: 6px;
+  border: 1px solid #000000;
+  box-shadow: none;
+}
+body[data-ui="dos"] .win95-modal .win95-check input[type="checkbox"] {
+  background-color: #0000aa;
+  border: 1px solid #000000;
+  box-shadow: none;
+}
+body[data-ui="dos"] .win95-modal .win95-check input[type="checkbox"]:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7' shape-rendering='crispEdges'%3E%3Cpath fill='%23ffff55' d='M6 0h1v3H6zM5 1h1v3H5zM4 2h1v3H4zM3 3h1v3H3zM2 4h1v3H2zM1 3h1v3H1zM0 2h1v3H0z'/%3E%3C/svg%3E");
+}
+body[data-ui="dos"] .win95-modal .win95-range::-webkit-slider-runnable-track {
+  background: #0000aa;
+  border: 1px solid #000000;
+  box-shadow: none;
+}
+body[data-ui="dos"] .win95-modal .win95-range::-webkit-slider-thumb {
+  background: #00aaaa;
+  border: 1px solid #000000;
+  box-shadow: none;
+}
+body[data-ui="dos"] .win95-modal .win95-cap-btn {
+  background-color: #aaaaaa;
+  border: 1px solid #000000;
+  box-shadow: none;
 }
 
 /* Unix X11 / SGI Motif */
@@ -2573,20 +2844,42 @@ body[data-ui="motif"] .win95-modal .win95-btn {
   border-left: 2px solid #e4e7f2;
   border-right: 2px solid #494d5c;
   border-bottom: 2px solid #494d5c;
+  box-shadow: none;
+}
+body[data-ui="motif"] .win95-modal .win95-select-wrap,
+body[data-ui="motif"] .win95-modal .win95-input,
+body[data-ui="motif"] .win95-modal .win95-check input[type="checkbox"] {
+  background-color: #d3d7e4;
+  border-top: 2px solid #494d5c;
+  border-left: 2px solid #494d5c;
+  border-right: 2px solid #e4e7f2;
+  border-bottom: 2px solid #e4e7f2;
+  box-shadow: none;
+}
+body[data-ui="motif"] .win95-modal .win95-select-wrap::after,
+body[data-ui="motif"] .win95-modal .win95-cap-btn {
+  background-color: #aeb3c7;
+  border-top: 1px solid #e4e7f2;
+  border-left: 1px solid #e4e7f2;
+  border-right: 1px solid #494d5c;
+  border-bottom: 1px solid #494d5c;
+  box-shadow: none;
 }
 
-/* Amiga Workbench 3.0 Intuition */
+/* Amiga Workbench 3.0 Intuition (Commodore Topaz 8 ROM Font) */
 .amiga-taskbar {
   background: #959595;
   color: #000000;
-  font-family: "Courier New", Courier, monospace;
-  font-weight: 700;
+  font-family: var(--amiga-font);
+  font-size: 16px;
+  font-weight: 400;
   border-top: 2px solid #ffffff;
 }
 body[data-ui="amiga"] .ui-trigger {
   background: #b0b0b0;
-  font-family: "Courier New", Courier, monospace;
-  font-weight: 700;
+  font-family: var(--amiga-font);
+  font-size: 16px;
+  font-weight: 400;
   border-top: 1px solid #000000;
   border-left: 1px solid #000000;
   border-right: 1px solid #ffffff;
@@ -2603,8 +2896,9 @@ body[data-ui="amiga"] .ui-trigger-arrow {
 }
 body[data-ui="amiga"] .tray {
   background: #959595;
-  font-family: "Courier New", Courier, monospace;
-  font-weight: 700;
+  font-family: var(--amiga-font);
+  font-size: 16px;
+  font-weight: 400;
   border-top: 1px solid #000000;
   border-left: 1px solid #000000;
   border-right: 1px solid #ffffff;
@@ -2619,34 +2913,105 @@ body[data-ui="amiga"] .ui-menu {
   box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.5);
 }
 body[data-ui="amiga"] .ui-menu-scroll {
+  width: 220px;
   background: #b5b5b5;
   border-color: #000000;
   scrollbar-color: #3b67a2 #959595;
 }
 body[data-ui="amiga"] .ui-menu-scroll > [role="group"] > button {
-  font-family: "Courier New", Courier, monospace;
-  font-weight: 700;
+  font-family: var(--amiga-font);
+  font-size: 16px;
+  font-weight: 400;
+}
+body[data-ui="amiga"] .ui-menu-scroll button[aria-checked="true"] .ui-item-name {
+  font-weight: 400;
+  color: #000000;
+}
+body[data-ui="amiga"] .ui-menu-scroll .hint {
+  font-size: 16px;
 }
 body[data-ui="amiga"] .ui-menu-scroll button:hover,
-body[data-ui="amiga"] .ui-menu-scroll button:focus {
+body[data-ui="amiga"] .ui-menu-scroll button:focus,
+body[data-ui="amiga"] .ui-menu-scroll button:hover .ui-item-name,
+body[data-ui="amiga"] .ui-menu-scroll button:focus .ui-item-name {
   background: #3b67a2;
   color: #ffffff;
 }
-body[data-ui="amiga"] .win95-modal .win95-window,
+body[data-ui="amiga"] .win95-modal .win95-window {
+  width: min(468px, calc(100vw - 24px));
+  background: #959595;
+  font-family: var(--amiga-font);
+  font-size: 16px;
+  font-weight: 400;
+  border-top: 2px solid #ffffff;
+  border-left: 2px solid #ffffff;
+  border-right: 2px solid #000000;
+  border-bottom: 2px solid #000000;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.65);
+}
+body[data-ui="amiga"] .win95-modal .win95-title,
+body[data-ui="amiga"] .win95-modal .sub-field,
+body[data-ui="amiga"] .win95-modal .slider-wrap,
+body[data-ui="amiga"] .win95-modal .win95-check,
+body[data-ui="amiga"] .win95-modal .about-meta,
+body[data-ui="amiga"] .win95-modal .win95-group legend {
+  background: transparent;
+  font-family: var(--amiga-font);
+  font-size: 16px;
+  font-weight: 400;
+}
 body[data-ui="amiga"] .win95-modal .win95-group legend {
   background: #959595;
-  font-family: "Courier New", Courier, monospace;
+}
+body[data-ui="amiga"] .win95-modal .sub-field {
+  grid-template-columns: 132px 1fr;
 }
 body[data-ui="amiga"] .win95-modal .win95-titlebar {
+  height: 24px;
   background: #3b67a2;
 }
+body[data-ui="amiga"] .win95-modal .win95-select-wrap,
+body[data-ui="amiga"] .win95-modal .win95-input,
+body[data-ui="amiga"] .win95-modal .win95-check input[type="checkbox"] {
+  height: 24px;
+  background-color: #b8b8b8;
+  border-top: 2px solid #000000;
+  border-left: 2px solid #000000;
+  border-right: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+  box-shadow: none;
+}
+body[data-ui="amiga"] .win95-modal .win95-check input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+}
+body[data-ui="amiga"] .win95-modal .win95-select,
+body[data-ui="amiga"] .win95-modal .win95-select option,
+body[data-ui="amiga"] .win95-modal .win95-input {
+  background: #b8b8b8;
+  color: #000000;
+  font-family: var(--amiga-font);
+  font-size: 16px;
+  line-height: 20px;
+}
+body[data-ui="amiga"] .win95-modal .win95-select-wrap::after,
+body[data-ui="amiga"] .win95-modal .win95-cap-btn {
+  background-color: #959595;
+  border-top: 1px solid #ffffff;
+  border-left: 1px solid #ffffff;
+  border-right: 1px solid #000000;
+  border-bottom: 1px solid #000000;
+  box-shadow: none;
+}
 body[data-ui="amiga"] .win95-modal .win95-btn {
+  min-height: 26px;
   background: #959595;
   border-top: 2px solid #ffffff;
   border-left: 2px solid #ffffff;
   border-right: 2px solid #000000;
   border-bottom: 2px solid #000000;
   box-shadow: none;
-  font-family: "Courier New", Courier, monospace;
-  font-weight: 700;
+  font-family: var(--amiga-font);
+  font-size: 16px;
+  font-weight: 400;
 }

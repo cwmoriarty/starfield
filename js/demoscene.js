@@ -106,8 +106,13 @@
 
   let isHDMode = true;
 
-  function drawCaption(ctx, w, h, text, sub) {
-    const fs = Math.max(8, Math.round(Math.min(w, h) * 0.048));
+  function drawCaption(ctx, w, h, text, sub, showT) {
+    // Only show lower-third title card briefly (first 2.4s of an act/demo), never permanently burned over the demo!
+    if (showT !== undefined && showT > 2.4) return;
+    const alpha = showT !== undefined && showT > 1.75 ? Math.max(0, 1 - (showT - 1.75) / 0.65) : 1;
+    const fs = Math.max(8, Math.round(Math.min(w, h) * 0.046));
+    ctx.save();
+    ctx.globalAlpha = alpha;
     if (!isHDMode && window.StarfieldVintageHW) {
       const sc = Math.max(1, Math.round(fs / 9));
       window.StarfieldVintageHW.drawBitmapText(ctx, text, w * 0.5 + 1, h * 0.87 + 1, sc, "#000000", "center");
@@ -115,9 +120,9 @@
       if (sub) {
         window.StarfieldVintageHW.drawBitmapText(ctx, sub, w * 0.5, h * 0.93, 1, "#99bbff", "center");
       }
+      ctx.restore();
       return;
     }
-    ctx.save();
     ctx.font = `bold ${fs}px monospace`;
     ctx.textAlign = "center";
     ctx.fillStyle = "rgba(0,0,0,0.55)";
@@ -132,25 +137,34 @@
     ctx.restore();
   }
 
-  // ---- 1. Second Reality (1993, Future Crew — 4-act choreographed MIT open-source tribute) ----
+  // ---- 1. Second Reality (1993, Future Crew — 4-act VGA Mode 13h 256-color flat-polygon tribute) ----
   function drawFighter(ctx, x, y, sc, bank) {
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(Math.round(x), Math.round(y));
     ctx.rotate(bank);
     ctx.scale(sc, sc);
-    // Swept delta wings (shaded 3D polyhedron)
-    ctx.fillStyle = "#3f5378";
-    ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(-36, 12); ctx.lineTo(-8, 6); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#7a98c8";
-    ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(36, 12); ctx.lineTo(8, 6); ctx.closePath(); ctx.fill();
-    // Fuselage spine
-    ctx.fillStyle = "#c8dcff";
-    ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(-7, 8); ctx.lineTo(0, 4); ctx.lineTo(7, 8); ctx.closePath(); ctx.fill();
-    // Twin plasma thrusters
-    ctx.fillStyle = "#ffdd66";
-    ctx.beginPath(); ctx.arc(-6, 8, 3.4, 0, Math.PI * 2); ctx.arc(6, 8, 3.4, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "rgba(255,110,40,0.45)";
-    ctx.beginPath(); ctx.arc(-6, 9, 7, 0, Math.PI * 2); ctx.arc(6, 9, 7, 0, Math.PI * 2); ctx.fill();
+    // Flat-shaded 3D polyhedral Future Crew U2A recon fighter (zero soft alpha gradients!)
+    ctx.fillStyle = "#2b3b5c";
+    ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(-38, 12); ctx.lineTo(-10, 6); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#6e8fc2";
+    ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(38, 12); ctx.lineTo(10, 6); ctx.closePath(); ctx.fill();
+    // Vertical twin stabilizers
+    ctx.fillStyle = "#4c6896";
+    ctx.beginPath(); ctx.moveTo(-12, -2); ctx.lineTo(-17, 10); ctx.lineTo(-8, 7); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#90b2e4";
+    ctx.beginPath(); ctx.moveTo(12, -2); ctx.lineTo(17, 10); ctx.lineTo(8, 7); ctx.closePath(); ctx.fill();
+    // Faceted fuselage & dark cockpit canopy
+    ctx.fillStyle = "#b8d0f8";
+    ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(-7, 7); ctx.lineTo(0, 4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#e4f0ff";
+    ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(7, 7); ctx.lineTo(0, 4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#111b30";
+    ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(-3, -3); ctx.lineTo(3, -3); ctx.closePath(); ctx.fill();
+    // Stepped pixel thruster cores
+    ctx.fillStyle = "#ff5500";
+    ctx.fillRect(-9, 6, 6, 5); ctx.fillRect(3, 6, 6, 5);
+    ctx.fillStyle = "#ffff66";
+    ctx.fillRect(-8, 7, 4, 3); ctx.fillRect(4, 7, 4, 3);
     ctx.restore();
   }
 
@@ -161,49 +175,42 @@
     const act = Math.floor(lt / sceneLen);
     const st = lt - act * sceneLen;
     const u = Math.min(w, h);
+    const px = Math.max(1, Math.round(u / 200));
 
     if (act === 0) {
-      // Act I: Recon Starfighters + Horizon Flare + SECOND REALITY Title Smash
-      const bg = ctx.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, "#03010c"); bg.addColorStop(0.55, "#15072e"); bg.addColorStop(1, "#050212");
-      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+      // Act I: Stepped VGA Mode 13h DAC horizon raster bars + 3D polyhedral recon fighters + pixel title
+      ctx.fillStyle = "#040110";
+      ctx.fillRect(0, 0, w, h);
+      const vgaHorizon = ["#0b0322","#16073a","#260d58","#3d187c","#5d2ba8","#8c52d8","#c496ff","#ffffff","#8c52d8","#4d1e88","#220a48","#0d0324"];
+      const bandH = Math.max(px * 2, Math.round(h * 0.018));
+      const hy0 = Math.round(h * 0.5 - (vgaHorizon.length * bandH) * 0.5);
+      for (let b = 0; b < vgaHorizon.length; b++) {
+        ctx.fillStyle = vgaHorizon[b];
+        ctx.fillRect(0, hy0 + b * bandH, w, bandH);
+      }
       for (let i = 0; i < 120; i++) {
         const z = 1 - ((st * 0.45 + hash(i * 3.1)) % 1);
-        const sx = w * 0.5 + (hash(i * 7.7) - 0.5) * w * 1.4 / Math.max(0.08, z);
-        const sy = h * 0.48 + (hash(i * 11.3) - 0.5) * h * 1.4 / Math.max(0.08, z);
-        const b = Math.min(255, Math.floor((1 - z) * 280));
-        ctx.fillStyle = `rgb(${b},${Math.floor(b * 0.75)},255)`;
-        ctx.fillRect(sx, sy, Math.max(1.5, (1 - z) * 3), Math.max(1.5, (1 - z) * 3));
+        const sx = Math.round(w * 0.5 + (hash(i * 7.7) - 0.5) * w * 1.4 / Math.max(0.08, z));
+        const sy = Math.round(h * 0.48 + (hash(i * 11.3) - 0.5) * h * 1.4 / Math.max(0.08, z));
+        const sz = (z < 0.35 ? 2 : 1) * px;
+        ctx.fillStyle = z < 0.35 ? "#ffffff" : z < 0.68 ? "#99bbff" : "#445599";
+        ctx.fillRect(sx, sy, sz, sz);
       }
-      // Anamorphic cyan/violet horizon flare
-      const flare = ctx.createRadialGradient(w * 0.5, h * 0.5, 2, w * 0.5, h * 0.5, w * 0.48);
-      flare.addColorStop(0, "rgba(235,248,255,0.82)");
-      flare.addColorStop(0.28, "rgba(145,75,255,0.36)");
-      flare.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = flare; ctx.fillRect(0, h * 0.28, w, h * 0.44);
-      ctx.fillStyle = "rgba(215,242,255,0.85)";
-      ctx.fillRect(w * 0.08, h * 0.5 - 1, w * 0.84, 2);
 
-      // Twin banking Future Crew recon fighters sweeping past camera
       const fp = Math.min(1.4, 0.28 + st * 0.3);
       const fSc = (u / 300) * (0.55 + fp * 1.1);
-      drawFighter(ctx, w * (0.36 - fp * 0.14), h * (0.34 + fp * 0.16), fSc, -0.22 + Math.sin(st * 1.8) * 0.12);
-      drawFighter(ctx, w * (0.66 + fp * 0.13), h * (0.30 + fp * 0.14), fSc * 0.85, 0.24 - Math.cos(st * 1.6) * 0.1);
+      drawFighter(ctx, w * (0.36 - fp * 0.14), h * (0.31 + fp * 0.15), fSc, -0.22 + Math.sin(st * 1.8) * 0.12);
+      drawFighter(ctx, w * (0.66 + fp * 0.13), h * (0.28 + fp * 0.13), fSc * 0.85, 0.24 - Math.cos(st * 1.6) * 0.1);
 
-      const zoom = Math.min(1, 0.76 + st * 0.24);
-      const fs = Math.max(12, Math.round(Math.min(u * 0.135, w * 0.094) * zoom));
-      ctx.save();
-      ctx.translate(w * 0.5, h * 0.48);
-      ctx.font = `900 ${fs}px sans-serif`;
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillStyle = "#14062b";
-      ctx.fillText("SECOND REALITY", 3, 4);
-      const g = ctx.createLinearGradient(0, -fs * 0.55, 0, fs * 0.55);
-      g.addColorStop(0, "#ffffff"); g.addColorStop(0.47, "#9ed8ff"); g.addColorStop(0.53, "#4c2ca0"); g.addColorStop(1, "#e29cff");
-      ctx.fillStyle = g;
-      ctx.fillText("SECOND REALITY", 0, 0);
-      ctx.restore();
-      drawCaption(ctx, w, h, "FUTURE CREW · 1993", "ASSEMBLY '93 · 1ST PLACE PC DEMO");
+      // Crisp 8x8 ROM pixel title (zero CSS smooth gradient text!)
+      const hw = window.StarfieldVintageHW;
+      if (hw) {
+        const sc = Math.max(2, Math.min(Math.floor((w * 0.88) / (14 * 8)), Math.round(u / 68)));
+        const ty = Math.round(h * 0.48 - sc * 4);
+        hw.drawBitmapText(ctx, "SECOND REALITY", w * 0.5 + sc, ty + sc, sc, "#120428", "center");
+        hw.drawBitmapText(ctx, "SECOND REALITY", w * 0.5, ty, sc, "#eef6ff", "center");
+      }
+      drawCaption(ctx, w, h, "FUTURE CREW - 1993", "ASSEMBLY '93 - 1ST PLACE PC DEMO", st);
     } else if (act === 1) {
       // Act II: Iconic Purple 3D Star-Dot Spline Tunnel (FC "PAM"/Dot Tunnel)
       ctx.fillStyle = "#060014";
@@ -223,10 +230,10 @@
           ctx.fillRect(cx + Math.cos(a) * r - sz * 0.5, cy + Math.sin(a) * r - sz * 0.5, sz, sz);
         }
       }
-      drawCaption(ctx, w, h, "PART II · 3D DOT TUNNEL", "ASSEMBLY '93 · 1ST PLACE");
+      drawCaption(ctx, w, h, "PART II - 3D DOT TUNNEL", "ASSEMBLY '93 - 1ST PLACE", st);
     } else if (act === 2) {
       // Act III: Crystal Refracting Sphere Lens over Multi-Harmonic Sine Plasma
-      const ow = 136, oh = 84;
+      const ow = isHDMode ? 240 : 136, oh = isHDMode ? 148 : 84;
       const { c, ctx: oc, img, buf32 } = getOff(ow, oh);
       const lx = ow * (0.5 + 0.28 * Math.sin(st * 1.35));
       const ly = oh * (0.5 + 0.24 * Math.cos(st * 1.65));
@@ -252,96 +259,142 @@
         }
       }
       oc.putImageData(img, 0, 0);
+      const prevS = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = isHDMode;
       ctx.drawImage(c, 0, 0, w, h);
-      // Specular glass highlight rim on crystal lens
-      const sx = (lx / ow) * w, sy = (ly / oh) * h, sr = (rad / oh) * h;
-      ctx.strokeStyle = "rgba(255,255,255,0.55)";
-      ctx.lineWidth = Math.max(1.5, u * 0.006);
-      ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = "rgba(255,255,255,0.45)";
-      ctx.beginPath(); ctx.ellipse(sx - sr * 0.34, sy - sr * 0.34, sr * 0.22, sr * 0.11, -0.6, 0, Math.PI * 2); ctx.fill();
-      drawCaption(ctx, w, h, "PART III · CRYSTAL LENS & PLASMA", "MIT OPEN-SOURCE ARCHIVE");
+      ctx.imageSmoothingEnabled = prevS;
+      drawCaption(ctx, w, h, "PART III - CRYSTAL LENS & PLASMA", "MIT OPEN-SOURCE ARCHIVE", st);
     } else {
-      // Act IV: Shimmering Water Horizon + Banking U2A Vector Polyhedron Craft
-      const hz = h * 0.56;
-      const g = ctx.createLinearGradient(0, 0, 0, hz);
-      g.addColorStop(0, "#070116"); g.addColorStop(0.65, "#3a0b4e"); g.addColorStop(1, "#ff7744");
-      ctx.fillStyle = g; ctx.fillRect(0, 0, w, hz);
-      const wg = ctx.createLinearGradient(0, hz, 0, h);
-      wg.addColorStop(0, "#662255"); wg.addColorStop(0.4, "#1e0836"); wg.addColorStop(1, "#04010c");
-      ctx.fillStyle = wg; ctx.fillRect(0, hz, w, h - hz);
-      // Sun disc + rippling water specular bars
-      const sr = u * 0.13;
-      ctx.fillStyle = "#ffdd88";
-      ctx.beginPath(); ctx.arc(w * 0.5, hz, sr, Math.PI, Math.PI * 2); ctx.fill();
+      // Act IV: Stepped VGA Sunset Copper Raster Horizon + Banking U2A Polyhedron Craft
+      const hz = Math.round(h * 0.56);
+      const skyCols = ["#080118","#16042c","#2b0844","#4c1258","#7c2262","#b83c58","#e66844","#ff9c44","#ffcc66"];
+      const sbh = Math.ceil(hz / skyCols.length);
+      for (let i = 0; i < skyCols.length; i++) {
+        ctx.fillStyle = skyCols[i];
+        ctx.fillRect(0, i * sbh, w, sbh);
+      }
+      const watCols = ["#77265c","#55184c","#380e3c","#22082a","#12041c","#06010e"];
+      const wbh = Math.ceil((h - hz) / watCols.length);
+      for (let i = 0; i < watCols.length; i++) {
+        ctx.fillStyle = watCols[i];
+        ctx.fillRect(0, hz + i * wbh, w, wbh);
+      }
+      const sr = Math.round(u * 0.13);
+      ctx.fillStyle = "#ffee88";
+      for (let dy = -sr; dy < 0; dy += px) {
+        const span = Math.round(Math.sqrt(Math.max(0, sr * sr - dy * dy)));
+        ctx.fillRect(Math.round(w * 0.5) - span, hz + dy, span * 2, px);
+      }
       for (let r = 1; r < 18; r++) {
         const p = r / 18;
-        const y = hz + p * p * (h - hz);
-        const rw = sr * (1.1 - p * 0.45) * (0.8 + 0.2 * Math.sin(st * 7 + r * 1.7));
-        ctx.fillStyle = `rgba(255,195,110,${0.65 - p * 0.45})`;
-        ctx.fillRect(w * 0.5 - rw + Math.sin(st * 5 + r) * 8, y, rw * 2, Math.max(1.5, p * 4));
+        const y = Math.round(hz + p * p * (h - hz));
+        const rw = Math.round(sr * (1.1 - p * 0.45) * (0.8 + 0.2 * Math.sin(st * 7 + r * 1.7)));
+        ctx.fillStyle = r < 7 ? "#ffdd77" : (r < 13 ? "#ff9955" : "#aa4455");
+        ctx.fillRect(Math.round(w * 0.5 - rw + Math.sin(st * 5 + r) * 8), y, rw * 2, Math.max(px, Math.round(p * 3 * px)));
       }
       drawFighter(ctx, w * (0.5 + Math.sin(st * 1.1) * 0.22), h * (0.31 + Math.cos(st * 1.5) * 0.06), u / 210, Math.cos(st * 1.1) * 0.32);
-      drawCaption(ctx, w, h, "FINALE · SECOND REALITY", "GREETINGS TO ALL SCENERS");
+      drawCaption(ctx, w, h, "FINALE - SECOND REALITY", "GREETINGS TO ALL SCENERS", st);
     }
     if (t > 1.2 || act > 0) drawSceneFade(ctx, w, h, st, sceneLen);
   }
 
-  // ---- 2. State of the Art (1992, Spaceballs Amiga articulated silhouette dancers) ----
+  // ---- 2. State of the Art (1992, Spaceballs Amiga rotoscoped flat-polygon dancer silhouettes) ----
+  function fillTaperedLimb(ctx, x0, y0, r0, x1, y1, r1) {
+    const dx = x1 - x0, dy = y1 - y0;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    ctx.beginPath();
+    ctx.moveTo(x0 + nx * r0, y0 + ny * r0);
+    ctx.lineTo(x1 + nx * r1, y1 + ny * r1);
+    ctx.lineTo(x1 - nx * r1, y1 - ny * r1);
+    ctx.lineTo(x0 - nx * r0, y0 - ny * r0);
+    ctx.closePath();
+    ctx.fill();
+  }
+
   function drawDancer(ctx, cx, cy, sc, phase, col) {
     ctx.save();
-    ctx.translate(cx, cy);
+    ctx.translate(Math.round(cx), Math.round(cy));
     ctx.scale(sc, sc);
     ctx.fillStyle = col;
-    ctx.strokeStyle = col;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    const bob = Math.abs(Math.sin(phase * 2)) * 7;
-    const lean = Math.sin(phase) * 4;
-    // Articulated upper arm + forearm angles
-    const shL = Math.sin(phase) * 0.85 - 2.35;
-    const elL = shL + Math.cos(phase * 1.3) * 0.65 - 0.35;
-    const shR = Math.cos(phase * 1.1) * 0.85 - 0.75;
-    const elR = shR + Math.sin(phase * 1.3) * 0.65 + 0.35;
-    // Articulated hip + knee stride
-    const thighL = Math.sin(phase) * 0.55 + 1.72;
-    const kneeL = thighL - Math.max(0, Math.sin(phase) * 0.7);
-    const thighR = -Math.sin(phase) * 0.55 + 1.42;
-    const kneeR = thighR - Math.max(0, -Math.sin(phase) * 0.7);
+    const bob = Math.abs(Math.sin(phase * 2)) * 6;
+    const sway = Math.sin(phase) * 5;
+    const hipSway = -Math.sin(phase) * 4.5;
 
-    // Head + neck
-    ctx.beginPath(); ctx.arc(lean * 0.5, -54 - bob, 10.5, 0, Math.PI * 2); ctx.fill();
-    // Sculpted torso
+    // Rotoscoped female dancer polygon silhouette (sculpted head+ponytail, neck, chest, waist, hips, tapered limbs — zero stickman lines!)
+    const hx = sway * 0.55, hy = -57 - bob;
     ctx.beginPath();
-    ctx.moveTo(-12 + lean * 0.4, -39 - bob);
-    ctx.lineTo(12 + lean * 0.4, -39 - bob);
-    ctx.lineTo(8 - lean * 0.2, -5 - bob);
-    ctx.lineTo(-8 - lean * 0.2, -5 - bob);
-    ctx.closePath(); ctx.fill();
-    // Articulated Arms (shoulder -> elbow -> hand)
-    const sxL = -11 + lean * 0.4, syL = -36 - bob;
+    ctx.moveTo(hx, hy - 8.5);
+    ctx.lineTo(hx + 6.5, hy - 4);
+    ctx.lineTo(hx + 6, hy + 4);
+    ctx.lineTo(hx + 2.5, hy + 8);
+    ctx.lineTo(hx - 2.5, hy + 8);
+    ctx.lineTo(hx - 6.5, hy + 3);
+    ctx.lineTo(hx - 6, hy - 5);
+    ctx.closePath();
+    ctx.fill();
+    // Flowing ponytail polygon
+    const hairSwing = Math.cos(phase * 2) * 5;
+    ctx.beginPath();
+    ctx.moveTo(hx - 4, hy - 4);
+    ctx.lineTo(hx - 14 - hairSwing * 0.5, hy + 3 + Math.abs(hairSwing) * 0.3);
+    ctx.lineTo(hx - 11 - hairSwing * 0.3, hy + 10);
+    ctx.lineTo(hx - 3, hy + 2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Neck + sculpted hourglass torso & hip pelvis polygon
+    ctx.beginPath();
+    ctx.moveTo(hx - 2.6, hy + 7);
+    ctx.lineTo(hx + 2.6, hy + 7);
+    ctx.lineTo(12 + sway * 0.45, -42 - bob);   // right shoulder
+    ctx.lineTo(8.5 + sway * 0.25, -28 - bob);  // ribcage
+    ctx.lineTo(6.2, -19 - bob);                // narrow waist
+    ctx.lineTo(10.8 + hipSway, -7 - bob);      // flared right hip
+    ctx.lineTo(2 + hipSway, -3 - bob);
+    ctx.lineTo(-2 + hipSway, -3 - bob);
+    ctx.lineTo(-10.8 + hipSway, -7 - bob);     // flared left hip
+    ctx.lineTo(-6.2, -19 - bob);               // narrow waist
+    ctx.lineTo(-8.5 + sway * 0.25, -28 - bob); // ribcage
+    ctx.lineTo(-12 + sway * 0.45, -42 - bob);  // left shoulder
+    ctx.closePath();
+    ctx.fill();
+
+    // Tapered polygonal arms + hands
+    const shL = Math.sin(phase) * 0.9 - 2.35;
+    const elL = shL + Math.cos(phase * 1.3) * 0.7 - 0.35;
+    const shR = Math.cos(phase * 1.1) * 0.9 - 0.78;
+    const elR = shR + Math.sin(phase * 1.3) * 0.7 + 0.35;
+    const sxL = -10.5 + sway * 0.45, syL = -40 - bob;
     const exL = sxL + Math.cos(shL) * 16, eyL = syL + Math.sin(shL) * 16;
     const hxL = exL + Math.cos(elL) * 15, hyL = eyL + Math.sin(elL) * 15;
-    const sxR = 11 + lean * 0.4, syR = -36 - bob;
+    fillTaperedLimb(ctx, sxL, syL, 3.8, exL, eyL, 2.7);
+    fillTaperedLimb(ctx, exL, eyL, 2.6, hxL, hyL, 1.7);
+
+    const sxR = 10.5 + sway * 0.45, syR = -40 - bob;
     const exR = sxR + Math.cos(shR) * 16, eyR = syR + Math.sin(shR) * 16;
     const hxR = exR + Math.cos(elR) * 15, hyR = eyR + Math.sin(elR) * 15;
-    ctx.lineWidth = 6.5;
-    ctx.beginPath();
-    ctx.moveTo(sxL, syL); ctx.lineTo(exL, eyL); ctx.lineTo(hxL, hyL);
-    ctx.moveTo(sxR, syR); ctx.lineTo(exR, eyR); ctx.lineTo(hxR, hyR);
-    ctx.stroke();
-    // Articulated Legs (hip -> knee -> ankle)
-    const hipL = -5 - lean * 0.2, hipY = -5 - bob;
-    const kxL = hipL + Math.cos(thighL) * 20, kyL = hipY + Math.sin(thighL) * 20;
-    const fxL = kxL + Math.cos(kneeL) * 20, fyL = kyL + Math.sin(kneeL) * 20;
-    const hipR = 5 - lean * 0.2;
-    const kxR = hipR + Math.cos(thighR) * 20, kyR = hipY + Math.sin(thighR) * 20;
-    const fxR = kxR + Math.cos(kneeR) * 20, fyR = kyR + Math.sin(kneeR) * 20;
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.moveTo(hipL, hipY); ctx.lineTo(kxL, kyL); ctx.lineTo(fxL, fyL);
-    ctx.moveTo(hipR, hipY); ctx.lineTo(kxR, kyR); ctx.lineTo(fxR, fyR);
-    ctx.stroke();
+    fillTaperedLimb(ctx, sxR, syR, 3.8, exR, eyR, 2.7);
+    fillTaperedLimb(ctx, exR, eyR, 2.6, hxR, hyR, 1.7);
+
+    // Tapered polygonal thighs, calves & dance boots
+    const thighL = Math.sin(phase) * 0.52 + 1.74;
+    const kneeL = thighL - Math.max(0, Math.sin(phase) * 0.65);
+    const thighR = -Math.sin(phase) * 0.52 + 1.40;
+    const kneeR = thighR - Math.max(0, -Math.sin(phase) * 0.65);
+    const hipL = -6.2 + hipSway, hipY = -9 - bob;
+    const kxL = hipL + Math.cos(thighL) * 21, kyL = hipY + Math.sin(thighL) * 21;
+    const fxL = kxL + Math.cos(kneeL) * 21, fyL = kyL + Math.sin(kneeL) * 21;
+    fillTaperedLimb(ctx, hipL, hipY, 5.4, kxL, kyL, 3.4);
+    fillTaperedLimb(ctx, kxL, kyL, 3.3, fxL, fyL, 2.1);
+    fillTaperedLimb(ctx, fxL, fyL, 2.4, fxL - 4.5, fyL + 3.5, 1.6);
+
+    const hipR = 6.2 + hipSway;
+    const kxR = hipR + Math.cos(thighR) * 21, kyR = hipY + Math.sin(thighR) * 21;
+    const fxR = kxR + Math.cos(kneeR) * 21, fyR = kyR + Math.sin(kneeR) * 21;
+    fillTaperedLimb(ctx, hipR, hipY, 5.4, kxR, kyR, 3.4);
+    fillTaperedLimb(ctx, kxR, kyR, 3.3, fxR, fyR, 2.1);
+    fillTaperedLimb(ctx, fxR, fyR, 2.4, fxR + 4.5, fyR + 3.5, 1.6);
     ctx.restore();
   }
 
@@ -402,7 +455,7 @@
     drawDancer(ctx, w * 0.25, hz + sc * 5, sc * 0.86, t * 5.2 + 0.7, "#070010");
     drawDancer(ctx, w * 0.75, hz + sc * 5, sc * 0.86, t * 5.2 + 2.0, "#070010");
     drawDancer(ctx, w * 0.5, hz + sc * 12, sc * 1.16, t * 5.2, "#000000");
-    drawCaption(ctx, w, h, "STATE OF THE ART", "SPACEBALLS · AMIGA 1992");
+    drawCaption(ctx, w, h, "STATE OF THE ART", "SPACEBALLS - AMIGA 1992", t % 15.2);
   }
 
   // ---- 3. Elevated 4K (2009, Rgba & TBC ridged multifractal alpine valley & mist flyover) ----
@@ -514,7 +567,7 @@
       ctx.fillStyle = `rgba(255,224,175,${0.38 - p * 0.26})`;
       ctx.fillRect(sunX - rw, ry, rw * 2, 1.5);
     }
-    drawCaption(ctx, w, h, "ELEVATED · 4K PROCEDURAL", "RGBA & TBC · BREAKPOINT 2009");
+    drawCaption(ctx, w, h, "ELEVATED - 4K PROCEDURAL", "RGBA & TBC - BREAKPOINT 2009", t % 18.0);
   }
 
   // ---- 4. .the .product (fr-08, 2000 64K cathedral corridor) ----
@@ -578,7 +631,7 @@
       ctx.restore();
       ctx.drawImage(spr, sx - sr, sy - sr, sr * 2, sr * 2);
     }
-    drawCaption(ctx, w, h, ".THE .PRODUCT (FR-08)", "64K PROCEDURAL INTRO TRIBUTE");
+    drawCaption(ctx, w, h, ".THE .PRODUCT (FR-08)", "FARBRAUSCH - 64K INTRO", t % 18.0);
   }
 
   // ---- 5. Copper Master (Amiga OCS/AGA demo showcase) ----
@@ -589,21 +642,42 @@
     ctx.fillStyle = "#04020e"; ctx.fillRect(0, 0, w, h);
     const u = Math.min(w, h);
     if (act === 0) {
-      // Sine-rippling Copper Bars + bouncing chrome orb
-      const bars = 14, bh = Math.max(5, Math.round(h / 20));
+      // Authentic Amiga Copper Scanline Bars (5-step hardware copper register ramp per bar, zero CSS radial gradients!)
+      const bars = 14, bh = Math.max(5, Math.round(h / 18));
+      const sh = Math.max(1, Math.round(bh / 5));
+      const pal = [
+        ["#330011","#880033","#ee2266","#ff99bb","#ee2266"],
+        ["#001133","#004499","#2288ff","#aaeeff","#2288ff"],
+        ["#221100","#884400","#ee9911","#ffee88","#ee9911"],
+        ["#002211","#007733","#22dd66","#aaffcc","#22dd66"],
+      ];
       for (let i = 0; i < bars; i++) {
-        const y = h * (0.5 + 0.38 * Math.sin(t * 2.1 + i * 0.42)) - bh * 0.5;
-        ctx.fillStyle = `hsl(${(i * 24 + t * 65) % 360},95%,55%)`;
-        ctx.fillRect(0, y, w, bh);
-        ctx.fillStyle = "rgba(255,255,255,0.6)";
-        ctx.fillRect(0, y + bh * 0.25, w, bh * 0.2);
+        const y = Math.round(h * (0.5 + 0.38 * Math.sin(t * 2.1 + i * 0.42)) - bh * 0.5);
+        const ramp = pal[i & 3];
+        for (let s = 0; s < 5; s++) {
+          ctx.fillStyle = ramp[s];
+          ctx.fillRect(0, y + s * sh, w, sh);
+        }
       }
-      const ox = w * (0.5 + 0.3 * Math.cos(t * 1.4));
-      const oy = h * (0.5 + 0.28 * Math.sin(t * 2.6));
-      const or = u * 0.14;
-      const g = ctx.createRadialGradient(ox - or * 0.35, oy - or * 0.35, or * 0.1, ox, oy, or);
-      g.addColorStop(0, "#ffffff"); g.addColorStop(0.5, "#66ddff"); g.addColorStop(1, "#112266");
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ox, oy, or, 0, Math.PI * 2); ctx.fill();
+      // Faceted Amiga red/white checkered orb (zero CSS radial gradient!)
+      const ox = Math.round(w * (0.5 + 0.3 * Math.cos(t * 1.4)));
+      const oy = Math.round(h * (0.5 + 0.28 * Math.sin(t * 2.6)));
+      const or = Math.round(u * 0.14);
+      for (let la = 0; la < 6; la++) {
+        const p0 = -Math.PI * 0.5 + (la / 6) * Math.PI, p1 = -Math.PI * 0.5 + ((la + 1) / 6) * Math.PI;
+        const cp0 = Math.cos(p0) * or, sp0 = Math.sin(p0) * or, cp1 = Math.cos(p1) * or, sp1 = Math.sin(p1) * or;
+        for (let lo = 0; lo < 12; lo++) {
+          const l0 = (lo / 12) * Math.PI * 2 + t * 3, l1 = ((lo + 1) / 12) * Math.PI * 2 + t * 3;
+          if (Math.sin((l0 + l1) * 0.5) < 0) continue;
+          ctx.fillStyle = ((la + lo) & 1) ? "#ffffff" : "#ee1133";
+          ctx.beginPath();
+          ctx.moveTo(ox + cp0 * Math.cos(l0), oy + sp0);
+          ctx.lineTo(ox + cp0 * Math.cos(l1), oy + sp0);
+          ctx.lineTo(ox + cp1 * Math.cos(l1), oy + sp1);
+          ctx.lineTo(ox + cp1 * Math.cos(l0), oy + sp1);
+          ctx.closePath(); ctx.fill();
+        }
+      }
     } else {
       // Double sine-twisted Amiga column
       const cols = ["#ff3377","#33eeff","#ffee33","#66ff77"];
@@ -621,7 +695,7 @@
         }
       }
     }
-    drawCaption(ctx, w, h, "COPPER MASTER", "AMIGA OCS/AGA DEMO TRIBUTE");
+    drawCaption(ctx, w, h, "COPPER MASTER", "AMIGA OCS/AGA DEMO", st);
     if (t > 1.2 || act > 0) drawSceneFade(ctx, w, h, st, sceneLen);
   }
 
@@ -649,7 +723,10 @@
       }
     }
     oc.putImageData(img, 0, 0);
+    const prevRoto = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = isHDMode;
     ctx.drawImage(c, 0, 0, w, h);
+    ctx.imageSmoothingEnabled = prevRoto;
 
     // Additive shadebob ribbon using 1 cached offscreen glow sprite (replaces 16 createRadialGradient calls)
     ctx.save();

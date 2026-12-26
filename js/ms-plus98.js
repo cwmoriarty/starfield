@@ -83,14 +83,205 @@
     return out;
   })();
 
-  // 1. Plus! 95: The Golden Era (Art Deco gold sunburst, arches, gilded chevrons)
+  // Compiled Pixel-Art Sprites for Microsoft Plus! 95 & Plus! 98 (bats, owl, butterflies, daisies, peace emblem, biplane, autumn leaves)
+  let plusSprites = null;
+  function getPlusSprites() {
+    if (plusSprites) return plusSprites;
+    const hw = window.StarfieldVintageHW;
+    if (!hw || !hw.compileSprite) return null;
+
+    // 2-Cel Pixel-Art Haunted Mansion Bat (17x9)
+    const batUp = hw.compileSprite([
+      ".K.............K.",
+      "KDK...........KDK",
+      "KDDK...K.K...KDDK",
+      ".KDDK..KDK..KDDK.",
+      "..KDDKKDRDKKDDK..",
+      "...KDDDDDDDDDK...",
+      "....KKDDDDDKK....",
+      "......K.K.K......"
+    ], { K: "#000000", D: "#1d142b", R: "#ff4422" });
+    const batDn = hw.compileSprite([
+      ".......K.K.......",
+      ".......KDK.......",
+      "...KKKKDRDKKKK...",
+      ".KKDDDDDDDDDDDKK.",
+      "KDDDKKDDDDDKKDDDK",
+      "KDDK..KDDDK..KDDK",
+      "KDK....K.K....KDK",
+      ".K.............K."
+    ], { K: "#000000", D: "#1d142b", R: "#ff4422" });
+
+    // 2-Cel Pixel-Art Butterfly (Blue Morpho & Monarch, 16x14)
+    const BFLY_OPEN = [
+      ".KKK........KKK.",
+      "KBBBK......KBBBK",
+      "KBLLBK.KK.KBLLBK",
+      "KBWWLBKKKKBLWWBK",
+      ".KBBBLBKKBLBBBK.",
+      "..KKKKK22KKKKK..",
+      "..KBBBK22KBBBK..",
+      ".KBLLBKKKKBLLBK.",
+      ".KBBBK.22.KBBBK.",
+      "..KKK......KKK.."
+    ];
+    const BFLY_HALF = [
+      "....KK....KK....",
+      "...KBBK..KBBK...",
+      "...KBLBKKBLBK...",
+      "...KBWLKKLWBK...",
+      "....KBKKKKBK....",
+      "....KKK22KKK....",
+      "...KBBK22KBBK...",
+      "...KBLBKKBLBK...",
+      "....KK.22.KK...."
+    ];
+    const morpho = [
+      hw.compileSprite(BFLY_OPEN, { K: "#000000", B: "#0b58cc", L: "#38b6ff", W: "#d8f6ff", "2": "#1a1a1a" }),
+      hw.compileSprite(BFLY_HALF, { K: "#000000", B: "#0b58cc", L: "#38b6ff", W: "#d8f6ff", "2": "#1a1a1a" })
+    ];
+    const monarch = [
+      hw.compileSprite(BFLY_OPEN, { K: "#000000", B: "#d94e00", L: "#ff9d1c", W: "#fff2a6", "2": "#1a1a1a" }),
+      hw.compileSprite(BFLY_HALF, { K: "#000000", B: "#d94e00", L: "#ff9d1c", W: "#fff2a6", "2": "#1a1a1a" })
+    ];
+
+    // Pixel-Art 60's Flower-Power Daisy (17x17) & Peace Medallion (15x15)
+    const DAISY_MASK = [
+      ".....KKK.KKK.....",
+      "....KPPPKPPPK....",
+      "....KPPPKPPPK....",
+      ".KKKKPPPKPPPKKKK.",
+      "KPPPPKKYYYKKPPPPK",
+      "KPPPPKYYYYYKPPPPK",
+      ".KKKKYYYYYYYKKKK.",
+      "....KYYYWWYYK....",
+      ".KKKKYYYYYYYKKKK.",
+      "KPPPPKYYYYYKPPPPK",
+      "KPPPPKKYYYKKPPPPK",
+      ".KKKKPPPKPPPKKKK.",
+      "....KPPPKPPPK....",
+      "....KPPPKPPPK....",
+      ".....KKK.KKK....."
+    ];
+    const daisies = [
+      hw.compileSprite(DAISY_MASK, { K: "#000000", P: "#ffffff", Y: "#ffcc00", W: "#fff6a8" }),
+      hw.compileSprite(DAISY_MASK, { K: "#000000", P: "#ff66aa", Y: "#ffe033", W: "#ffffff" }),
+      hw.compileSprite(DAISY_MASK, { K: "#000000", P: "#44e5d8", Y: "#ff8822", W: "#fff0aa" }),
+    ];
+    const peace = hw.compileSprite([
+      "....KKKKKKK....",
+      "..KKGGGGGGGKK..",
+      ".KGGGGKCKGGGGK.",
+      ".KGGGGKCKGGGGK.",
+      "KGGGGGKCKGGGGGK",
+      "KGGGGGKCKGGGGGK",
+      "KGGGGGKCKGGGGGK",
+      "KGGGGKCCCKGGGGK",
+      "KGGGKCKCKCKGGGK",
+      "KGGKCK.K.KCKGGK",
+      "KGKCK.KCK.KCKGK",
+      ".KGGK.KCK.KGGK.",
+      ".KGGGGKCKGGGGK.",
+      "..KKGGGGGGGKK..",
+      "....KKKKKKK...."
+    ], { K: "#000000", G: "#ffd833", C: "#fff8cc" });
+
+    // Pixel-Art Plus! 98 Autumn Leaves (Maple & Oak, 15x15 in 4 rich autumn palettes)
+    const MAPLE = [
+      ".......K.......",
+      "......KLK......",
+      "..K..KLLLK..K..",
+      ".KLK.KLMLK.KLK.",
+      "KLLLKLLMLLKLLLK",
+      ".KLLLLMVLLLLLK.",
+      "..KLLLMVMLLLK..",
+      "KLLLLVVVVVLLLLK",
+      ".KLLMMMMMMMLLK.",
+      "..KKMMMMMMMKK..",
+      "...KMMMVMMMK...",
+      "....KKKVK.KK...",
+      ".......K.......",
+      ".......K......."
+    ];
+    const OAK = [
+      "......KKK......",
+      ".....KLLLK.....",
+      "...KKLLMLLKK...",
+      "..KLLLLVLLLLK..",
+      "...KKMMVMMKK...",
+      "..KLLLMVMLLLK..",
+      ".KLLLLMVLLLLLK.",
+      "..KKMMMVMMMKK..",
+      "...KMMMVMMMK...",
+      "....KKMVMMK....",
+      "......KVK......",
+      ".......K.......",
+      ".......K......."
+    ];
+    const leafPals = [
+      { K: "#1a0804", L: "#ff5c28", M: "#cc2810", V: "#7a1204" },
+      { K: "#1a0c02", L: "#ffa41c", M: "#d96608", V: "#7a3304" },
+      { K: "#1a1202", L: "#ffe038", M: "#d49c12", V: "#785206" },
+      { K: "#160606", L: "#d93226", M: "#8c1610", V: "#4a0806" }
+    ];
+    const leaves = leafPals.map((pal, idx) => hw.compileSprite(idx % 2 === 0 ? MAPLE : OAK, pal));
+
+    // Pixel-Art Plus! 95 Travel Vintage Biplane (18x10)
+    const plane = hw.compileSprite([
+      "....KKKKKKKKKK....",
+      "...KRRRRRRRRRRK...",
+      ".....K..KK..K.....",
+      "KKK..K.KYYK.K..KK.",
+      "KRRKKKKYYYYKKKKWWK",
+      "KRRRRYYYYYYYYYYK..",
+      ".KKKKKKKKKKKKKK...",
+      ".....KRRRRRRK.....",
+      "......KK..KK......",
+      "......WW..WW......"
+    ], { K: "#000000", R: "#dd3322", Y: "#ffd23f", W: "#ffffff" });
+
+    plusSprites = { bat: [batUp, batDn], morpho, monarch, daisies, peace, leaves, plane };
+    return plusSprites;
+  }
+  let smoothBands = false;
+  // Helper: Stepped 1995 SVGA 16-band dithered sky/backdrop in Original mode, smooth gradient in HD mode
+  function fillSteppedBands(ctx, w, h, topRGB, midRGB, botRGB, pk, bands = 16) {
+    if (smoothBands) {
+      const gr = ctx.createLinearGradient(0, 0, 0, h);
+      gr.addColorStop(0, rgba(pk, topRGB[0], topRGB[1], topRGB[2], 1));
+      gr.addColorStop(0.5, rgba(pk, midRGB[0], midRGB[1], midRGB[2], 1));
+      gr.addColorStop(1, rgba(pk, botRGB[0], botRGB[1], botRGB[2], 1));
+      ctx.fillStyle = gr;
+      ctx.fillRect(0, 0, w, h);
+      return;
+    }
+    const bh = Math.ceil(h / bands);
+    const px = Math.max(1, Math.round(Math.min(w, h) / 240));
+    for (let i = 0; i < bands; i++) {
+      const f = i / (bands - 1);
+      const a = f < 0.5 ? topRGB : midRGB;
+      const b = f < 0.5 ? midRGB : botRGB;
+      const u = f < 0.5 ? f * 2 : (f - 0.5) * 2;
+      const r = Math.round(a[0] + (b[0] - a[0]) * u);
+      const g = Math.round(a[1] + (b[1] - a[1]) * u);
+      const bl = Math.round(a[2] + (b[2] - a[2]) * u);
+      ctx.fillStyle = rgba(pk, r, g, bl, 1);
+      ctx.fillRect(0, i * bh, w, bh);
+      // Ordered 1px horizontal scanline dither seam between bands
+      if (i > 0) {
+        const pf = (i - 1) / (bands - 1);
+        const pa = pf < 0.5 ? topRGB : midRGB, pb = pf < 0.5 ? midRGB : botRGB;
+        const pu = pf < 0.5 ? pf * 2 : (pf - 0.5) * 2;
+        ctx.fillStyle = rgba(pk, Math.round(pa[0] + (pb[0] - pa[0]) * pu), Math.round(pa[1] + (pb[1] - pa[1]) * pu), Math.round(pa[2] + (pb[2] - pa[2]) * pu), 1);
+        ctx.fillRect(0, i * bh, w, px);
+      }
+    }
+  }
+
+  // 1. Plus! 95: The Golden Era (Art Deco gold sunburst, stepped Chrysler arches, gilded chevrons)
   function drawGoldenEra(ctx, w, h, t, pk) {
-    const cx = w * 0.5, cy = h * 0.58;
-    const bg = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.hypot(w, h) * 0.65);
-    bg.addColorStop(0, rgba(pk, 58, 38, 12, 1));
-    bg.addColorStop(0.55, rgba(pk, 22, 14, 8, 1));
-    bg.addColorStop(1, "#000000");
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    fillSteppedBands(ctx, w, h, [14, 10, 6], [38, 24, 10], [64, 42, 14], pk, 14);
+    const cx = Math.round(w * 0.5), cy = Math.round(h * 0.58);
 
     // Rotating Art Deco sunburst rays
     const maxR = Math.hypot(w, h) * 0.72;
@@ -132,13 +323,9 @@
     ctx.restore();
   }
 
-  // 2. Plus! 95: Leonardo da Vinci (parchment codex, Vitruvian geometry, gears, ornithopter)
+  // 2. Plus! 95: Leonardo da Vinci (stippled parchment codex, Vitruvian geometry, gears, ornithopter)
   function drawDaVinci(ctx, w, h, t, pk) {
-    const bg = ctx.createRadialGradient(w * 0.5, h * 0.5, 20, w * 0.5, h * 0.5, Math.hypot(w, h) * 0.65);
-    bg.addColorStop(0, rgba(pk, 232, 212, 168, 1));
-    bg.addColorStop(0.75, rgba(pk, 198, 168, 118, 1));
-    bg.addColorStop(1, rgba(pk, 128, 96, 56, 1));
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    fillSteppedBands(ctx, w, h, [186, 156, 108], [226, 204, 158], [176, 144, 96], pk, 16);
 
     const cx = w * 0.5, cy = h * 0.5, minS = Math.min(w, h);
     const ink = rgba(pk, 84, 52, 26, 0.72);
@@ -197,10 +384,7 @@
 
   // 3. Plus! 95: Science (Bohr atom, bubbling flasks, sine oscilloscope)
   function drawScience(ctx, w, h, t, pk) {
-    const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, rgba(pk, 6, 22, 42, 1));
-    bg.addColorStop(1, rgba(pk, 4, 10, 20, 1));
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    fillSteppedBands(ctx, w, h, [6, 24, 46], [5, 16, 32], [3, 8, 18], pk, 12);
 
     // Fine lab grid
     ctx.strokeStyle = rgba(pk, 40, 130, 180, 0.14); ctx.lineWidth = 1;
@@ -251,64 +435,150 @@
     ctx.stroke();
   }
 
-  // 4. Plus! 95: Mystery (Noir foggy alley, sweeping streetlamp cone, magnifying glass glint)
+  // 4. Plus! 95: Mystery (Authentic Haunted Moonlit Victorian Mansion on a Hill, flying bats, toggling windows, dead tree & owl!)
   function drawMystery(ctx, w, h, t, pk) {
-    ctx.fillStyle = rgba(pk, 8, 10, 18, 1);
-    ctx.fillRect(0, 0, w, h);
-
-    // Sweeping noir searchlight / foggy streetlamp beam
-    const bx = w * (0.28 + 0.44 * (0.5 + 0.5 * Math.sin(t * 0.55)));
-    const cone = ctx.createRadialGradient(bx, h * 0.15, 6, bx, h * 0.55, Math.min(w, h) * 0.65);
-    cone.addColorStop(0, rgba(pk, 250, 224, 148, 0.42));
-    cone.addColorStop(0.55, rgba(pk, 120, 126, 155, 0.18));
-    cone.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = cone; ctx.fillRect(0, 0, w, h);
-
-    // Silhouette Victorian rooftops & glowing yellow parlor windows
-    ctx.fillStyle = "#04050a";
-    const r = rng(0x19953157);
-    for (let i = 0; i < 9; i++) {
-      const rx = (i / 8) * w - 10, rw = w / 7 + 8, rh = h * (0.28 + r() * 0.32);
-      ctx.fillRect(rx, h - rh, rw, rh);
-      if (i % 2 === 1) {
-        ctx.fillStyle = rgba(pk, 240, 198, 95, 0.72);
-        ctx.fillRect(rx + rw * 0.32, h - rh + 16, Math.max(4, rw * 0.18), Math.max(6, rh * 0.16));
-        ctx.fillStyle = "#04050a";
-      }
+    const px = Math.max(1, Math.round(Math.min(w, h) / 240));
+    const flash = (t % 11.5) < 0.14 || ((t % 11.5) > 0.22 && (t % 11.5) < 0.30);
+    if (flash) {
+      fillSteppedBands(ctx, w, h, [110, 125, 175], [75, 88, 138], [32, 38, 68], pk, 10);
+    } else {
+      fillSteppedBands(ctx, w, h, [10, 8, 28], [26, 18, 56], [44, 30, 74], pk, 14);
     }
 
-    // Floating magnifying glass drifting over shadows
-    const gx = w * (0.5 + 0.24 * Math.cos(t * 0.45));
-    const gy = h * (0.48 + 0.16 * Math.sin(t * 0.62));
-    const gr = Math.min(w, h) * 0.15;
-    ctx.strokeStyle = rgba(pk, 200, 178, 120, 0.9);
-    ctx.lineWidth = Math.max(2, gr * 0.14);
-    ctx.beginPath(); ctx.moveTo(gx + gr * 0.72, gy + gr * 0.72); ctx.lineTo(gx + gr * 1.45, gy + gr * 1.45); ctx.stroke();
-    ctx.fillStyle = rgba(pk, 180, 210, 255, 0.16);
-    ctx.beginPath(); ctx.arc(gx, gy, gr, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = rgba(pk, 224, 208, 152, 0.95);
-    ctx.lineWidth = Math.max(1.5, gr * 0.10);
-    ctx.beginPath(); ctx.arc(gx, gy, gr, 0, Math.PI * 2); ctx.stroke();
+    // Twinkling integer stars
+    const sr = rng(0x19953157);
+    for (let i = 0; i < 48; i++) {
+      const sx = Math.round(sr() * w), sy = Math.round(sr() * h * 0.54);
+      if (Math.sin(t * (1.5 + (i % 4) * 0.5) + i) < -0.3) continue;
+      ctx.fillStyle = rgba(pk, 228, 224, 255, 1);
+      ctx.fillRect(sx, sy, px, px);
+    }
+
+    // Large pixel-cratered Full Moon + drifting pixel night clouds
+    const mx = Math.round(w * 0.76), my = Math.round(h * 0.24), mr = Math.max(12, Math.round(Math.min(w, h) * 0.125));
+    for (let dy = -mr; dy <= mr; dy += px) {
+      const span = Math.round(Math.sqrt(Math.max(0, mr * mr - dy * dy)));
+      ctx.fillStyle = rgba(pk, 248, 238, 186, 1);
+      ctx.fillRect(mx - span, my + dy, span * 2, px);
+    }
+    ctx.fillStyle = rgba(pk, 212, 196, 138, 1);
+    ctx.fillRect(mx - Math.round(mr * 0.42), my - Math.round(mr * 0.28), px * 5, px * 4);
+    ctx.fillRect(mx + Math.round(mr * 0.15), my + Math.round(mr * 0.18), px * 6, px * 4);
+    ctx.fillRect(mx - Math.round(mr * 0.12), my + Math.round(mr * 0.44), px * 4, px * 3);
+
+    // Drifting pixel cloud wisps passing across moon
+    for (let c = 0; c < 3; c++) {
+      const cx0 = Math.round((((t * (0.032 + c * 0.012) + c * 0.37) % 1.4) - 0.2) * w);
+      const cy0 = Math.round(h * (0.17 + c * 0.065));
+      const cw = Math.round(w * (0.11 + (c % 2) * 0.04));
+      ctx.fillStyle = rgba(pk, 36, 28, 68, 1);
+      ctx.fillRect(cx0 - cw, cy0, cw * 2, px * 3);
+      ctx.fillRect(cx0 - Math.round(cw * 0.65), cy0 - px * 2, Math.round(cw * 1.3), px * 2);
+    }
+
+    // Hilltop silhouette + wrought-iron cemetery fence
+    const hillY = Math.round(h * 0.78);
+    ctx.fillStyle = rgba(pk, 8, 7, 16, 1);
+    for (let x = 0; x < w; x += px * 4) {
+      const u = (x - w * 0.46) / (w * 0.55);
+      const arch = Math.max(0, 1 - u * u) * h * 0.11;
+      ctx.fillRect(x, Math.round(hillY - arch), px * 4 + 1, h);
+    }
+    // Wrought-iron fence pickets along foreground
+    const fenceY = Math.round(h * 0.87);
+    ctx.fillStyle = "#040309";
+    ctx.fillRect(0, fenceY + px * 3, w, px * 2);
+    for (let fx = px * 4; fx < w; fx += px * 8) {
+      ctx.fillRect(fx, fenceY, px * 2, h - fenceY);
+      ctx.fillRect(fx - px, fenceY + px, px * 4, px);
+    }
+
+    // Haunted Victorian Mansion with Left Wing, Central Mansard Clock Tower, Right Gable & Chimneys
+    const bx = Math.round(w * 0.44), base = Math.round(hillY - h * 0.09);
+    const mw = Math.round(w * 0.36), mh = Math.round(h * 0.32);
+    ctx.fillStyle = rgba(pk, 14, 12, 26, 1);
+    // Main body + central tower
+    ctx.fillRect(bx - (mw >> 1), base - mh, mw, mh + px * 6);
+    const tw = Math.round(mw * 0.30), th = Math.round(mh * 1.38);
+    ctx.fillRect(bx - (tw >> 1), base - th, tw, th);
+    // Stepped mansard & peaked Victorian roofs + chimneys
+    for (let s = 0; s < 10; s++) {
+      const f = s / 10;
+      const rw = Math.round(mw * (1.08 - f * 0.34));
+      ctx.fillRect(bx - (rw >> 1), base - mh - s * px * 2, rw, px * 2 + 1);
+      const trw = Math.round(tw * (1.16 - f * 0.92));
+      ctx.fillRect(bx - (trw >> 1), base - th - s * px * 3, trw, px * 3 + 1);
+    }
+    ctx.fillRect(bx - (mw >> 1) + px * 4, base - mh - px * 26, px * 5, px * 16);
+    ctx.fillRect(bx + (mw >> 1) - px * 9, base - mh - px * 24, px * 5, px * 14);
+
+    // Toggling haunted mansion windows + glowing tower clock face
+    const winCoords = [
+      [-0.36, 0.72], [-0.20, 0.72], [0.20, 0.72], [0.36, 0.72],
+      [-0.36, 0.36], [-0.20, 0.36], [0.0, 0.42], [0.20, 0.36], [0.36, 0.36],
+      [0.0, 1.08]
+    ];
+    const ww = Math.max(px * 4, Math.round(mw * 0.075)), wh = Math.max(px * 6, Math.round(mh * 0.19));
+    for (let i = 0; i < winCoords.length; i++) {
+      const slot = Math.floor(t * 0.45 + i * 1.7);
+      const lit = ((slot * 13 + i * 7) % 5) < 2;
+      const wx = Math.round(bx + winCoords[i][0] * mw - (ww >> 1));
+      const wy = Math.round(base - winCoords[i][1] * mh);
+      ctx.fillStyle = lit ? rgba(pk, 255, 206, 84, 1) : rgba(pk, 24, 22, 42, 1);
+      ctx.fillRect(wx, wy, ww, wh);
+      // Window muntin crossbars
+      ctx.fillStyle = rgba(pk, 14, 12, 26, 1);
+      ctx.fillRect(wx + (ww >> 1), wy, px, wh);
+      ctx.fillRect(wx, wy + (wh >> 1), ww, px);
+    }
+
+    // Gnarled dead tree on left hill + blinking perched owl
+    const tx0 = Math.round(w * 0.16), ty0 = Math.round(hillY - h * 0.03);
+    ctx.fillStyle = "#06050d";
+    ctx.fillRect(tx0 - px * 3, ty0 - px * 42, px * 6, px * 46);
+    for (let b = 0; b < 8; b++) {
+      ctx.fillRect(tx0 - px * (3 + b * 2), ty0 - px * (26 + b * 2), px * 4, px * 2);
+      ctx.fillRect(tx0 + px * (2 + b * 2), ty0 - px * (30 + b * 2), px * 4, px * 2);
+    }
+    // Perched owl with blinking golden pixel eyes
+    const ox = tx0 + px * 12, oy = ty0 - px * 46;
+    ctx.fillStyle = rgba(pk, 28, 22, 38, 1);
+    ctx.fillRect(ox - px * 3, oy, px * 6, px * 8);
+    if ((t % 4.2) > 0.18) {
+      ctx.fillStyle = rgba(pk, 255, 214, 52, 1);
+      ctx.fillRect(ox - px * 2, oy + px * 2, px, px);
+      ctx.fillRect(ox + px, oy + px * 2, px, px);
+    }
+
+    // Multi-cel pixel-art bats flying across moonlit sky
+    const spr = getPlusSprites();
+    const hw = window.StarfieldVintageHW;
+    if (spr && hw) {
+      for (let i = 0; i < 4; i++) {
+        const bp = ((t * (0.11 + i * 0.03) + i * 0.27) % 1.3) - 0.15;
+        const dir = i % 2 === 0 ? 1 : -1;
+        const bx2 = Math.round((dir === 1 ? bp : 1 - bp) * w);
+        const by2 = Math.round(h * (0.15 + i * 0.08 + Math.sin(t * 3.4 + i) * 0.03));
+        const cel = Math.floor(t * 9 + i * 1.5) & 1;
+        hw.drawSprite(ctx, spr.bat[cel], bx2, by2, px, dir === -1);
+      }
+    }
   }
 
-  // 5. Plus! 95: Nature (Mountain valley, drifting clouds, flying birds, sunlit horizon)
+  // 5. Plus! 95: Nature (Mountain valley, pixel-stepped clouds, flying birds, stepped sky)
   function drawNature(ctx, w, h, t, pk) {
-    const sky = ctx.createLinearGradient(0, 0, 0, h * 0.62);
-    sky.addColorStop(0, rgba(pk, 48, 126, 204, 1));
-    sky.addColorStop(1, rgba(pk, 192, 228, 248, 1));
-    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
-
-    // Drifting sunlit clouds
+    fillSteppedBands(ctx, w, h, [44, 118, 198], [116, 178, 232], [198, 228, 248], pk, 14);
+    const px = Math.max(1, Math.round(Math.min(w, h) / 240));
     for (let i = 0; i < 4; i++) {
-      const cx = (((t * (0.04 + i * 0.01) + i * 0.28) % 1.3) - 0.15) * w;
-      const cy = h * (0.14 + (i % 2) * 0.11);
-      const cw = w * (0.14 + (i % 3) * 0.04);
-      ctx.fillStyle = rgba(pk, 255, 255, 255, 0.78);
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, cw, cw * 0.26, 0, 0, Math.PI * 2);
-      ctx.ellipse(cx - cw * 0.35, cy + cw * 0.08, cw * 0.55, cw * 0.2, 0, 0, Math.PI * 2);
-      ctx.ellipse(cx + cw * 0.38, cy + cw * 0.06, cw * 0.5, cw * 0.18, 0, 0, Math.PI * 2);
-      ctx.fill();
+      const cx = Math.round((((t * (0.04 + i * 0.01) + i * 0.28) % 1.3) - 0.15) * w);
+      const cy = Math.round(h * (0.14 + (i % 2) * 0.11));
+      const cw = Math.round(w * (0.10 + (i % 3) * 0.03));
+      const ch = Math.max(px * 4, Math.round(cw * 0.28));
+      ctx.fillStyle = rgba(pk, 220, 232, 245, 1);
+      ctx.fillRect(cx - cw, cy + px * 2, cw * 2, ch);
+      ctx.fillStyle = rgba(pk, 255, 255, 255, 1);
+      ctx.fillRect(cx - cw + px * 2, cy, cw * 2 - px * 4, ch);
+      ctx.fillRect(cx - Math.round(cw * 0.55), cy - Math.round(ch * 0.55), Math.round(cw * 1.1), ch);
     }
 
     // Layered alpine mountain ridges
@@ -328,355 +598,439 @@
       ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
     }
 
-    // Circling valley birds
-    ctx.strokeStyle = rgba(pk, 28, 36, 48, 0.85); ctx.lineWidth = 1.4;
+    // Pixel-art valley birds & Monarch butterflies
+    const spr = getPlusSprites();
+    const hw = window.StarfieldVintageHW;
     for (let b = 0; b < 5; b++) {
-      const bx = (((t * 0.09 + b * 0.21) % 1.2) - 0.1) * w;
-      const by = h * (0.24 + (b % 3) * 0.06) + Math.sin(t * 2.2 + b) * 6;
-      const flap = Math.sin(t * 8 + b * 1.7) * 4;
-      ctx.beginPath(); ctx.moveTo(bx - 6, by + flap); ctx.quadraticCurveTo(bx - 3, by - 3, bx, by);
-      ctx.quadraticCurveTo(bx + 3, by - 3, bx + 6, by + flap); ctx.stroke();
+      const bx = Math.round((((t * 0.08 + b * 0.21) % 1.2) - 0.1) * w);
+      const by = Math.round(h * (0.24 + (b % 3) * 0.06) + Math.sin(t * 2.2 + b) * 4 * px);
+      const up = Math.sin(t * 8 + b * 1.7) > 0;
+      ctx.fillStyle = rgba(pk, 24, 32, 44, 1);
+      ctx.fillRect(bx - px, by, px * 3, px);
+      ctx.fillRect(bx - px * 4, by + (up ? -px * 2 : px), px * 3, px);
+      ctx.fillRect(bx + px * 2, by + (up ? -px * 2 : px), px * 3, px);
+    }
+    if (spr && hw) {
+      const fx = Math.round((((t * 0.11) % 1.2) - 0.1) * w);
+      const fy = Math.round(h * 0.72 + Math.sin(t * 2.8) * h * 0.05);
+      hw.drawSprite(ctx, spr.monarch[Math.floor(t * 10) & 1], fx, fy, px, false);
     }
   }
 
-  // 6. Plus! 95: Inside Your Computer (Motherboard, spinning CPU fan, glowing buses)
+  // 6. Plus! 95: Inside Your Computer (Authentic pixel-art green PCB, DIP IC chips, gold ISA pins, CPU socket)
   function drawInsidePC(ctx, w, h, t, pk) {
-    ctx.fillStyle = rgba(pk, 6, 36, 22, 1);
+    const px = Math.max(1, Math.round(Math.min(w, h) / 240));
+    ctx.fillStyle = rgba(pk, 0, 56, 28, 1);
     ctx.fillRect(0, 0, w, h);
 
-    // Parallel gold/emerald PCB bus lines with animated pulse packets
-    ctx.lineWidth = 1.5;
+    // Copper PCB traces + solder via pads + travelling data pulses
+    ctx.fillStyle = rgba(pk, 24, 138, 76, 1);
     for (let i = 0; i < 14; i++) {
-      const y = h * (0.1 + i * 0.06);
-      ctx.strokeStyle = rgba(pk, 22, 128, 74, 0.55);
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
-      const px = (((t * (0.35 + (i % 4) * 0.12) + i * 0.17) % 1.1) - 0.05) * w;
-      ctx.fillStyle = rgba(pk, 255, 226, 90, 0.95);
-      ctx.fillRect(px - 8, y - 2, 16, 4);
+      const y = Math.round(h * (0.08 + i * 0.062));
+      ctx.fillStyle = rgba(pk, 24, 138, 76, 1);
+      ctx.fillRect(0, y, w, px * 2);
+      for (let v = 0; v < 5; v++) {
+        const vx = Math.round(((i * 37 + v * 71) % 96 + 2) * 0.01 * w);
+        ctx.fillStyle = rgba(pk, 192, 198, 204, 1);
+        ctx.fillRect(vx - px * 2, y - px, px * 4, px * 4);
+        ctx.fillStyle = rgba(pk, 0, 32, 16, 1);
+        ctx.fillRect(vx - px, y, px * 2, px * 2);
+      }
+      const pulseX = Math.round((((t * (0.32 + (i % 4) * 0.11) + i * 0.17) % 1.1) - 0.05) * w);
+      ctx.fillStyle = rgba(pk, 255, 232, 72, 1);
+      ctx.fillRect(pulseX - px * 6, y, px * 12, px * 2);
     }
 
-    // Central Spinning CPU Cooler Fan
-    const cx = w * 0.5, cy = h * 0.5, minS = Math.min(w, h);
-    const fr = minS * 0.28;
-    ctx.fillStyle = rgba(pk, 26, 28, 34, 1);
-    ctx.fillRect(cx - fr * 1.18, cy - fr * 1.18, fr * 2.36, fr * 2.36);
-    ctx.strokeStyle = rgba(pk, 120, 128, 136, 0.9); ctx.lineWidth = 2;
-    ctx.strokeRect(cx - fr * 1.18, cy - fr * 1.18, fr * 2.36, fr * 2.36);
-    ctx.save(); ctx.translate(cx, cy); ctx.rotate(t * 5.2);
-    for (let b = 0; b < 7; b++) {
-      ctx.rotate((Math.PI * 2) / 7);
-      ctx.fillStyle = rgba(pk, 58, 62, 72, 1);
-      ctx.beginPath(); ctx.ellipse(fr * 0.52, 0, fr * 0.42, fr * 0.16, 0.35, 0, Math.PI * 2); ctx.fill();
+    // Dual-Inline Package (DIP) IC chips with silver pins on left & right
+    const chips = [[0.10, 0.18, 0.18, 0.13], [0.10, 0.56, 0.18, 0.13], [0.72, 0.20, 0.18, 0.13], [0.72, 0.58, 0.18, 0.13]];
+    for (const [cx0, cy0, cw0, ch0] of chips) {
+      const x = Math.round(cx0 * w), y = Math.round(cy0 * h), cw = Math.round(cw0 * w), ch = Math.round(ch0 * h);
+      ctx.fillStyle = rgba(pk, 198, 206, 214, 1);
+      for (let p = px * 3; p < cw - px * 3; p += px * 5) {
+        ctx.fillRect(x + p, y - px * 3, px * 2, ch + px * 6);
+      }
+      ctx.fillStyle = rgba(pk, 24, 26, 30, 1);
+      ctx.fillRect(x, y, cw, ch);
+      ctx.fillStyle = rgba(pk, 68, 72, 80, 1);
+      ctx.fillRect(x + px, y + px, cw - px * 2, px);
+      ctx.fillRect(x, y + Math.round(ch * 0.35), px * 3, Math.round(ch * 0.3));
     }
-    ctx.fillStyle = rgba(pk, 178, 184, 192, 1);
-    ctx.beginPath(); ctx.arc(0, 0, fr * 0.24, 0, Math.PI * 2); ctx.fill();
+
+    // Gold ISA/PCI edge-connector fingers along bottom
+    const slotY = Math.round(h * 0.90);
+    ctx.fillStyle = rgba(pk, 18, 20, 22, 1);
+    ctx.fillRect(Math.round(w * 0.22), slotY, Math.round(w * 0.56), h - slotY);
+    ctx.fillStyle = rgba(pk, 232, 186, 44, 1);
+    for (let x = Math.round(w * 0.24); x < Math.round(w * 0.76); x += px * 4) {
+      ctx.fillRect(x, slotY + px * 2, px * 2, h - slotY - px * 3);
+    }
+
+    // Ceramic PGA 486DX2 CPU package + stepped 4-frame pixel cooler blades in center
+    const cx = Math.round(w * 0.5), cy = Math.round(h * 0.48), fr = Math.round(Math.min(w, h) * 0.22);
+    ctx.fillStyle = rgba(pk, 122, 96, 118, 1); // classic ceramic purple-grey 486 PGA package
+    ctx.fillRect(cx - fr, cy - fr, fr * 2, fr * 2);
+    ctx.fillStyle = rgba(pk, 224, 184, 52, 1);
+    ctx.strokeStyle = rgba(pk, 224, 184, 52, 1);
+    ctx.lineWidth = px * 2;
+    ctx.strokeRect(cx - fr + px * 4, cy - fr + px * 4, fr * 2 - px * 8, fr * 2 - px * 8);
+    ctx.fillStyle = rgba(pk, 20, 22, 26, 1);
+    ctx.fillRect(cx - Math.round(fr * 0.72), cy - Math.round(fr * 0.72), Math.round(fr * 1.44), Math.round(fr * 1.44));
+    // Stepped pixel fan blades
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(Math.floor(t * 18) * (Math.PI / 8));
+    ctx.fillStyle = rgba(pk, 86, 92, 104, 1);
+    const br = Math.round(fr * 0.62), bw2 = Math.round(fr * 0.22);
+    ctx.fillRect(-br, -bw2, br * 2, bw2 * 2);
+    ctx.fillRect(-bw2, -br, bw2 * 2, br * 2);
+    ctx.fillStyle = rgba(pk, 188, 194, 204, 1);
+    ctx.fillRect(-bw2, -bw2, bw2 * 2, bw2 * 2);
     ctx.restore();
 
-    // Blinking IDE / Power LEDs
+    // Square pixel diagnostic LEDs
     for (let i = 0; i < 4; i++) {
       const on = Math.sin(t * (3.5 + i * 2.1) + i) > 0;
-      ctx.fillStyle = on ? rgba(pk, i % 2 ? 255 : 64, i % 2 ? 64 : 255, 48, 1) : rgba(pk, 38, 38, 38, 1);
-      ctx.beginPath(); ctx.arc(w * 0.12 + i * 16, h * 0.88, Math.max(3, minS * 0.015), 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = on ? rgba(pk, i % 2 ? 255 : 48, i % 2 ? 48 : 255, 48, 1) : rgba(pk, 36, 36, 36, 1);
+      ctx.fillRect(Math.round(w * 0.08 + i * px * 10), Math.round(h * 0.88), px * 5, px * 5);
     }
   }
 
-  // 7. Plus! 95: Space (Ringed gas giant, drifting moons, starfield)
+  // 7. Plus! 95: Space (Pixel-banded ringed Saturn gas giant, pixel moons, integer starfield)
   function drawSpace(ctx, w, h, t, pk) {
+    const px = Math.max(1, Math.round(Math.min(w, h) / 240));
     ctx.fillStyle = "#000000"; ctx.fillRect(0, 0, w, h);
     const r = rng(0x199559AC);
-    for (let i = 0; i < 160; i++) {
-      const tw = 0.45 + 0.55 * Math.abs(Math.sin(t * (1 + r() * 2) + i));
-      ctx.fillStyle = rgba(pk, 255, 250, 240, tw);
-      ctx.fillRect(r() * w, r() * h, r() > 0.88 ? 2 : 1, r() > 0.88 ? 2 : 1);
+    for (let i = 0; i < 150; i++) {
+      const sx = Math.round(r() * w), sy = Math.round(r() * h), big = r() > 0.88;
+      if (Math.sin(t * (1.2 + (i % 5) * 0.4) + i) < -0.6) continue;
+      ctx.fillStyle = rgba(pk, 255, 250, 240, 1);
+      ctx.fillRect(sx, sy, (big ? 2 : 1) * px, (big ? 2 : 1) * px);
     }
 
-    const cx = w * 0.5 + Math.sin(t * 0.25) * w * 0.05;
-    const cy = h * 0.5 + Math.cos(t * 0.21) * h * 0.04;
-    const pr = Math.min(w, h) * 0.22;
+    const cx = Math.round(w * 0.5 + Math.sin(t * 0.25) * w * 0.05);
+    const cy = Math.round(h * 0.5 + Math.cos(t * 0.21) * h * 0.04);
+    const pr = Math.round(Math.min(w, h) * 0.21);
 
-    // Back ring arc
-    ctx.strokeStyle = rgba(pk, 224, 194, 148, 0.72);
-    ctx.lineWidth = Math.max(4, pr * 0.24);
-    ctx.beginPath(); ctx.ellipse(cx, cy, pr * 2.1, pr * 0.42, -0.28, Math.PI, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = rgba(pk, 198, 168, 122, 1);
+    ctx.lineWidth = Math.max(px * 3, Math.round(pr * 0.20));
+    ctx.beginPath(); ctx.ellipse(cx, cy, pr * 2.1, pr * 0.42, -0.26, Math.PI, Math.PI * 2); ctx.stroke();
 
-    // Banded gas giant sphere
-    const pg = ctx.createRadialGradient(cx - pr * 0.35, cy - pr * 0.35, pr * 0.1, cx, cy, pr);
-    pg.addColorStop(0, rgba(pk, 248, 222, 168, 1));
-    pg.addColorStop(0.58, rgba(pk, 182, 128, 72, 1));
-    pg.addColorStop(1, rgba(pk, 24, 16, 12, 1));
-    ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(cx, cy, pr, 0, Math.PI * 2); ctx.fill();
+    // Pixel-scanline atmospheric bands across Saturn disc (zero CSS radial gradient!)
+    const satBands = [[242,216,162],[214,174,116],[186,136,82],[232,198,142],[168,116,68],[212,172,118],[138,92,52],[92,58,34]];
+    for (let dy = -pr; dy <= pr; dy += px) {
+      const span = Math.round(Math.sqrt(Math.max(0, pr * pr - dy * dy)));
+      const bi = Math.min(satBands.length - 1, Math.max(0, Math.floor(((dy + pr) / (2 * pr)) * satBands.length)));
+      const c = satBands[bi];
+      // Left-lit crescent limb shadow on right edge
+      const litSpan = Math.round(span * 1.72);
+      ctx.fillStyle = rgba(pk, Math.round(c[0] * 0.32), Math.round(c[1] * 0.32), Math.round(c[2] * 0.35), 1);
+      ctx.fillRect(cx - span, cy + dy, span * 2, px);
+      ctx.fillStyle = rgba(pk, c[0], c[1], c[2], 1);
+      ctx.fillRect(cx - span, cy + dy, Math.min(span * 2, litSpan), px);
+    }
 
-    // Front ring arc
-    ctx.strokeStyle = rgba(pk, 238, 212, 168, 0.82);
-    ctx.lineWidth = Math.max(4, pr * 0.22);
-    ctx.beginPath(); ctx.ellipse(cx, cy, pr * 2.1, pr * 0.42, -0.28, 0, Math.PI); ctx.stroke();
+    ctx.strokeStyle = rgba(pk, 236, 208, 158, 1);
+    ctx.lineWidth = Math.max(px * 3, Math.round(pr * 0.20));
+    ctx.beginPath(); ctx.ellipse(cx, cy, pr * 2.1, pr * 0.42, -0.26, 0, Math.PI); ctx.stroke();
 
-    // Orbiting moon
     const ma = t * 0.85;
-    const mx = cx + Math.cos(ma) * pr * 2.45, my = cy + Math.sin(ma) * pr * 0.75;
-    ctx.fillStyle = rgba(pk, 210, 216, 228, 1);
-    ctx.beginPath(); ctx.arc(mx, my, Math.max(3, pr * 0.14), 0, Math.PI * 2); ctx.fill();
+    const mx = Math.round(cx + Math.cos(ma) * pr * 2.45), my = Math.round(cy + Math.sin(ma) * pr * 0.75);
+    const mr = Math.max(px * 2, Math.round(pr * 0.12));
+    ctx.fillStyle = rgba(pk, 212, 218, 232, 1);
+    ctx.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
   }
 
-  // 8. Plus! 95: Underwater (Caustics, gliding manta ray, coral, bubbles)
-  function drawUnderwater(ctx, w, h, t, pk) {
-    const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, rgba(pk, 10, 104, 148, 1));
-    bg.addColorStop(0.65, rgba(pk, 4, 42, 82, 1));
-    bg.addColorStop(1, rgba(pk, 2, 18, 42, 1));
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+  // 8. Plus! 95: Underwater (Stepped ocean depth bands, dithered coral reef seabed, pixel bubbles & tropical reef fish!)
+  function drawUnderwater(ctx, w, h, t, pk, dMul = 1) {
+    const px = Math.max(1, Math.round(Math.min(w, h) / 240));
+    fillSteppedBands(ctx, w, h, [16, 118, 166], [8, 62, 112], [3, 24, 58], pk, 14);
 
-    // Sunbeams piercing surface
-    for (let i = 0; i < 6; i++) {
-      const sx = w * (0.1 + i * 0.16) + Math.sin(t * 0.55 + i) * 24;
-      const g = ctx.createLinearGradient(sx, 0, sx - 32, h * 0.85);
-      g.addColorStop(0, rgba(pk, 150, 240, 255, 0.20));
-      g.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.moveTo(sx - 16, 0); ctx.lineTo(sx + 20, 0); ctx.lineTo(sx + 78, h * 0.9); ctx.lineTo(sx - 68, h * 0.9); ctx.closePath(); ctx.fill();
+    const floorY = Math.round(h * 0.86);
+    ctx.fillStyle = rgba(pk, 168, 138, 86, 1);
+    ctx.fillRect(0, floorY, w, h - floorY);
+    const cr = rng(0x19950D3A);
+    for (let i = 0; i < 55; i++) {
+      ctx.fillStyle = rgba(pk, i % 2 ? 204 : 128, i % 2 ? 172 : 102, i % 2 ? 112 : 62, 1);
+      ctx.fillRect(Math.round(cr() * w), floorY + Math.round(cr() * Math.max(2, h - floorY - px * 2)), px * 3, px * 2);
     }
 
-    // Gliding Manta Ray silhouette
-    const rx = (((t * 0.11) % 1.4) - 0.2) * w;
-    const ry = h * 0.44 + Math.sin(t * 1.1) * h * 0.06;
-    const rs = Math.min(w, h) * 0.16;
-    const wing = Math.sin(t * 2.8) * rs * 0.22;
-    ctx.fillStyle = rgba(pk, 16, 32, 54, 0.9);
-    ctx.beginPath();
-    ctx.moveTo(rx + rs * 0.85, ry);
-    ctx.quadraticCurveTo(rx, ry - rs * 0.85 + wing, rx - rs * 0.55, ry);
-    ctx.lineTo(rx - rs * 1.35, ry + Math.sin(t * 3) * 6);
-    ctx.lineTo(rx - rs * 0.55, ry + 4);
-    ctx.quadraticCurveTo(rx, ry + rs * 0.85 - wing, rx + rs * 0.85, ry);
-    ctx.closePath(); ctx.fill();
+    // Pixel-stepped Staghorn Coral & Swaying Sea Kelp
+    const coralCols = [[232, 76, 108], [245, 148, 56], [176, 84, 212]];
+    for (let c = 0; c < 5; c++) {
+      const cx0 = Math.round(w * (0.14 + c * 0.19));
+      const cc = coralCols[c % coralCols.length];
+      ctx.fillStyle = rgba(pk, cc[0], cc[1], cc[2], 1);
+      for (let b = 0; b < 7; b++) {
+        ctx.fillRect(cx0 - px * 2, floorY - (b + 1) * px * 3, px * 4, px * 3);
+        if (b > 1) {
+          ctx.fillRect(cx0 - px * (2 + b * 2), floorY - (b + 2) * px * 3, px * 3, px * 3);
+          ctx.fillRect(cx0 + px * (1 + b * 2), floorY - (b + 2) * px * 3, px * 3, px * 3);
+        }
+      }
+    }
+    for (let k = 0; k < 8; k++) {
+      const kx = Math.round(w * (0.06 + k * 0.125));
+      ctx.fillStyle = rgba(pk, k % 2 ? 24 : 42, k % 2 ? 142 : 178, 86, 1);
+      for (let s = 0; s < 10; s++) {
+        const sw = Math.round(Math.sin(t * 2.0 + k + s * 0.45) * 2.5) * px;
+        ctx.fillRect(kx + sw, floorY - (s + 1) * px * 4, px * 3, px * 4);
+      }
+    }
 
-    // Rising bubbles
-    ctx.strokeStyle = rgba(pk, 200, 245, 255, 0.65); ctx.lineWidth = 1.1;
-    for (let i = 0; i < 20; i++) {
-      const bx = ((i * 73) % 92 + 4) * 0.01 * w + Math.sin(t * 1.8 + i) * 8;
-      const by = (1 - ((t * (0.14 + (i % 5) * 0.03) + i * 0.13) % 1)) * h;
-      ctx.beginPath(); ctx.arc(bx, by, 2 + (i % 4) * 1.4, 0, Math.PI * 2); ctx.stroke();
+    const spr = window.StarfieldThirdParty?.getADSprites?.() || window.StarfieldVintageHW?.adSprites;
+    const hw = window.StarfieldVintageHW;
+    if (spr && hw) {
+      for (let i = 0; i < 16; i++) {
+        const bx = Math.round(((i * 73) % 92 + 4) * 0.01 * w + Math.sin(t * 2.0 + i) * 4 * px);
+        const by = Math.round((1 - ((t * (0.14 + (i % 5) * 0.03) + i * 0.13) % 1)) * floorY);
+        hw.drawSprite(ctx, i % 3 === 0 ? spr.bubbleLg : spr.bubbleSm, bx, by, px, false);
+      }
+      const nFish = Math.max(6, Math.round(9 * dMul));
+      for (let i = 0; i < nFish; i++) {
+        const dir = ((i * 3) & 2) ? 1 : -1;
+        const spd = 0.06 + (i % 4) * 0.018;
+        const prog = ((t * spd + i * 0.21) % 1.3) - 0.15;
+        const fx = Math.round((dir === 1 ? prog : 1 - prog) * w);
+        const fy = Math.round(h * (0.14 + ((i * 29) % 58) * 0.01 + Math.sin(t * 1.7 + i) * 0.02));
+        hw.drawSprite(ctx, spr.fish[i % 4][Math.floor(t * 7.5 + i) & 1], fx, fy, px, dir === -1);
+      }
     }
   }
 
-  // 9. Plus! 95: Dangerous Creatures (Blinking amber predator eyes in dark jungle foliage)
+  // 9. Plus! 95: Dangerous Creatures (Pixel-stepped jungle fern fronds + blinking amber jaguar/viper predator eyes)
   function drawDangerousCreatures(ctx, w, h, t, pk) {
-    ctx.fillStyle = rgba(pk, 4, 10, 6, 1);
+    const px = Math.max(1, Math.round(Math.min(w, h) / 240));
+    ctx.fillStyle = rgba(pk, 3, 9, 5, 1);
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle predator eye pairs blinking softly out of darkness
+    // Pixel-stepped dark rainforest fern fronds framing left & right edges
+    for (let i = 0; i < 7; i++) {
+      const yBase = Math.round(h * (0.08 + i * 0.14));
+      const sway = Math.round(Math.sin(t * 0.9 + i) * 2) * px;
+      ctx.fillStyle = rgba(pk, 10, 28, 16, 1);
+      for (let s = 0; s < 10; s++) {
+        ctx.fillRect(s * px * 5, yBase + sway + ((s * s) >> 2) * px, px * 5, px * (6 - (s >> 1)));
+        ctx.fillRect(w - (s + 1) * px * 5, yBase - sway + ((s * s) >> 2) * px, px * 5, px * (6 - (s >> 1)));
+      }
+    }
+
     const pairs = [
       { x: 0.28, y: 0.34, phase: 0.0, col: [255, 198, 36] },
       { x: 0.68, y: 0.42, phase: 2.1, col: [110, 255, 72] },
-      { x: 0.48, y: 0.66, phase: 4.3, col: [255, 142, 24] }
+      { x: 0.48, y: 0.66, phase: 4.3, col: [255, 132, 24] }
     ];
-    const minS = Math.min(w, h);
     for (const p of pairs) {
       const cyc = (t * 0.45 + p.phase) % 5.0;
       const open = cyc < 0.25 ? cyc / 0.25 : cyc < 3.6 ? 1 : cyc < 3.9 ? 1 - (cyc - 3.6) / 0.3 : 0;
-      if (open <= 0.05) continue;
-      const ex = p.x * w, ey = p.y * h, gap = minS * 0.055, ew = minS * 0.028, eh = ew * 0.56 * open;
+      if (open <= 0.12) continue;
+      const ex = Math.round(p.x * w), ey = Math.round(p.y * h), gap = px * 11;
+      const ew = px * 6, eh = Math.max(px, Math.round(px * 4 * open));
       for (const s of [-1, 1]) {
-        ctx.fillStyle = rgba(pk, p.col[0], p.col[1], p.col[2], 0.92);
-        ctx.beginPath(); ctx.ellipse(ex + s * gap, ey, ew, Math.max(1, eh), s * -0.18, 0, Math.PI * 2); ctx.fill();
+        const cx0 = ex + s * gap;
+        ctx.fillStyle = rgba(pk, p.col[0], p.col[1], p.col[2], 1);
+        ctx.fillRect(cx0 - ew, ey - (eh >> 1), ew * 2, eh);
+        if (eh >= px * 2) ctx.fillRect(cx0 - ew + px * 2, ey - eh, (ew - px * 2) * 2, eh * 2);
+        // Vertical slit pupil
         ctx.fillStyle = "#000000";
-        ctx.fillRect(ex + s * gap - 1.5, ey - eh * 0.85, 3, Math.max(1, eh * 1.7));
+        ctx.fillRect(cx0 - px, ey - eh, px * 2, eh * 2);
+      }
+    }
+  }
+
+  // 10. Plus! 95: The 60's USA (Psychedelic stepped pop-art bands + pixel-art Flower-Power Daisies & Peace Medallions!)
+  function draw60sUSA(ctx, w, h, t, pk, dMul = 1) {
+    const px = Math.max(1, Math.round(Math.min(w, h) / 240));
+    fillSteppedBands(ctx, w, h, [224, 92, 28], [182, 32, 114], [26, 132, 148], pk, 12);
+
+    // Expanding stepped groovy pop-art target rings
+    const cx = Math.round(w * 0.5), cy = Math.round(h * 0.5), minS = Math.min(w, h);
+    const ringCols = [[255, 224, 56], [255, 88, 156], [52, 224, 204]];
+    for (let k = 0; k < 3; k++) {
+      const r = Math.round(minS * (0.08 + ((t * 0.16 + k / 3) % 1) * 0.44));
+      const rc = ringCols[k];
+      ctx.strokeStyle = rgba(pk, rc[0], rc[1], rc[2], 1);
+      ctx.lineWidth = px * 3;
+      ctx.strokeRect(cx - r, cy - Math.round(r * 0.68), r * 2, Math.round(r * 1.36));
+    }
+
+    const spr = getPlusSprites();
+    const hw = window.StarfieldVintageHW;
+    if (spr && hw) {
+      const n = Math.max(6, Math.round(9 * dMul));
+      for (let i = 0; i < n; i++) {
+        const bx = Math.round(cx + Math.sin(t * (0.55 + i * 0.11) + i * 1.4) * w * 0.36);
+        const by = Math.round(cy + Math.cos(t * (0.48 + i * 0.09) + i * 1.9) * h * 0.32);
+        const icon = i % 3 === 0 ? spr.peace : spr.daisies[i % spr.daisies.length];
+        hw.drawSprite(ctx, icon, bx, by, px * (i % 2 === 0 ? 2 : 1), false);
+      }
+    }
+  }
+
+  // 11. Plus! 95: Jungle (Layered pixel rainforest canopy, swaying liana vines & multi-cel Blue Morpho butterflies)
+  function drawJungle(ctx, w, h, t, pk) {
+    const px = Math.max(1, Math.round(Math.min(w, h) / 240));
+    fillSteppedBands(ctx, w, h, [44, 116, 58], [18, 64, 34], [6, 24, 14], pk, 14);
+
+    // Pixel-stepped hanging liana vines + leaf clusters
+    for (let i = 0; i < 9; i++) {
+      const vx0 = Math.round(w * (0.06 + i * 0.115));
+      const segs = 10 + (i % 4) * 3;
+      for (let s = 0; s < segs; s++) {
+        const sw = Math.round(Math.sin(t * 1.1 + i + s * 0.25) * (s * 0.35)) * px;
+        ctx.fillStyle = rgba(pk, 24, 88, 38, 1);
+        ctx.fillRect(vx0 + sw, s * px * 5, px * 2, px * 5);
+        if (s % 3 === 2) {
+          ctx.fillStyle = rgba(pk, 58, 156, 72, 1);
+          ctx.fillRect(vx0 + sw + (s % 2 ? px * 2 : -px * 5), s * px * 5, px * 5, px * 3);
+        }
       }
     }
 
-    // Foreground dark leaf fronds framing edges
-    ctx.fillStyle = "#020503";
-    for (let i = 0; i < 6; i++) {
-      const y = h * (0.1 + i * 0.16);
-      const sw = Math.sin(t * 0.8 + i) * 6;
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.quadraticCurveTo(w * 0.14, y - 16 + sw, w * 0.22, y + 10 + sw); ctx.lineTo(0, y + 26); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(w, y); ctx.quadraticCurveTo(w * 0.86, y - 14 - sw, w * 0.78, y + 12 - sw); ctx.lineTo(w, y + 26); ctx.closePath(); ctx.fill();
+    const spr = getPlusSprites();
+    const hw = window.StarfieldVintageHW;
+    if (spr && hw) {
+      for (let b = 0; b < 3; b++) {
+        const bx = Math.round((((t * (0.12 + b * 0.03) + b * 0.35) % 1.25) - 0.12) * w);
+        const by = Math.round(h * (0.32 + b * 0.18) + Math.sin(t * 2.6 + b * 2) * h * 0.08);
+        const list = b === 1 ? spr.monarch : spr.morpho;
+        hw.drawSprite(ctx, list[Math.floor(t * 10 + b) & 1], bx, by, px * 2, false);
+      }
     }
   }
 
-  // 10. Plus! 95: The 60's USA (Psychedelic lava blobs & groovy concentric rings)
-  function draw60sUSA(ctx, w, h, t, pk) {
-    const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, rgba(pk, 224, 96, 28, 1));
-    bg.addColorStop(0.5, rgba(pk, 178, 32, 112, 1));
-    bg.addColorStop(1, rgba(pk, 28, 128, 142, 1));
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
-
-    const cx = w * 0.5, cy = h * 0.5, minS = Math.min(w, h);
-    const cols = [[255, 222, 64], [255, 92, 152], [44, 214, 198], [255, 142, 42]];
-    for (let i = 0; i < 7; i++) {
-      const bx = cx + Math.sin(t * (0.7 + i * 0.15) + i * 1.4) * w * 0.28;
-      const by = cy + Math.cos(t * (0.6 + i * 0.12) + i * 1.9) * h * 0.24;
-      const br = minS * (0.12 + 0.06 * Math.sin(t * 1.4 + i));
-      const c = cols[i % cols.length];
-      ctx.fillStyle = rgba(pk, c[0], c[1], c[2], 0.65);
-      ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.strokeStyle = rgba(pk, 255, 248, 220, 0.72);
-    ctx.lineWidth = Math.max(2, minS * 0.012);
-    for (let k = 1; k <= 3; k++) {
-      const r = minS * (0.10 + ((t * 0.18 + k / 3) % 1) * 0.42);
-      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
-    }
-  }
-
-  // 11. Plus! 95: Jungle (Layered rainforest canopy, hanging vines, mist & gliding butterfly)
-  function drawJungle(ctx, w, h, t, pk) {
-    const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, rgba(pk, 48, 118, 62, 1));
-    bg.addColorStop(0.6, rgba(pk, 18, 62, 34, 1));
-    bg.addColorStop(1, rgba(pk, 6, 24, 14, 1));
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
-
-    // Hanging swaying vines
-    ctx.strokeStyle = rgba(pk, 28, 92, 42, 0.85);
-    for (let i = 0; i < 9; i++) {
-      const vx = w * (0.06 + i * 0.11);
-      const len = h * (0.35 + (i % 3) * 0.18);
-      ctx.lineWidth = Math.max(1.5, w * 0.004);
-      ctx.beginPath(); ctx.moveTo(vx, 0);
-      ctx.quadraticCurveTo(vx + Math.sin(t * 0.9 + i) * 18, len * 0.5, vx + Math.sin(t * 1.1 + i) * 26, len);
-      ctx.stroke();
-    }
-
-    // Blue Morpho butterfly fluttering through humid air
-    const bx = (((t * 0.15) % 1.2) - 0.1) * w;
-    const by = h * 0.42 + Math.sin(t * 2.6) * h * 0.12;
-    const wing = Math.abs(Math.sin(t * 11)) * Math.max(6, Math.min(w, h) * 0.045);
-    ctx.fillStyle = rgba(pk, 48, 182, 255, 0.95);
-    ctx.beginPath(); ctx.ellipse(bx - wing * 0.4, by, wing, Math.max(4, wing * 0.65), -0.3, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(bx + wing * 0.4, by, wing, Math.max(4, wing * 0.65), 0.3, 0, Math.PI * 2); ctx.fill();
-  }
-
-  // 12. Plus! 95: Travel (Spinning wireframe globe + dotted flight arcs + compass rose)
+  // 12. Plus! 95: Travel (Pixel-art rotating world globe with green continents + flying vintage red biplane!)
   function drawTravel(ctx, w, h, t, pk) {
-    const bg = ctx.createRadialGradient(w * 0.5, h * 0.5, 10, w * 0.5, h * 0.5, Math.hypot(w, h) * 0.6);
-    bg.addColorStop(0, rgba(pk, 38, 66, 98, 1));
-    bg.addColorStop(1, rgba(pk, 12, 22, 36, 1));
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    const px = Math.max(1, Math.round(Math.min(w, h) / 240));
+    fillSteppedBands(ctx, w, h, [16, 28, 48], [36, 64, 98], [14, 24, 38], pk, 14);
 
-    const cx = w * 0.5, cy = h * 0.5, R = Math.min(w, h) * 0.36;
-    ctx.fillStyle = rgba(pk, 28, 78, 128, 0.65);
-    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = rgba(pk, 212, 188, 134, 0.72); ctx.lineWidth = Math.max(1, R * 0.015);
-    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
-
-    // Rotating longitude meridians & latitude parallels
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI + t * 0.32;
-      ctx.beginPath(); ctx.ellipse(cx, cy, Math.abs(Math.cos(a)) * R, R, 0, 0, Math.PI * 2); ctx.stroke();
+    const cx = Math.round(w * 0.5), cy = Math.round(h * 0.52), R = Math.round(Math.min(w, h) * 0.34);
+    // Pixel-scanline rotating globe with scrolling emerald continents!
+    const rotLon = t * 0.55;
+    for (let dy = -R; dy <= R; dy += px * 2) {
+      const span = Math.round(Math.sqrt(Math.max(0, R * R - dy * dy)));
+      const lat = dy / R;
+      ctx.fillStyle = rgba(pk, 24, 82, 148, 1);
+      ctx.fillRect(cx - span, cy + dy, span * 2, px * 2);
+      for (let dx = -span; dx < span; dx += px * 3) {
+        const lon = Math.asin(Math.max(-1, Math.min(1, dx / Math.max(1, span)))) + rotLon;
+        const land = Math.sin(lon * 2.2 + lat * 2.8) + Math.cos(lon * 3.7 - lat * 4.1) * 0.65;
+        if (Math.abs(lat) > 0.84) {
+          ctx.fillStyle = rgba(pk, 232, 242, 252, 1);
+          ctx.fillRect(cx + dx, cy + dy, Math.min(px * 3, span - dx), px * 2);
+        } else if (land > 0.32) {
+          ctx.fillStyle = rgba(pk, land > 0.78 ? 176 : 58, land > 0.78 ? 148 : 148, land > 0.78 ? 88 : 74, 1);
+          ctx.fillRect(cx + dx, cy + dy, Math.min(px * 3, span - dx), px * 2);
+        }
+      }
     }
-    for (let j = -2; j <= 2; j++) {
-      const ry = (j / 3) * R;
-      const rw = Math.sqrt(Math.max(0, R * R - ry * ry));
-      ctx.beginPath(); ctx.moveTo(cx - rw, cy + ry); ctx.lineTo(cx + rw, cy + ry); ctx.stroke();
-    }
+    // Brass meridian ring + compass ticks
+    ctx.strokeStyle = rgba(pk, 224, 192, 118, 1);
+    ctx.lineWidth = px * 2;
+    ctx.beginPath(); ctx.arc(cx, cy, R + px * 3, 0, Math.PI * 2); ctx.stroke();
 
-    // Animated golden great-circle flight plane arc
-    const f = (t * 0.35) % 1;
-    const ax0 = cx - R * 0.68, ay0 = cy - R * 0.25, ax1 = cx + R * 0.68, ay1 = cy - R * 0.15;
-    ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = rgba(pk, 255, 212, 92, 0.9); ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(ax0, ay0); ctx.quadraticCurveTo(cx, cy - R * 0.95, ax1, ay1); ctx.stroke();
-    ctx.setLineDash([]);
-    const px = (1 - f) * (1 - f) * ax0 + 2 * (1 - f) * f * cx + f * f * ax1;
-    const py = (1 - f) * (1 - f) * ay0 + 2 * (1 - f) * f * (cy - R * 0.95) + f * f * ay1;
-    ctx.fillStyle = rgba(pk, 255, 240, 150, 1);
-    ctx.beginPath(); ctx.arc(px, py, Math.max(3, R * 0.04), 0, Math.PI * 2); ctx.fill();
+    // Dotted pixel flight trail + vintage biplane sprite orbiting globe
+    const f = (t * 0.24) % 1;
+    const ax0 = cx - Math.round(R * 1.15), ay0 = cy + Math.round(R * 0.15);
+    const ax1 = cx + Math.round(R * 1.15), ay1 = cy - Math.round(R * 0.22);
+    const ctrlY = cy - Math.round(R * 1.15);
+    ctx.fillStyle = rgba(pk, 255, 224, 112, 1);
+    for (let s = 0; s < 18; s++) {
+      const u = (s / 18);
+      if (u > f) break;
+      const qx = Math.round((1 - u) * (1 - u) * ax0 + 2 * (1 - u) * u * cx + u * u * ax1);
+      const qy = Math.round((1 - u) * (1 - u) * ay0 + 2 * (1 - u) * u * ctrlY + u * u * ay1);
+      ctx.fillRect(qx, qy, px * 2, px * 2);
+    }
+    const planeX = Math.round((1 - f) * (1 - f) * ax0 + 2 * (1 - f) * f * cx + f * f * ax1);
+    const planeY = Math.round((1 - f) * (1 - f) * ay0 + 2 * (1 - f) * f * ctrlY + f * f * ay1);
+    const spr = getPlusSprites();
+    const hw = window.StarfieldVintageHW;
+    if (spr && hw) {
+      hw.drawSprite(ctx, spr.plane, planeX, planeY, px * 2, false);
+    }
   }
 
-  // 13. Windows 98: Flying Windows 98 (authentic waving 4-pane Windows flag + trailing pixel blocks!)
-  function drawFlyingWin98(ctx, w, h, t, pk) {
+  // 13. Windows 98: Flying Windows 98 (back-to-front Z-sorted integer pixel-stepped Wingdings 0xFF waving flags!)
+  const FLAG_ORDER = [];
+  function drawFlyingWin98(ctx, w, h, t, pk, dMul = 1) {
+    const px = Math.max(1, Math.round(Math.min(w, h) / 240));
     ctx.fillStyle = "#000000"; ctx.fillRect(0, 0, w, h);
     const cx = w * 0.5, cy = h * 0.5;
-    const panes = [[242, 68, 36], [64, 198, 72], [38, 128, 245], [250, 206, 44]];
-    for (let i = 0; i < WIN98_FLAGS.length; i++) {
+    const panes = [
+      [242, 68, 36], [64, 198, 72], [38, 128, 245], [250, 206, 44],
+      [64, 224, 240], [224, 72, 212], [242, 246, 255]
+    ];
+    const count = Math.min(WIN98_FLAGS.length, Math.max(16, Math.round(28 * dMul)));
+    FLAG_ORDER.length = 0;
+    for (let i = 0; i < count; i++) {
+      const z = Math.max(0.06, 1 - ((WIN98_FLAGS[i].z0 + t * 0.26) % 1));
+      FLAG_ORDER.push({ i, z });
+    }
+    FLAG_ORDER.sort((a, b) => b.z - a.z);
+    for (let k = 0; k < FLAG_ORDER.length; k++) {
+      const { i, z } = FLAG_ORDER[k];
       const fl = WIN98_FLAGS[i];
-      const z = Math.max(0.06, 1 - ((fl.z0 + t * 0.26) % 1));
       const p = 1 / z;
-      const sx = cx + fl.x * w * 0.48 * p;
-      const sy = cy + fl.y * h * 0.48 * p;
-      const sz = Math.max(5, Math.min(w, h) * 0.035 * p);
-      if (sx + sz * 1.4 < 0 || sx - sz * 1.6 > w || sy + sz < 0 || sy - sz > h) continue;
-      const half = sz * 0.42, gap = Math.max(1, sz * 0.09);
-      const alpha = Math.min(1, (1 - z) * 2.3);
-      const monoCol = fl.tint === 0 ? null : panes[(fl.tint - 1) % 4];
-      const wave0 = Math.sin(t * 5.2 + i) * sz * 0.1;
-      const wave1 = Math.sin(t * 5.2 + i + 1.1) * sz * 0.1;
+      const sx = Math.round(cx + fl.x * w * 0.48 * p);
+      const sy = Math.round(cy + fl.y * h * 0.48 * p);
+      const sz = Math.max(6, Math.round(Math.min(w, h) * 0.036 * p));
+      if (sx + sz * 2 < 0 || sx - sz * 2 > w || sy + sz < 0 || sy - sz > h) continue;
+      const half = Math.max(2, Math.round(sz * 0.42));
+      const gap = Math.max(px, Math.round(sz * 0.09));
+      const fade = Math.min(1, (1 - z) * 2.4);
+      // Authentic Windows 98 Flying Windows.scr uses solid-color Wingdings 0xFF glyphs (with occasional 4-color hero flag)
+      const monoCol = (i % 6 === 0) ? null : panes[i % panes.length];
+      const cols = 6, colW = Math.max(1, Math.ceil(half / cols));
 
-      // Waving 4-pane Windows flag body (2x2 curved S-wave panes with dark muntin frame)
+      // Crisp pixel-column S-wave 4-pane Windows flag (zero blurred quadraticCurveTo!)
       for (let q = 0; q < 4; q++) {
         const isRight = (q & 1) === 1;
         const isBot = q >= 2;
-        const x0 = sx + (isRight ? gap * 0.5 : -half - gap * 0.5);
-        const yBase = sy + (isBot ? gap * 0.5 : -half - gap * 0.5);
-        const yL = yBase + (isRight ? wave0 : -wave0);
-        const yR = yBase + (isRight ? wave1 : wave0);
+        const xBase = sx + (isRight ? (gap >> 1) : -half - (gap >> 1));
+        const yBase = sy + (isBot ? (gap >> 1) : -half - (gap >> 1));
         const c = monoCol || panes[q];
-        ctx.fillStyle = rgba(pk, c[0], c[1], c[2], alpha);
-        ctx.beginPath();
-        ctx.moveTo(x0, yL);
-        ctx.quadraticCurveTo(x0 + half * 0.5, (yL + yR) * 0.5 - sz * 0.05, x0 + half, yR);
-        ctx.lineTo(x0 + half, yR + half);
-        ctx.quadraticCurveTo(x0 + half * 0.5, (yL + yR) * 0.5 + half - sz * 0.05, x0, yL + half);
-        ctx.closePath();
-        ctx.fill();
+        ctx.fillStyle = rgba(pk, Math.round(c[0] * fade), Math.round(c[1] * fade), Math.round(c[2] * fade), 1);
+        for (let cl = 0; cl < cols; cl++) {
+          const u = (isRight ? cols + cl : cl) / (cols * 2);
+          const waveY = Math.round(Math.sin(u * Math.PI * 2 + t * 4.5 + i) * sz * 0.10);
+          const cx0 = xBase + Math.round((cl / cols) * half);
+          ctx.fillRect(cx0, yBase + waveY, Math.min(colW, xBase + half - cx0), half);
+        }
       }
-      // Iconic Wingdings 0xFF trailing detached pixel blocks streaming behind left edge!
-      const blk = Math.max(1.2, sz * 0.13);
+      // Detached Wingdings 0xFF pixel blocks streaming behind left edge
+      const blk = Math.max(px, Math.round(sz * 0.13));
       for (let b = 0; b < 5; b++) {
-        const bx = sx - half - gap - (1 + (b >> 1) * 1.35) * blk;
-        const by = sy + ((b % 3) - 1) * half * 0.62 + ((b & 1) ? blk * 0.5 : -blk * 0.4) - wave0 * 0.8;
+        const bx = sx - half - gap - Math.round((1 + (b >> 1) * 1.4) * blk);
+        const by = sy + Math.round(((b % 3) - 1) * half * 0.62 + ((b & 1) ? blk * 0.5 : -blk * 0.4));
         const bc = monoCol || panes[b & 3];
-        ctx.fillStyle = rgba(pk, bc[0], bc[1], bc[2], alpha * (0.92 - b * 0.11));
+        const bf = fade * (0.95 - b * 0.12);
+        ctx.fillStyle = rgba(pk, Math.round(bc[0] * bf), Math.round(bc[1] * bf), Math.round(bc[2] * bf), 1);
         ctx.fillRect(bx, by, blk, blk);
       }
     }
   }
 
-  // 14. Plus! 98: Falling Leaves (authentic drifting veined autumn maple/oak/birch leaves)
-  function drawFallingLeaves(ctx, w, h, t, pk) {
-    const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, rgba(pk, 48, 30, 14, 1));
-    bg.addColorStop(0.65, rgba(pk, 28, 18, 8, 1));
-    bg.addColorStop(1, rgba(pk, 12, 8, 4, 1));
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+  // 14. Plus! 98: Falling Leaves (stepped autumn dusk bands + compiled pixel-art Maple & Oak leaf sprites!)
+  function drawFallingLeaves(ctx, w, h, t, pk, dMul = 1) {
+    const px = Math.max(1, Math.round(Math.min(w, h) / 240));
+    fillSteppedBands(ctx, w, h, [44, 26, 12], [24, 14, 6], [10, 6, 3], pk, 12);
 
-    const cols = [[224, 64, 28], [242, 138, 22], [238, 192, 42], [176, 42, 22], [148, 96, 26]];
-    const baseS = Math.max(7, Math.min(w, h) * 0.048);
-
-    for (let i = 0; i < LEAVES.length; i++) {
+    const spr = getPlusSprites();
+    const hw = window.StarfieldVintageHW;
+    const count = Math.min(LEAVES.length, Math.max(14, Math.round(24 * dMul)));
+    for (let i = 0; i < count; i++) {
       const lf = LEAVES[i];
       const p = (lf.phase + t * lf.speed) % 1;
-      const x = (lf.x + Math.sin(t * lf.swayFreq + i) * lf.swayAmp) * w;
-      const y = (p * 1.18 - 0.09) * h;
-      const s = baseS * lf.size;
-      const c = cols[lf.colIdx];
-      const tilt = Math.cos(t * lf.rotSpeed * 1.3 + i);
-
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(t * lf.rotSpeed + i);
-      ctx.scale(1, Math.max(0.28, Math.abs(tilt)));
-      ctx.fillStyle = rgba(pk, c[0], c[1], c[2], 0.94);
-      ctx.beginPath();
-      if (lf.kind === 0) {
-        // 5-lobed maple leaf silhouette
-        ctx.moveTo(0, -s);
-        ctx.lineTo(s * 0.25, -s * 0.35); ctx.lineTo(s * 0.85, -s * 0.45);
-        ctx.lineTo(s * 0.42, s * 0.05); ctx.lineTo(s * 0.72, s * 0.45);
-        ctx.lineTo(0, s * 0.25); ctx.lineTo(-s * 0.72, s * 0.45);
-        ctx.lineTo(-s * 0.42, s * 0.05); ctx.lineTo(-s * 0.85, -s * 0.45);
-        ctx.lineTo(-s * 0.25, -s * 0.35);
+      const x = Math.round((lf.x + Math.sin(t * lf.swayFreq + i) * lf.swayAmp) * w);
+      const y = Math.round((p * 1.18 - 0.09) * h);
+      if (spr && hw) {
+        const sc = px * (lf.size > 1.05 ? 2 : 1);
+        const flip = Math.sin(t * lf.rotSpeed + i) < 0;
+        hw.drawSprite(ctx, spr.leaves[i % spr.leaves.length], x, y, sc, flip);
       } else {
-        ctx.moveTo(0, -s);
-        ctx.bezierCurveTo(s * 0.65, -s * 0.45, s * 0.58, s * 0.45, 0, s * 0.82);
-        ctx.bezierCurveTo(-s * 0.58, s * 0.45, -s * 0.65, -s * 0.45, 0, -s);
+        ctx.fillStyle = rgba(pk, 224, 92, 28, 1);
+        ctx.fillRect(x - 4, y - 4, 8, 8);
       }
-      ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = rgba(pk, 92, 42, 12, 0.55); ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(0, -s * 0.75); ctx.lineTo(0, s * 1.15); ctx.stroke();
-      ctx.restore();
     }
   }
 
@@ -741,14 +1095,16 @@
       ctx.fillRect(r() * w, r() * h * 0.72, 1.4, 1.4);
     }
 
-    // Sunlit curved planet limb across lower frame
-    const pR = Math.hypot(w, h) * 0.85;
-    const pg = ctx.createRadialGradient(w * 0.5, h * 0.72 + pR, pR * 0.88, w * 0.5, h * 0.72 + pR, pR * 1.04);
-    pg.addColorStop(0, rgba(pk, 16, 48, 92, 1));
-    pg.addColorStop(0.75, rgba(pk, 68, 178, 255, 0.95));
-    pg.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = pg;
-    ctx.beginPath(); ctx.arc(w * 0.5, h * 0.72 + pR, pR * 1.04, 0, Math.PI * 2); ctx.fill();
+    // Stepped sunlit curved planet limb across lower frame (zero CSS radial gradient!)
+    const pR = Math.round(Math.hypot(w, h) * 0.85);
+    const limbCols = [[76, 192, 255], [42, 128, 212], [22, 74, 142], [12, 38, 82]];
+    for (let k = 0; k < limbCols.length; k++) {
+      const c = limbCols[k];
+      ctx.fillStyle = rgba(pk, c[0], c[1], c[2], 1);
+      ctx.beginPath();
+      ctx.arc(w * 0.5, h * 0.75 + pR, pR * (1.02 - k * 0.018), Math.PI * 1.15, Math.PI * 1.85);
+      ctx.fill();
+    }
 
     // Rotating orbital wheel station
     const cx = w * 0.5, cy = h * 0.42, minS = Math.min(w, h);
@@ -774,9 +1130,11 @@
     ctx.restore();
   }
 
-  function draw(mode, ctx, w, h, elapsed, palKey) {
+  function draw(mode, ctx, w, h, elapsed, palKey, density, isHD) {
     if (!MODE_IDS.has(mode)) return false;
+    smoothBands = Boolean(isHD);
     const realSec = elapsed / 0.22;
+    const dMul = density === "low" ? 0.65 : density === "high" ? 1.45 : 1.0;
     switch (mode) {
       case "plus95_golden": drawGoldenEra(ctx, w, h, realSec, palKey); return true;
       case "plus95_davinci": drawDaVinci(ctx, w, h, realSec, palKey); return true;
@@ -785,13 +1143,13 @@
       case "plus95_nature": drawNature(ctx, w, h, realSec, palKey); return true;
       case "plus95_insidepc": drawInsidePC(ctx, w, h, realSec, palKey); return true;
       case "plus95_space": drawSpace(ctx, w, h, realSec, palKey); return true;
-      case "plus95_underwater": drawUnderwater(ctx, w, h, realSec, palKey); return true;
+      case "plus95_underwater": drawUnderwater(ctx, w, h, realSec, palKey, dMul); return true;
       case "plus95_danger": drawDangerousCreatures(ctx, w, h, realSec, palKey); return true;
-      case "plus95_60s": draw60sUSA(ctx, w, h, realSec, palKey); return true;
+      case "plus95_60s": draw60sUSA(ctx, w, h, realSec, palKey, dMul); return true;
       case "plus95_jungle": drawJungle(ctx, w, h, realSec, palKey); return true;
       case "plus95_travel": drawTravel(ctx, w, h, realSec, palKey); return true;
-      case "win98_flag": drawFlyingWin98(ctx, w, h, realSec, palKey); return true;
-      case "win98_leaves": drawFallingLeaves(ctx, w, h, realSec, palKey); return true;
+      case "win98_flag": drawFlyingWin98(ctx, w, h, realSec, palKey, dMul); return true;
+      case "win98_leaves": drawFallingLeaves(ctx, w, h, realSec, palKey, dMul); return true;
       case "win98_geometry": drawGeometry(ctx, w, h, realSec, palKey); return true;
       case "win98_organic": drawOrganicArt(ctx, w, h, realSec, palKey); return true;
       case "win98_scifi": drawSciFi(ctx, w, h, realSec, palKey); return true;

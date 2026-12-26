@@ -99,9 +99,9 @@
     TV_LUT32[pk] = tv32;
   }
 
-  // Fast SQRT LUT up to 36000 for plasma (avoids 16,000 Math.sqrt calls per frame)
-  const SQRT36K = new Float32Array(36000);
-  for (let i = 0; i < 36000; i++) SQRT36K[i] = Math.sqrt(i);
+  // Fast SQRT LUT up to 160000 for Original + HD plasma (avoids Math.sqrt calls per frame)
+  const SQRT160K = new Float32Array(160000);
+  for (let i = 0; i < 160000; i++) SQRT160K[i] = Math.sqrt(i);
 
   // Precomputed Tunnel RGB32 packed palette per palette key
   const TUN_LUT32 = {};
@@ -192,7 +192,7 @@
   const metaBX = new Float32Array(6);
   const metaBY = new Float32Array(6);
   const metaBR = new Float32Array([0.017, 0.025, 0.016, 0.023, 0.018, 0.021]);
-  const metaDX2 = new Float32Array(6 * 160);
+  const metaDX2 = new Float32Array(6 * 320);
 
   // -------- Persistent Conway's Game of Life (96x54 crisp cells + glider/spaceship injectors) --------
   const LW = 96, LH = 54;
@@ -238,11 +238,12 @@
 
   // -------- Precomputed Mandelbrot/Julia Fractint 2x2 Solid-Guessing & VGA DAC Index Buffer --------
   const FRAC_W = 192, FRAC_H = 112;
-  const fracX = new Float32Array(200);
-  const fracY = new Float32Array(120);
-  const fracIdxBuf = new Uint8Array(FRAC_W * FRAC_H); // 0 = interior black, 1..255 = DAC color index
+  const fracX = new Float32Array(320);
+  const fracY = new Float32Array(200);
+  const fracIdxBuf = new Uint8Array(320 * 200); // 0 = interior black, 1..255 = DAC color index
   let fracCachedMode = "";
   let fracCachedStep = -1;
+  let fracCachedW = 0;
 
   // -------- Precomputed Starry Night City Skyline Geometry --------
   const SKYLINE_BLDGS = (() => {
@@ -296,11 +297,14 @@
 
   let tvSeed = 0x1995CAFE;
 
-  function draw(mode, ctx, w, h, elapsed, palKey, isHD) {
+  function draw(mode, ctx, w, h, elapsed, palKey, isHD, density) {
     useSmoothBlit = isHD !== false;
+    const hiRes = useSmoothBlit && w >= 480;
+    const dMul = density === "low" ? 0.65 : density === "high" ? 1.45 : 1.0;
     // Note: elapsed advances at 0.22 * speedStep per real second (~1.0 in 4.54s at Normal speed)
     const realSec = elapsed / 0.22;
     const t = elapsed * 0.42;
+    void t;
 
     if (mode === "fire") {
       const targetStep = Math.floor(realSec * 50);
@@ -328,24 +332,27 @@
     }
 
     if (mode === "plasma") {
-      const W = 160, H = 100;
+      const W = hiRes ? 288 : 160, H = hiRes ? 180 : 100;
+      const scK = 160 / W;
       const { img, buf32 } = ensureBuf(W, H);
       const lut32 = PAL_LUT32[palKey] || PAL_LUT32.ega;
       const p1 = (realSec * 95) | 0;
       const p2 = (realSec * -72) | 0;
       const p3 = (realSec * 58) | 0;
       const palShift = (realSec * 42) | 0;
-      const cx0 = W * 0.5 + Math.sin(realSec * 0.7) * 42;
-      const cy0 = H * 0.5 + Math.cos(realSec * 0.55) * 28;
+      const cx0 = W * 0.5 + Math.sin(realSec * 0.7) * (42 / scK);
+      const cy0 = H * 0.5 + Math.cos(realSec * 0.55) * (28 / scK);
 
       for (let y = 0; y < H; y++) {
-        const sY = SIN1024[(y * 13 + p2) & 1023] + SIN1024[(y * 7 - p1) & 1023] * 0.6;
+        const yS = y * scK;
+        const sY = SIN1024[((yS * 13 + p2) | 0) & 1023] + SIN1024[((yS * 7 - p1) | 0) & 1023] * 0.6;
         const dy2 = (y - cy0) * (y - cy0);
         const rowOff = y * W;
         for (let x = 0; x < W; x++) {
-          const sX = SIN1024[(x * 11 + p1) & 1023] + SIN1024[((x + y) * 8 + p3) & 1023] * 0.75;
+          const xS = x * scK;
+          const sX = SIN1024[((xS * 11 + p1) | 0) & 1023] + SIN1024[(((xS + yS) * 8 + p3) | 0) & 1023] * 0.75;
           const d2 = ((x - cx0) * (x - cx0) + dy2) | 0;
-          const dist = d2 < 36000 ? SQRT36K[d2] : Math.sqrt(d2);
+          const dist = (d2 < 160000 ? SQRT160K[d2] : Math.sqrt(d2)) * scK;
           const sR = SIN1024[(((dist * 19) | 0) + p2) & 1023];
           buf32[rowOff + x] = lut32[((sX + sY + sR) * 42 + 128 + palShift) & 255];
         }
@@ -356,7 +363,7 @@
     }
 
     if (mode === "metaballs") {
-      const W = 160, H = 96;
+      const W = hiRes ? 256 : 160, H = hiRes ? 154 : 96;
       const { img, buf32 } = ensureBuf(W, H);
       const lut = PAL_LUT[palKey] || PAL_LUT.ega;
       const aspect = 1.65;
@@ -435,7 +442,7 @@
 
     if (mode === "mandelbrot" || mode === "julia") {
       // Authentic DOS Fractint: 2x2 Solid-Guessing 8-bit index buffer + 70Hz VGA DAC palette register cycling!
-      const W = FRAC_W, H = FRAC_H;
+      const W = hiRes ? 288 : FRAC_W, H = hiRes ? 168 : FRAC_H;
       const { img, buf32 } = ensureBuf(W, H);
       const lut32 = PAL_LUT32[palKey] || PAL_LUT32.ega;
       const black = packRGBA(0, 0, 0, 255);
@@ -443,9 +450,10 @@
 
       // Fractint updates geometry at classic 486 zoom cadence while spinning VGA DAC registers every frame!
       const geoStep = Math.floor(realSec * (useSmoothBlit ? 20 : 12));
-      if (fracCachedMode !== mode || fracCachedStep !== geoStep) {
+      if (fracCachedMode !== mode || fracCachedStep !== geoStep || fracCachedW !== W) {
         fracCachedMode = mode;
         fracCachedStep = geoStep;
+        fracCachedW = W;
         const gSec = geoStep / (useSmoothBlit ? 20 : 12);
         const jcr = -0.745 + 0.085 * Math.cos(gSec * 0.38);
         const jci = 0.186 + 0.085 * Math.sin(gSec * 0.31);
@@ -669,53 +677,62 @@
     }
 
     if (mode === "bounceball") {
-      // Authentic Amiga Boing! Ball: purple perspective room grid, true parabolic gravity bounce, 16 deg tilt & wall-hit spin reversal!
-      const wallCol = palKey === "ega" ? "#b82ce0" : `rgb(${palRampRGB(palKey, 0.62).join(",")})`;
-      ctx.fillStyle = palKey === "ega" ? "#16131c" : "#050505";
+      // Authentic 1984 CES Amiga "Boing! Ball" (RJ Mical & Dale Luck):
+      // Light-grey #aaaaaa room, crisp #aa00aa purple grid, flat #666666 circular wall shadow,
+      // and pure flat #ff0000 Red & #ffffff White unshaded color-cycled facets!
+      const isEga = palKey === "ega";
+      const bgCol = isEga ? "#aaaaaa" : `rgb(${palRampRGB(palKey, 0.22).join(",")})`;
+      const wallCol = isEga ? "#aa00aa" : `rgb(${palRampRGB(palKey, 0.62).join(",")})`;
+      const shadCol = isEga ? "#666666" : `rgb(${palRampRGB(palKey, 0.08).join(",")})`;
+      const redCol = isEga ? "#ff0000" : `rgb(${palRampRGB(palKey, 0.96).join(",")})`;
+      const whtCol = isEga ? "#ffffff" : `rgb(${palRampRGB(palKey, 0.48).join(",")})`;
+
+      ctx.fillStyle = bgCol;
       ctx.fillRect(0, 0, w, h);
 
-      const insetX = w * 0.14, insetY = h * 0.11;
+      const insetX = Math.round(w * 0.14), insetY = Math.round(h * 0.10);
+      const px = Math.max(1, Math.round(Math.min(w, h) / 220));
       ctx.strokeStyle = wallCol;
-      ctx.lineWidth = Math.max(1, Math.min(w, h) * 0.0024);
+      ctx.lineWidth = px;
       ctx.beginPath();
-      const nx = 12, ny = 8;
+      const nx = 12, ny = 9;
       for (let i = 0; i <= nx; i++) {
         const u = i / nx;
-        const bx0 = insetX + u * (w - insetX * 2);
+        const bx0 = Math.round(insetX + u * (w - insetX * 2));
         ctx.moveTo(bx0, insetY);
         ctx.lineTo(bx0, h - insetY);
-        ctx.lineTo(u * w, h);
+        ctx.lineTo(Math.round(u * w), h);
       }
       for (let j = 0; j <= ny; j++) {
-        const by0 = insetY + (j / ny) * (h - insetY * 2);
+        const by0 = Math.round(insetY + (j / ny) * (h - insetY * 2));
         ctx.moveTo(insetX, by0);
         ctx.lineTo(w - insetX, by0);
       }
       for (let k = 1; k <= 4; k++) {
-        const f = k / 4, yy = (h - insetY) + f * insetY;
-        ctx.moveTo(insetX * (1 - f), yy);
-        ctx.lineTo(w - insetX * (1 - f), yy);
+        const f = k / 4, yy = Math.round((h - insetY) + f * insetY);
+        ctx.moveTo(Math.round(insetX * (1 - f)), yy);
+        ctx.lineTo(Math.round(w - insetX * (1 - f)), yy);
       }
       ctx.stroke();
 
-      const R = Math.min(w, h) * 0.185;
+      const R = Math.round(Math.min(w, h) * 0.195);
       const xTrack = realSec * 0.24;
-      const spinDir = (Math.floor(xTrack) & 1) === 0 ? 1 : -1; // reverses spin on left/right wall impact!
-      const bx = (insetX + R * 0.85) + tri(xTrack) * Math.max(1, w - (insetX + R * 0.85) * 2);
+      const spinDir = (Math.floor(xTrack) & 1) === 0 ? 1 : -1;
+      const bx = Math.round((insetX + R * 0.85) + tri(xTrack) * Math.max(1, w - (insetX + R * 0.85) * 2));
       const uB = (realSec * 0.92) % 1;
-      const parabola = 4 * uB * (1 - uB); // exact constant-gravity projectile arc!
+      const parabola = 4 * uB * (1 - uB);
       const floorY = h - insetY * 0.55 - R;
-      const by = floorY - parabola * (h * 0.46);
+      const by = Math.round(floorY - parabola * (h * 0.46));
 
-      // Cast drop shadow on back grid wall
-      ctx.fillStyle = "rgba(0, 0, 0, 0.48)";
+      // Authentic flat dark-grey circle shadow offset to the right on the back grid wall
+      ctx.fillStyle = shadCol;
       ctx.beginPath();
-      ctx.arc(bx + R * 0.34, by + R * 0.10, R * 0.96, 0, Math.PI * 2);
+      ctx.arc(Math.round(bx + R * 0.34), Math.round(by + R * 0.06), Math.round(R * 0.96), 0, Math.PI * 2);
       ctx.fill();
 
       ctx.save();
       ctx.translate(bx, by);
-      ctx.rotate(0.28); // authentic 16-degree right tilt
+      ctx.rotate(0.28); // 16-degree right axis tilt
       const rot = spinDir * realSec * 2.8;
       const lats = 8, lons = 16;
       for (let la = 0; la < lats; la++) {
@@ -723,23 +740,15 @@
         const p1 = -Math.PI * 0.5 + ((la + 1) / lats) * Math.PI;
         const cp0 = Math.cos(p0) * R, sp0 = Math.sin(p0) * R;
         const cp1 = Math.cos(p1) * R, sp1 = Math.sin(p1) * R;
-        const pm = (p0 + p1) * 0.5, cpm = Math.cos(pm), spm = Math.sin(pm);
+        const cpm = Math.cos((p0 + p1) * 0.5);
         for (let lo = 0; lo < lons; lo++) {
           const l0 = (lo / lons) * Math.PI * 2 + rot;
           const l1 = ((lo + 1) / lons) * Math.PI * 2 + rot;
-          const lm = (l0 + l1) * 0.5;
-          const zm = cpm * Math.sin(lm);
-          if (zm < -0.08) continue;
-          const xm = cpm * Math.cos(lm);
-          const diff = Math.min(1, Math.max(0.32, xm * -0.32 + spm * -0.45 + zm * 0.86));
-          const isRed = ((la + lo) & 1) === 0;
-          if (palKey === "ega") {
-            const hi = Math.round(252 * diff);
-            ctx.fillStyle = isRed ? `rgb(${hi},${Math.round(26 * diff)},${Math.round(22 * diff)})` : `rgb(${hi},${hi},${Math.min(255, hi + 4)})`;
-          } else {
-            const [rC, gC, bC] = palRampRGB(palKey, isRed ? diff * 0.96 : diff * 0.40);
-            ctx.fillStyle = `rgb(${rC},${gC},${bC})`;
-          }
+          if (cpm * Math.sin((l0 + l1) * 0.5) < -0.04) continue;
+          const col = ((la + lo) & 1) === 0 ? redCol : whtCol;
+          ctx.fillStyle = col;
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 0.6;
           const cl0 = Math.cos(l0), cl1 = Math.cos(l1);
           ctx.beginPath();
           ctx.moveTo(cp0 * cl0, sp0);
@@ -748,6 +757,7 @@
           ctx.lineTo(cp1 * cl0, sp1);
           ctx.closePath();
           ctx.fill();
+          ctx.stroke();
         }
       }
       ctx.restore();
@@ -755,145 +765,87 @@
     }
 
     if (mode === "fishtank") {
-      // Classic 1992 After Dark "Fish!" deep-blue/black aquarium with angelfish, clownfish, neon tetras, airstone bubble stream & swaying plants
-      const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
-      if (palKey === "ega") {
-        bgGrad.addColorStop(0, "#072d54");
-        bgGrad.addColorStop(0.65, "#03162b");
-        bgGrad.addColorStop(1, "#010812");
-      } else {
-        const [r1, g1, b1] = palRampRGB(palKey, 0.25);
-        bgGrad.addColorStop(0, `rgb(${r1},${g1},${b1})`);
-        bgGrad.addColorStop(1, "#000000");
-      }
-      ctx.fillStyle = bgGrad;
+      // Authentic 1991 After Dark "Fish!": pitch-black #000000 water, pixel-dithered gravel & kelp,
+      // airstone pixel-ring bubble stream, and multi-cel hand-pixeled bitmap fish sprites!
+      ctx.fillStyle = "#000000";
       ctx.fillRect(0, 0, w, h);
 
+      const px = Math.max(1, Math.round(Math.min(w, h) / 230));
+      const floorY = Math.round(h * 0.88);
       const r = rng(0xF1541992);
-      // Background plants
+
+      // Pixel-stepped swaying aquarium plants
       for (let i = 0; i < 12; i++) {
-        const kx = (0.04 + (i / 11) * 0.92) * w;
-        const kh = h * (0.22 + r() * 0.34);
-        ctx.strokeStyle = palKey === "ega" ? (i % 2 ? "#197a3a" : "#249c48") : `rgb(${palRampRGB(palKey, 0.48).join(",")})`;
-        ctx.lineWidth = Math.max(3, w * 0.007);
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(kx, h * 0.91);
-        for (let s = 1; s <= 8; s++) {
-          const f = s / 8;
-          ctx.lineTo(kx + Math.sin(realSec * 1.4 + i * 1.2 + f * 3.5) * (w * 0.018) * f, h * 0.91 - kh * f);
+        const kx = Math.round((0.04 + (i / 11) * 0.92) * w);
+        const segs = 8 + Math.floor(r() * 7);
+        ctx.fillStyle = palKey === "ega"
+          ? (i % 2 ? "#118833" : "#22bb55")
+          : `rgb(${palRampRGB(palKey, 0.48).join(",")})`;
+        for (let s = 0; s < segs; s++) {
+          const sway = Math.round(Math.sin(realSec * 1.6 + i * 1.2 + s * 0.45) * 2.5) * px;
+          ctx.fillRect(kx + sway, floorY - (s + 1) * px * 5, px * 3, px * 5);
         }
-        ctx.stroke();
       }
 
-      // Aquarium gravel bed with colorful pebbles
-      ctx.fillStyle = palKey === "ega" ? "#5c4628" : `rgb(${palRampRGB(palKey, 0.24).join(",")})`;
-      ctx.fillRect(0, h * 0.89, w, h * 0.11);
-      for (let i = 0; i < 55; i++) {
-        const px = r() * w, py = h * (0.895 + r() * 0.095), pr = Math.max(2, w * 0.005 * (0.6 + r()));
+      // Pixel-dithered aquarium gravel bed with crisp rectangular pebbles
+      ctx.fillStyle = palKey === "ega" ? "#5c4422" : `rgb(${palRampRGB(palKey, 0.24).join(",")})`;
+      ctx.fillRect(0, floorY, w, h - floorY);
+      for (let i = 0; i < 70; i++) {
+        const gx = Math.round(r() * w);
+        const gy = floorY + Math.round(r() * Math.max(2, h - floorY - px * 2));
         const v = r();
         ctx.fillStyle = palKey === "ega"
-          ? (v < 0.33 ? "#8c6d43" : v < 0.66 ? "#3f5d78" : "#a88b5c")
-          : `rgb(${palRampRGB(palKey, 0.18 + v * 0.3).join(",")})`;
-        ctx.beginPath(); ctx.ellipse(px, py, pr * 1.3, pr * 0.8, 0, 0, Math.PI * 2); ctx.fill();
+          ? (v < 0.33 ? "#997744" : v < 0.66 ? "#336688" : "#ccaa66")
+          : `rgb(${palRampRGB(palKey, 0.20 + v * 0.32).join(",")})`;
+        ctx.fillRect(gx, gy, px * (2 + (i % 3)), px * 2);
       }
 
-      // Airstone rising bubble stream on right + scattered bubbles
-      for (let i = 0; i < 26; i++) {
-        const stream = i < 16;
-        const bx = (stream ? w * 0.82 + Math.sin(realSec * 3.2 + i * 0.9) * (w * 0.012) : (0.08 + r() * 0.7) * w + Math.sin(realSec * 2 + i) * 6);
+      const spr = window.StarfieldThirdParty?.getADSprites?.() || window.StarfieldVintageHW?.adSprites;
+      const hw = window.StarfieldVintageHW;
+
+      // Airstone rising pixel-ring bubble stream + scattered bubbles
+      for (let i = 0; i < 22; i++) {
+        const stream = i < 14;
+        const bx = Math.round(stream
+          ? w * 0.82 + Math.sin(realSec * 3.2 + i * 0.9) * 4 * px
+          : (0.08 + r() * 0.7) * w + Math.sin(realSec * 2 + i) * 4 * px);
         const spd = stream ? 0.22 + (i % 5) * 0.025 : 0.14 + r() * 0.12;
-        const by = (1 - ((realSec * spd + i * 0.071) % 1)) * (h * 0.88);
-        const br = Math.max(1.8, Math.min(w, h) * (stream ? 0.005 + (i % 3) * 0.002 : 0.006));
-        ctx.strokeStyle = "rgba(200,242,255,0.72)";
-        ctx.lineWidth = 1.1;
-        ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = "rgba(255,255,255,0.65)";
-        ctx.beginPath(); ctx.arc(bx - br * 0.3, by - br * 0.3, br * 0.28, 0, Math.PI * 2); ctx.fill();
+        const by = Math.round((1 - ((realSec * spd + i * 0.071) % 1)) * (floorY - px * 4));
+        if (spr && hw) {
+          hw.drawSprite(ctx, (i % 3 === 0) ? spr.bubbleLg : spr.bubbleSm, bx, by, px, false);
+        } else {
+          ctx.fillStyle = "#66ccff";
+          ctx.fillRect(bx, by, px * 3, px * 3);
+        }
       }
 
-      // Multi-species tropical fish (0 = Clownfish, 1 = Tall Angelfish, 2 = Yellow Tang, 3 = Neon Tetra)
-      const scaleF = Math.min(w, h) / 480;
-      const species = [
-        { kind: 1, body: "#f2e8cf", stripe: "#1c1c22", s: 26 }, // Angelfish
-        { kind: 0, body: "#ff6d14", stripe: "#ffffff", s: 20 }, // Clownfish
-        { kind: 2, body: "#ffd21f", stripe: "#e09f00", s: 22 }, // Yellow Tang
-        { kind: 1, body: "#4ad4ff", stripe: "#0b3d78", s: 24 }, // Blue Angelfish
-        { kind: 3, body: "#1ee8ff", stripe: "#ff2a44", s: 13 }, // Neon Tetra 1
-        { kind: 3, body: "#1ee8ff", stripe: "#ff2a44", s: 13 }, // Neon Tetra 2
-        { kind: 3, body: "#1ee8ff", stripe: "#ff2a44", s: 12 }, // Neon Tetra 3
-        { kind: 0, body: "#ff5478", stripe: "#ffe380", s: 18 }, // Coral Damsel
-        { kind: 2, body: "#54eb7a", stripe: "#136332", s: 19 }  // Green Chromis
-      ];
-      for (let i = 0; i < species.length; i++) {
-        const sp = species[i];
-        const dir = i % 2 === 0 ? 1 : -1;
+      // Multi-species 2-cel pixel-art bitmap fish sprites
+      const fishCount = Math.max(6, Math.round(11 * dMul));
+      for (let i = 0; i < fishCount; i++) {
+        const dir = ((i * 3) & 2) ? 1 : -1;
         const speed = 0.055 + (i % 4) * 0.016;
         const prog = ((realSec * speed + i * 0.19) % 1.28) - 0.14;
-        const fx = (dir > 0 ? prog : 1 - prog) * w;
-        const fy = (0.14 + ((i * 37) % 62) * 0.01) * h + Math.sin(realSec * 1.6 + i * 1.7) * (h * 0.02);
-        const s = Math.max(7, sp.s * scaleF);
-        const wag = Math.sin(realSec * 7.5 + i * 2.1) * 0.20;
-        const bCol = palKey === "ega" ? sp.body : `rgb(${palRampRGB(palKey, 0.86).join(",")})`;
-        const sCol = palKey === "ega" ? sp.stripe : `rgb(${palRampRGB(palKey, 0.28).join(",")})`;
-
-        ctx.save();
-        ctx.translate(fx, fy);
-        ctx.scale(dir, 1);
-        ctx.fillStyle = bCol;
-
-        // Tail
-        ctx.beginPath();
-        ctx.moveTo(-s * 0.75, 0);
-        ctx.lineTo(-s * 1.45, -s * (0.52 + wag));
-        ctx.lineTo(-s * 1.22, 0);
-        ctx.lineTo(-s * 1.45, s * (0.52 - wag));
-        ctx.closePath();
-        ctx.fill();
-
-        if (sp.kind === 1) {
-          // Tall swept Angelfish dorsal & ventral fins + diamond body
-          ctx.beginPath();
-          ctx.moveTo(-s * 0.2, -s * 0.45);
-          ctx.lineTo(-s * 0.85, -s * 1.45);
-          ctx.lineTo(s * 0.35, -s * 0.35);
-          ctx.closePath(); ctx.fill();
-          ctx.beginPath();
-          ctx.moveTo(-s * 0.2, s * 0.45);
-          ctx.lineTo(-s * 0.85, s * 1.45);
-          ctx.lineTo(s * 0.35, s * 0.35);
-          ctx.closePath(); ctx.fill();
-          ctx.beginPath();
-          ctx.ellipse(0, 0, s * 0.88, s * 0.72, 0, 0, Math.PI * 2);
-          ctx.fill();
+        const fx = Math.round((dir > 0 ? prog : 1 - prog) * w);
+        const fy = Math.round((0.14 + ((i * 37) % 62) * 0.01) * h + Math.sin(realSec * 1.6 + i * 1.7) * (h * 0.02));
+        const kind = i % 4;
+        const wag = Math.floor(realSec * 7.5 + i * 1.9) & 1;
+        if (spr && hw) {
+          hw.drawSprite(ctx, spr.fish[kind][wag], fx, fy, px, dir === -1);
         } else {
-          ctx.beginPath();
-          ctx.moveTo(-s * 0.35, -s * 0.36); ctx.quadraticCurveTo(0, -s * 0.82, s * 0.35, -s * 0.38); ctx.fill();
-          ctx.beginPath();
-          ctx.ellipse(0, 0, s, s * (sp.kind === 3 ? 0.36 : 0.50), 0, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.fillStyle = "#ff6a00";
+          ctx.fillRect(fx - 8, fy - 4, 16, 8);
         }
-
-        // Stripes
+      }
+      // Only apply software phosphor tint in HD mode (Original mode is hardware-quantized in vintage-hw.js without double-darkening!)
+      if (useSmoothBlit && palKey && palKey !== "ega") {
         ctx.save();
-        ctx.beginPath();
-        ctx.ellipse(0, 0, s * (sp.kind === 1 ? 0.88 : 1), s * (sp.kind === 1 ? 0.72 : sp.kind === 3 ? 0.36 : 0.50), 0, 0, Math.PI * 2);
-        ctx.clip();
-        ctx.fillStyle = sCol;
-        if (sp.kind === 3) {
-          // Horizontal glowing neon lateral stripe!
-          ctx.fillRect(-s, 0, s * 1.8, s * 0.24);
-        } else {
-          ctx.fillRect(-s * 0.34, -s, s * 0.16, s * 2);
-          ctx.fillRect(s * 0.12, -s, s * 0.15, s * 2);
+        ctx.globalCompositeOperation = "saturation";
+        ctx.fillStyle = "#000000"; ctx.fillRect(0, 0, w, h);
+        if (palKey === "amber" || palKey === "phosphor") {
+          ctx.globalCompositeOperation = "multiply";
+          ctx.fillStyle = palKey === "amber" ? "#ffb432" : "#52ff6e";
+          ctx.fillRect(0, 0, w, h);
         }
-        ctx.restore();
-
-        // Eye
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath(); ctx.arc(s * 0.52, -s * 0.10, Math.max(1.3, s * 0.13), 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#000000";
-        ctx.beginPath(); ctx.arc(s * 0.55, -s * 0.10, Math.max(0.8, s * 0.07), 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       }
       return true;
@@ -976,7 +928,8 @@
       // Moving aircraft radar contacts quantized to the latest radar sweep pass + 3 trailing history dots!
       const r = rng(0x2AD41996);
       const period = (Math.PI * 2) / omega;
-      for (let i = 0; i < 10; i++) {
+      const contacts = Math.max(6, Math.round(10 * dMul));
+      for (let i = 0; i < contacts; i++) {
         const x0 = (r() * 2 - 1) * 0.62, y0 = (r() * 2 - 1) * 0.62;
         const heading = r() * Math.PI * 2, spd = 0.018 + r() * 0.022;
         const vx = Math.cos(heading) * spd, vy = Math.sin(heading) * spd;
@@ -1023,25 +976,31 @@
         cityBgCanvas.width = w; cityBgCanvas.height = h;
         cityWinCanvas.width = w; cityWinCanvas.height = h;
         const bc = cityBgCtx;
-        const sky = bc.createLinearGradient(0, 0, 0, h * 0.85);
-        if (palKey === "ega") {
-          sky.addColorStop(0, "#02030d");
-          sky.addColorStop(0.65, "#090f29");
-          sky.addColorStop(1, "#181d3d");
-        } else {
-          const [r1, g1, b1] = palRampRGB(palKey, 0.14);
-          sky.addColorStop(0, "#000000");
-          sky.addColorStop(1, `rgb(${r1},${g1},${b1})`);
-        }
-        bc.fillStyle = sky;
+        const px = Math.max(1, Math.round(Math.min(w, h) / 240));
+        bc.fillStyle = "#000000";
         bc.fillRect(0, 0, w, h);
+        const skyCol = palKey === "ega" ? "#000033" : `rgb(${palRampRGB(palKey, 0.14).join(",")})`;
+        bc.fillStyle = skyCol;
+        bc.fillRect(0, Math.round(h * 0.42), w, h);
+        // QuickDraw 2x2 pixel horizon dither band (zero CSS gradient!)
+        bc.fillStyle = "#000000";
+        for (let y = Math.round(h * 0.38); y < Math.round(h * 0.46); y += px * 2) {
+          bc.fillRect(0, y, w, px);
+        }
 
-        // Crescent Moon baked into static sky cache
-        const mx = w * 0.80, my = h * 0.17, mr = Math.max(8, Math.min(w, h) * 0.055);
-        bc.fillStyle = palKey === "ega" ? "#fff6d6" : `rgb(${palRampRGB(palKey, 0.96).join(",")})`;
-        bc.beginPath(); bc.arc(mx, my, mr, 0, Math.PI * 2); bc.fill();
-        bc.fillStyle = palKey === "ega" ? "#050716" : "#000000";
-        bc.beginPath(); bc.arc(mx - mr * 0.36, my - mr * 0.16, mr * 0.88, 0, Math.PI * 2); bc.fill();
+        // Pixel-stepped Crescent Moon baked into static sky cache
+        const mx = Math.round(w * 0.80), my = Math.round(h * 0.17), mr = Math.max(8, Math.round(Math.min(w, h) * 0.055));
+        bc.fillStyle = palKey === "ega" ? "#ffffcc" : `rgb(${palRampRGB(palKey, 0.96).join(",")})`;
+        for (let dy = -mr; dy <= mr; dy += px) {
+          for (let dx = -mr; dx <= mr; dx += px) {
+            if (dx * dx + dy * dy <= mr * mr) {
+              const cx2 = dx + mr * 0.36, cy2 = dy + mr * 0.16;
+              if (cx2 * cx2 + cy2 * cy2 > (mr * 0.88) * (mr * 0.88)) {
+                bc.fillRect(mx + dx, my + dy, px, px);
+              }
+            }
+          }
+        }
       }
 
       if (cityCacheTick !== tickSlot) {
@@ -1068,6 +1027,13 @@
                 const tw2 = Math.max(2, Math.floor(bw * 0.06)), th2 = Math.floor(bh * 0.22);
                 wc.fillRect(x + Math.floor((bw - tw2) * 0.5), y - sh - th2, tw2, th2 + 2);
               }
+            } else if (b.style === 3) {
+              // Stepped pitched gable / pyramid skyscraper crown
+              const gh = Math.max(4, Math.floor(bh * 0.18));
+              for (let s = 0; s < gh; s += 2) {
+                const gw = Math.max(2, Math.floor(bw * (1 - s / gh)));
+                wc.fillRect(x + Math.floor((bw - gw) * 0.5), y - s - 2, gw, 3);
+              }
             }
             const padX = Math.max(2, Math.floor(bw * 0.10));
             const padY = Math.max(3, Math.floor(bh * 0.05));
@@ -1091,7 +1057,7 @@
               }
             }
             if (b.hasBeacon) {
-              const topY = b.style === 2 ? y - Math.floor(bh * 0.38) : b.style === 1 ? y - Math.floor(bh * 0.16) : y;
+              const topY = b.style === 2 ? y - Math.floor(bh * 0.38) : b.style === 3 ? y - Math.floor(bh * 0.18) : b.style === 1 ? y - Math.floor(bh * 0.16) : y;
               wc.fillStyle = bCol;
               wc.fillRect(x + Math.floor(bw * 0.5), topY - 10, 1, 10);
             }
@@ -1137,7 +1103,7 @@
           const b = bldgs[bi];
           if (!b.hasBeacon || Math.sin(realSec * 3.4 + bi * 1.9) <= 0.15) continue;
           const x = Math.floor(b.x * w), bw = Math.ceil(b.w * w), bh = Math.floor(b.h * h), y = h - bh;
-          const topY = b.style === 2 ? y - Math.floor(bh * 0.38) : b.style === 1 ? y - Math.floor(bh * 0.16) : y;
+          const topY = b.style === 2 ? y - Math.floor(bh * 0.38) : b.style === 3 ? y - Math.floor(bh * 0.18) : b.style === 1 ? y - Math.floor(bh * 0.16) : y;
           ctx.fillRect(x + Math.floor(bw * 0.5) - 1, topY - 12, 3, 3);
         }
       }

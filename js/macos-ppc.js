@@ -106,13 +106,18 @@
     ctx.closePath();
   }
 
-  // Apply quick monochrome tint overlay when user selects Amber / Green Phosphor / White Mono
+  // Apply monochrome CRT phosphor tint when user selects Amber / Green Phosphor / White Mono
   function applyMonochromeOverlay(ctx, w, h, palKey) {
-    if (palKey === "ega") return;
+    if (!palKey || palKey === "ega") return;
     ctx.save();
-    ctx.globalCompositeOperation = "color";
-    ctx.fillStyle = palKey === "amber" ? "#ffad26" : palKey === "phosphor" ? "#4dff5e" : "#ffffff";
+    ctx.globalCompositeOperation = "saturation";
+    ctx.fillStyle = "#000000";
     ctx.fillRect(0, 0, w, h);
+    if (palKey === "amber" || palKey === "phosphor") {
+      ctx.globalCompositeOperation = "multiply";
+      ctx.fillStyle = palKey === "amber" ? "#ffb432" : "#52ff6e";
+      ctx.fillRect(0, 0, w, h);
+    }
     ctx.restore();
   }
 
@@ -223,7 +228,9 @@
 
   function drawFlurry(ctx, w, h, realSec, palKey) {
     const targetTick = Math.floor(realSec * 50);
-    if (flurryState.tick < 0) {
+    let clearTrail = false;
+    if (flurryState.tick < 0 || Math.abs(targetTick - flurryState.tick) > 18) {
+      clearTrail = true;
       flurryState.tick = targetTick - 55;
       for (let k = 0; k < 55; k++) {
         flurryState.tick++;
@@ -247,11 +254,11 @@
       flurryState.trailCanvas = document.createElement("canvas");
       flurryState.trailCtx = flurryState.trailCanvas.getContext("2d");
     }
-    if (flurryState.tw !== tw || flurryState.th !== th) {
+    if (flurryState.tw !== tw || flurryState.th !== th || clearTrail) {
       flurryState.tw = tw;
       flurryState.th = th;
-      flurryState.trailCanvas.width = tw;
-      flurryState.trailCanvas.height = th;
+      if (flurryState.trailCanvas.width !== tw) flurryState.trailCanvas.width = tw;
+      if (flurryState.trailCanvas.height !== th) flurryState.trailCanvas.height = th;
       if (flurryState.trailCtx) {
         flurryState.trailCtx.fillStyle = "#000000";
         flurryState.trailCtx.fillRect(0, 0, tw, th);
@@ -276,8 +283,20 @@
         const sx = midX + flurryState.x[i] * unit * 1.15 * p;
         const sy = midY + flurryState.y[i] * unit * 1.15 * p;
         const sz = unit * (0.042 + flurryState.size[i] * 0.052) * (0.35 + lf * 0.72) * p;
+        const svx = flurryState.vx[i] * unit * 1.15 * p;
+        const svy = flurryState.vy[i] * unit * 1.15 * p;
+        const spd = Math.hypot(svx, svy);
+        const stretchLen = Math.max(sz, sz + spd * 2.2);
         tc.globalAlpha = Math.min(0.28, lf * 0.24);
-        tc.drawImage(sprites[flurryState.hueIdx[i]], sx - sz * 0.5, sy - sz * 0.5, sz, sz);
+        if (spd > 1.2) {
+          tc.save();
+          tc.translate(sx, sy);
+          tc.rotate(Math.atan2(svy, svx));
+          tc.drawImage(sprites[flurryState.hueIdx[i]], -stretchLen * 0.5, -sz * 0.5, stretchLen, sz);
+          tc.restore();
+        } else {
+          tc.drawImage(sprites[flurryState.hueIdx[i]], sx - sz * 0.5, sy - sz * 0.5, sz, sz);
+        }
       }
       tc.restore();
       ctx.drawImage(flurryState.trailCanvas, 0, 0, w, h);
@@ -511,28 +530,31 @@
     const art = RSS_ARTICLES[active];
     const nextArt = RSS_ARTICLES[(active + 1) % RSS_ARTICLES.length];
 
-    // Background card receding/approaching in depth
-    const drawCard = (item, scale, xShift, yShift, alpha) => {
+    // Background & foreground cards along Mac OS X 10.4 Tiger's 3D angled Quartz Composer RSS wall
+    const drawCard = (item, scale, xShift, yShift, alpha, tilt) => {
       if (alpha <= 0.01) return;
       const cw = Math.min(w * 0.72, 620) * scale;
       const ch = cw * 0.44;
-      const x0 = w * 0.5 - cw * 0.5 + xShift;
-      const y0 = h * 0.44 - ch * 0.5 + yShift;
+      const x0 = -cw * 0.5;
+      const y0 = -ch * 0.5;
 
       ctx.save();
       ctx.globalAlpha = alpha;
+      ctx.translate(w * 0.5 + xShift, h * 0.44 + yShift);
+      // 3D perspective wall yaw foreshortening + vertical keystoning shear
+      ctx.transform(Math.cos(tilt), Math.sin(tilt) * 0.14, 0, 1, 0, 0);
       // Frosted translucent Aqua glass card
       const cg = ctx.createLinearGradient(x0, y0, x0, y0 + ch);
-      cg.addColorStop(0.0, rgba(palKey, 44, 96, 168, 0.62));
-      cg.addColorStop(0.16, rgba(palKey, 18, 44, 86, 0.72));
-      cg.addColorStop(1.0, rgba(palKey, 8, 22, 46, 0.80));
+      cg.addColorStop(0.0, rgba(palKey, 44, 96, 168, 0.66));
+      cg.addColorStop(0.16, rgba(palKey, 18, 44, 86, 0.74));
+      cg.addColorStop(1.0, rgba(palKey, 8, 22, 46, 0.84));
       ctx.fillStyle = cg;
       ctx.fillRect(x0, y0, cw, ch);
 
       // Glossy top bevel strip + outer border
       ctx.fillStyle = rgba(palKey, 180, 220, 255, 0.22);
       ctx.fillRect(x0, y0, cw, Math.max(2, ch * 0.13));
-      ctx.strokeStyle = rgba(palKey, 130, 195, 255, 0.55);
+      ctx.strokeStyle = rgba(palKey, 130, 195, 255, 0.58);
       ctx.lineWidth = Math.max(1, scale * 1.4);
       ctx.strokeRect(x0, y0, cw, ch);
 
@@ -577,10 +599,10 @@
       ctx.restore();
     };
 
-    // Next card softly waiting behind
-    drawCard(nextArt, 0.72 + phase * 0.14, w * 0.08 * (1 - phase), -h * 0.06, 0.22 * phase);
-    // Active headline card drifting forward
-    drawCard(art, 0.92 + phase * 0.12, (phase - 0.5) * -w * 0.04, 0, cardAlpha);
+    // Next card softly waiting behind along angled 3D RSS ribbon
+    drawCard(nextArt, 0.68 + phase * 0.16, w * 0.16 * (1 - phase), -h * 0.06 * (1 - phase), 0.28 * phase, -0.32 * (1 - phase));
+    // Active headline card rotating smoothly into front plane
+    drawCard(art, 0.92 + phase * 0.10, (phase - 0.5) * -w * 0.08, 0, cardAlpha, (0.5 - phase) * 0.24);
   }
 
   // -------------------------------------------------------------------------
@@ -718,8 +740,9 @@
     ];
     for (let i = 0; i < 16; i++) {
       const c = document.createElement("canvas");
-      c.width = 96; c.height = 96;
+      c.width = 144; c.height = 144;
       const g = c.getContext("2d");
+      g.scale(1.5, 1.5);
       const [c0, c1, c2] = palettes[i];
       const grad = g.createLinearGradient(0, 0, 96, 96);
       grad.addColorStop(0, c0); grad.addColorStop(1, c1);
@@ -807,7 +830,7 @@
 
   function getSlides(theme) {
     if (slideCache.has(theme)) return slideCache.get(theme);
-    const W = 480, H = 300;
+    const W = 640, H = 400;
     let slides = [];
 
     if (theme === "osx_abstract") {

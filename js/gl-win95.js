@@ -254,9 +254,9 @@
         lit = mix(uFogColor, lit, clamp(fog, 0.0, 1.0));
       }
       if (uDither > 0.5) {
-        // Authentic 1995 Windows 95 SVGA High-Color / 256-Color OpenGL 1.1 GL_DITHER ordered Bayer quantization
-        float dth = (bayer4(gl_FragCoord.xy) - 0.46875) / 24.0;
-        lit = floor(clamp(lit + dth, 0.0, 1.0) * 24.0 + 0.5) / 24.0;
+        // Authentic 1995 Windows 95 256-Color / HighColor opengl32.dll GL_DITHER ordered 4x4 Bayer quantization
+        float dth = (bayer4(gl_FragCoord.xy) - 0.46875) / 9.0;
+        lit = floor(clamp(lit + dth, 0.0, 1.0) * 9.0 + 0.5) / 9.0;
       }
       gl_FragColor = vec4(lit, uAlpha * texel.a);
     }
@@ -643,42 +643,68 @@
 
     const startTex = makeTexture(gl, 64, (ctx, S) => {
       ctx.clearRect(0, 0, S, S);
-      ctx.fillStyle = "#18246c";
-      ctx.fillRect(5, 17, S - 10, 26);
-      ctx.strokeStyle = "#ffcc22";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(6, 18, S - 12, 24);
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 13px Arial, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("START", S / 2, 31);
+      ctx.fillStyle = "#000000"; ctx.fillRect(4, 16, S - 8, 28);
+      ctx.fillStyle = "#18246c"; ctx.fillRect(5, 17, S - 10, 26);
+      ctx.fillStyle = "#ffcc22";
+      ctx.fillRect(6, 18, S - 12, 2); ctx.fillRect(6, 40, S - 12, 2);
+      ctx.fillRect(6, 18, 2, 24);     ctx.fillRect(S - 8, 18, 2, 24);
+      if (window.StarfieldVintageHW) {
+        window.StarfieldVintageHW.drawBitmapText(ctx, "START", S / 2, 26, 1, "#ffffff", "center");
+      } else {
+        ctx.fillStyle = "#ffffff"; ctx.font = "bold 12px monospace"; ctx.textAlign = "center"; ctx.fillText("START", S / 2, 34);
+      }
     }, true, true);
 
     const smileyTex = makeTexture(gl, 64, (ctx, S) => {
       ctx.clearRect(0, 0, S, S);
-      ctx.fillStyle = "#ffd41c";
-      ctx.beginPath(); ctx.arc(S / 2, S / 2, 24, 0, Math.PI * 2); ctx.fill();
-      ctx.lineWidth = 2; ctx.strokeStyle = "#000000"; ctx.stroke();
+      // Crisp non-antialiased 2px-grid pixel smiley sprite (zero transparent AA fringe!)
+      for (let y = 6; y < 58; y += 2) {
+        for (let x = 6; x < 58; x += 2) {
+          const dx = x + 1 - 32, dy = y + 1 - 32;
+          const d2 = dx * dx + dy * dy;
+          if (d2 <= 24 * 24) {
+            ctx.fillStyle = d2 >= 21.5 * 21.5 ? "#000000" : ((dx < -4 && dy < -4 && d2 > 14 * 14) ? "#fff066" : "#ffd41c");
+            ctx.fillRect(x, y, 2, 2);
+          }
+        }
+      }
       ctx.fillStyle = "#000000";
-      ctx.fillRect(22, 23, 4, 4); ctx.fillRect(38, 23, 4, 4);
-      ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(S / 2, S / 2 + 1, 13, 0.25, Math.PI - 0.25); ctx.stroke();
+      ctx.fillRect(21, 21, 5, 7);
+      ctx.fillRect(38, 21, 5, 7);
+      for (let x = 20; x <= 42; x += 2) {
+        const dy = Math.round(7 - ((x - 31) * (x - 31)) / 20);
+        ctx.fillRect(x, 36 + dy, 2, 3);
+      }
     }, true, true);
 
     const ratTex = makeTexture(gl, 64, (ctx, S) => {
       ctx.clearRect(0, 0, S, S);
-      ctx.strokeStyle = "#d68a8e"; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.moveTo(9, 49); ctx.quadraticCurveTo(2, 43, 6, 37); ctx.stroke();
-      ctx.fillStyle = "#76787e";
-      ctx.beginPath(); ctx.ellipse(29, 47, 15, 8.5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(46, 45, 8, 6, 0.15, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#5c5e64";
-      ctx.beginPath(); ctx.arc(42, 38, 4, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#d68a8e";
-      ctx.beginPath(); ctx.arc(42, 38, 2.2, 0, Math.PI * 2); ctx.fill();
-      ctx.fillRect(19, 54, 5, 2.5); ctx.fillRect(37, 54, 5, 2.5);
-      ctx.fillStyle = "#111"; ctx.fillRect(48, 43, 2, 2);
+      // Hand-pixeled 32x20 Win95 ssmaze.scr Gray Rat sprite scaled 2x integer-sharp into 64x64!
+      const RAT = [
+        "....................KKKK........",
+        "...................KPPPPK.......",
+        "...................KPPPPK..KKK..",
+        "........KKKKKKKK...KDDDDKKKDDDK.",
+        "......KKLLLLLLLLKKKKDDDDDDDDDDDK",
+        ".....KLLLLLLLLLLLLDDDDDDDDDKWWDK",
+        "...KKKLLLLLLLLLLLLLDDDDDDDDKKDDK",
+        ".KKPPKLLLLLLLLLLLLLLDDDDDDDDDDDD",
+        "KPPK..KDDDDDDDDDDDDDDDDDDDDDDKK.",
+        "KPK....KDDDDDDDDDDDDDDDDDDKKK...",
+        ".KKK....KKKKKKKKKKKKKKKKKK......",
+        "...KPPPK..KPPK........KPPK......",
+        "..........KKKK........KKKK......"
+      ];
+      const pal = { K: "#000000", L: "#8e929a", D: "#62666e", P: "#d88a90", W: "#ff2222" };
+      for (let r = 0; r < RAT.length; r++) {
+        const row = RAT[r];
+        for (let c = 0; c < row.length; c++) {
+          const col = pal[row[c]];
+          if (!col) continue;
+          ctx.fillStyle = col;
+          ctx.fillRect(c * 2, 30 + r * 2, 2, 2);
+        }
+      }
     }, true, true);
 
     return { brick, floor, ceiling, poster, startTex, smileyTex, ratTex };
@@ -1105,8 +1131,7 @@
       if (!grid[tz + dirs[d][1]][tx + dirs[d][0]]) { td = d; break; }
     }
 
-    // Place gravity-flip rock polyhedra on specific open corridor cells
-    const flipCells = new Map();
+    // Pre-walk open corridor cells to pick gravity-flip polyhedra & Smiley exit cell
     const cellsVisited = [];
     {
       let sx = tx, sz = tz, sd = td;
@@ -1120,16 +1145,18 @@
         sx += dirs[nextD][0]; sz += dirs[nextD][1]; sd = nextD;
       }
     }
-    for (const idx of [14, 38, 66, 98, 132, 162]) {
+    // Place gravity-flip rock polyhedra & Smiley exit cell BEFORE building action timeline
+    const smileyCell = cellsVisited[85] || [7, 7];
+    const flipCells = new Map();
+    for (const idx of [14, 38, 62]) {
       const cell = cellsVisited[idx];
       if (cell) {
         const k = `${cell[0]},${cell[1]}`;
-        if (!flipCells.has(k) && (cell[0] !== 1 || cell[1] !== 1)) {
+        if (!flipCells.has(k) && (cell[0] !== 1 || cell[1] !== 1) && (cell[0] !== smileyCell[0] || cell[1] !== smileyCell[1])) {
           flipCells.set(k, { x: cell[0] + 0.5, z: cell[1] + 0.5, idx });
         }
       }
     }
-    // Ensure an even number of flips per cycle so roll returns smoothly to 0 at loop end
     const actions = [];
     let totalDur = 0;
     let curAng = dirAngles[td];
@@ -1151,7 +1178,6 @@
       if (nextD !== td) {
         let diff = ((nextD - td + 4) % 4);
         let deltaAng = diff === 1 ? Math.PI * 0.5 : diff === 3 ? -Math.PI * 0.5 : Math.PI;
-        // When upside-down, world yaw change stays identical; roll is handled via camera up vector
         const turnDur = Math.abs(deltaAng) > 2.0 ? 0.68 : 0.38;
         addAction({
           type: "turn",
@@ -1173,6 +1199,19 @@
         dur: 0.44
       });
       tx = nx; tz = nz;
+
+      // Solved maze! Stop right at the floating Smiley exit and perform Win95 victory spin reset
+      if (step >= 30 && tx === smileyCell[0] && tz === smileyCell[1]) {
+        addAction({
+          type: "turn",
+          x: tx + 0.5, z: tz + 0.5,
+          a0: curAng, a1: curAng + Math.PI * 2,
+          roll0: inverted ? Math.PI : 0, roll1: 0,
+          dur: 1.05
+        });
+        inverted = false;
+        break;
+      }
 
       if (flipCells.has(`${tx},${tz}`)) {
         const nextInv = !inverted;
@@ -1197,10 +1236,9 @@
     }
 
     const startBanner = { x: 1.5 + dirs[0][0] * 0.1, z: 1.5 };
-    const smileyCell = cellsVisited[85] || [7, 7];
     const ratPaths = [
-      cellsVisited.slice(20, 32),
-      cellsVisited.slice(105, 118)
+      cellsVisited.slice(18, 30),
+      cellsVisited.slice(50, 63)
     ].filter((p) => p.length > 3);
 
     return {
@@ -1218,7 +1256,7 @@
   }
 
   // -------- Authentic Multi-Head Interleaved 3D Pipes Network (Fixed Camera, Mixed Joints) --------
-  function generatePipeNetwork(seed) {
+  function generatePipeNetwork(seed, headCount = 3) {
     const r = rng(seed);
     const GX = 15, GY = 11, GZ = 11;
     const STEP = 0.88;
@@ -1256,10 +1294,13 @@
       return null;
     };
 
-    // 3 simultaneous pipe heads (authentic Win95 "Multiple" pipes mode!)
-    const heads = [spawnHead(true), spawnHead(true), spawnHead(false)].filter(Boolean);
-
-    for (let tick = 0; tick < 135 && items.length < 420; tick++) {
+    const heads = [];
+    for (let k = 0; k < headCount; k++) {
+      const hd = spawnHead(k < 2);
+      if (hd) heads.push(hd);
+    }
+    const maxItems = headCount <= 1 ? 260 : headCount >= 5 ? 540 : 420;
+    for (let tick = 0; tick < 160 && items.length < maxItems; tick++) {
       for (let h = 0; h < heads.length; h++) {
         let hd = heads[h];
         if (!hd) continue;
@@ -1435,15 +1476,17 @@
       this.icosa = buildIcosahedron(0.24);
       this.icosaMesh = makeMesh(gl, this.icosa);
       this.spriteQuad = makeMesh(gl, buildQuadSprite());
+      this.flowerLow = buildFlowerBoxStatic(gl, 8);
       this.flower = buildFlowerBoxStatic(gl, 16);
+      this.flowerHigh = buildFlowerBoxStatic(gl, 24);
       this.tex = buildMazeTextures(gl);
       this.texHD = null;
       this.maze = buildMazeWorld(gl);
 
       this.pipeSeedIdx = 0;
-      this.pipes = generatePipeNetwork(0x3D919E57);
-      this.textCacheKey = "";
-      this.textMesh = null;
+      this.pipeHeadCount = 3;
+      this.pipes = generatePipeNetwork(0x3D919E57, 3);
+      this.glyphCache = new Map();
 
       this.dynPos = gl.createBuffer();
       this.dynNorm = gl.createBuffer();
@@ -1518,11 +1561,12 @@
       return true;
     }
 
-    render(mode, elapsed, palKey, clockText, isHD) {
+    render(mode, elapsed, palKey, clockText, isHD, density) {
       const gl = this.gl;
       if (!gl) return false;
       const pal = GL_PAL[palKey] || GL_PAL.ega;
       const t = elapsed * 0.42;
+      const dens = density || "normal";
       const useRetroFBO = !isHD && this.canvas.width > 0 && this.canvas.height > 0 && this.ensureRetroFBO(this.canvas.width, this.canvas.height);
 
       if (useRetroFBO) {
@@ -1550,10 +1594,10 @@
       gl.uniformMatrix4fv(this.loc.uProj, false, this.projMat);
 
       let drawn = true;
-      if (mode === "pipes3d") this.renderPipes(t, pal);
+      if (mode === "pipes3d") this.renderPipes(t, pal, dens);
       else if (mode === "maze3d") this.renderMaze(t, pal, Boolean(isHD));
       else if (mode === "maze3d_hd") this.renderMaze(t, pal, true);
-      else if (mode === "flowerbox3d") this.renderFlowerBox(t, pal);
+      else if (mode === "flowerbox3d") this.renderFlowerBox(t, pal, dens);
       else if (mode === "flyingobjects3d") this.renderFlyingObjects(t, pal);
       else if (mode === "text3d") this.renderText3D(t, pal, clockText || "OpenGL");
       else drawn = false;
@@ -1581,18 +1625,22 @@
     }
 
     // 1. Authentic Win95 sspipes.scr: Fixed camera, 3 simultaneous growing pipes, mixed ball/flange/teapot joints!
-    renderPipes(t, pal) {
+    renderPipes(t, pal, density) {
       const gl = this.gl;
-      const growRate = 42.0; // brisk authentic Win95 pipe build speed
+      const headCount = density === "low" ? 1 : density === "high" ? 5 : 3;
+      const growRate = headCount === 1 ? 30.0 : headCount === 5 ? 54.0 : 42.0;
       const holdSegs = 46;
+      if (headCount !== this.pipeHeadCount) {
+        this.pipeHeadCount = headCount;
+        this.pipes = generatePipeNetwork(0x3D919E57 + this.pipeSeedIdx * 9173, headCount);
+      }
       const period = this.pipes.length + holdSegs;
       const cycle = Math.floor((t * growRate) / period);
       if (cycle !== this.pipeSeedIdx) {
         this.pipeSeedIdx = cycle;
-        this.pipes = generatePipeNetwork(0x3D919E57 + cycle * 9173);
+        this.pipes = generatePipeNetwork(0x3D919E57 + cycle * 9173, headCount);
       }
       const cursor = (t * growRate) % (this.pipes.length + holdSegs);
-      // Start each cycle with 12 segments so preview thumbnail is never blank on first frame, then build to full room
       const visCount = Math.min(this.pipes.length, 12 + Math.floor(cursor));
       const tipFrac = Math.min(1, cursor - Math.floor(cursor));
 
@@ -1620,13 +1668,8 @@
       gl.uniform1f(this.loc.uSpecStrength, 0.92);
       gl.uniform1f(this.loc.uAmbient, 0.26);
 
-      // Pass 1: Cylinders (animate growing tip on the latest visible pipe segment)
-      let lastPipeIdx = -1;
-      if (visCount < this.pipes.length) {
-        for (let i = visCount - 1; i >= 0; i--) {
-          if (this.pipes[i].kind === "pipe") { lastPipeIdx = i; break; }
-        }
-      }
+      // Pass 1: Cylinders — only scale tipFrac when the newest visible item itself is a pipe (never shrinks finished pipes when joints appear!)
+      const lastPipeIdx = (visCount < this.pipes.length && this.pipes[visCount - 1]?.kind === "pipe") ? (visCount - 1) : -1;
       bindMeshAttribs(gl, this.loc, this.cyl);
       for (let i = 0; i < visCount; i++) {
         const it = this.pipes[i];
@@ -1759,12 +1802,15 @@
       for (let rIdx = 0; rIdx < mz.ratPaths.length; rIdx++) {
         const path = mz.ratPaths[rIdx];
         const rp = (t * 3.2 + rIdx * 5.5) % (path.length * 2 - 2);
-        const ping = rp < path.length - 1 ? rp : (path.length * 2 - 2 - rp);
+        const forward = rp < path.length - 1;
+        const ping = forward ? rp : (path.length * 2 - 2 - rp);
         const i0 = Math.floor(ping), rf = ping - i0;
         const c0 = path[i0], c1 = path[Math.min(path.length - 1, i0 + 1)];
         const rx = (c0[0] + (c1[0] - c0[0]) * rf) + 0.5;
         const rz = (c0[1] + (c1[1] - c0[1]) * rf) + 0.5;
-        drawBillboard(rx, 0.18, rz, 0.42, 0.36, texSet.ratTex, true);
+        const dirSign = forward ? 1 : -1;
+        const screenXDir = ((c1[0] - c0[0]) * -Math.sin(ang) + (c1[1] - c0[1]) * Math.cos(ang)) * dirSign;
+        drawBillboard(rx, 0.18, rz, (screenXDir < 0 ? -1 : 1) * 0.42, 0.36, texSet.ratTex, true);
       }
 
       for (const mk of mz.markers) {
@@ -1776,7 +1822,7 @@
     }
 
     // 3. Authentic Win95 ssflwbox.scr: True smooth Cube <-> Sphere <-> 6-Petal Flower <-> 8-Point Star morph + linear wall bounce!
-    renderFlowerBox(t, pal) {
+    renderFlowerBox(t, pal, density) {
       const gl = this.gl;
       const aspect = this.aspect || 1.333;
       const camZ = 6.4;
@@ -1789,16 +1835,14 @@
       gl.uniform3f(this.loc.uLightPos, 6, 8, 9);
       gl.uniform3f(this.loc.uLight2Pos, -7, -5, 5);
 
-      // Linear edge-to-edge screen bounce matching ssflwbox.scr
       const halfH = Math.tan(0.76 * 0.5) * camZ;
       const halfW = halfH * aspect;
       const margin = 1.45;
       const bx = (tri(t * 0.48) * 2 - 1) * Math.max(0.15, halfW - margin);
       const by = (tri(t * 0.37 + 0.31) * 2 - 1) * Math.max(0.15, halfH - margin);
 
-      // Morph oscillates cleanly through 0 (exact sharp Cube!), +1.35 (blooming 6-petal Flower!), -1.10 (spiky 8-corner Star!)
       const m = 1.25 * Math.sin(t * 1.85);
-      const fb = this.flower;
+      const fb = density === "low" ? this.flowerLow : density === "high" ? this.flowerHigh : this.flower;
       const N = fb.N, stride = N + 1, vPerFace = stride * stride;
       const posArr = fb.posArr, normArr = fb.normArr;
 
@@ -2025,15 +2069,44 @@
       }
     }
 
-    // 5. Authentic Win95 sstext3d.scr: Smooth beveled marching-squares vector-like glyphs ("OpenGL" or live clock) with see-saw tumble & drift!
+    getGlyphMesh(ch) {
+      let entry = this.glyphCache.get(ch);
+      if (entry) return entry;
+      if (ch === " ") {
+        entry = { mesh: null, adv: 0.48 };
+        this.glyphCache.set(ch, entry);
+        return entry;
+      }
+      if (this.glyphCache.size >= 80) {
+        const oldestKey = this.glyphCache.keys().next().value;
+        const old = this.glyphCache.get(oldestKey);
+        if (old && old.mesh) destroyMesh(this.gl, old.mesh);
+        this.glyphCache.delete(oldestKey);
+      }
+      const c = document.createElement("canvas");
+      c.width = 64; c.height = 64;
+      const cx = c.getContext("2d");
+      cx.font = "bold 56px 'Times New Roman', Georgia, Arial, sans-serif";
+      const advPx = Math.max(18, Math.min(68, cx.measureText(ch).width + 4));
+      const mesh = buildSmoothTextMesh(this.gl, ch);
+      entry = { mesh, adv: advPx * 0.024 };
+      this.glyphCache.set(ch, entry);
+      return entry;
+    }
+
+    // 5. Authentic Win95 sstext3d.scr: Per-character cached 3D extruded glyphs (zero 1Hz VBO rebuild hitch on live HH:MM:SS clock!)
     renderText3D(t, pal, text) {
       const gl = this.gl;
-      if (text !== this.textCacheKey || !this.textMesh) {
-        if (this.textMesh) destroyMesh(gl, this.textMesh);
-        this.textCacheKey = text;
-        this.textMesh = buildSmoothTextMesh(gl, text);
+      const str = String(text || "OpenGL").slice(0, 16);
+      let totalAdv = 0;
+      const entries = [];
+      for (let i = 0; i < str.length; i++) {
+        const e = this.getGlyphMesh(str[i]);
+        entries.push(e);
+        totalAdv += e.adv;
       }
       const aspect = this.aspect || 1.333;
+      const spanScale = totalAdv > 6.8 ? (6.8 / totalAdv) : 1.0;
       const camZ = Math.max(6.8, 9.2 / Math.max(0.55, Math.min(1.4, aspect)));
       const eye = this.tmpEye, target = this.tmpTarget, up = this.tmpUp;
       eye[0] = 0; eye[1] = 0; eye[2] = camZ;
@@ -2049,8 +2122,21 @@
       const ry = Math.sin(t * 1.45) * 0.62;
       const rx = Math.sin(t * 0.92) * 0.24;
       const rz = Math.cos(t * 0.64) * 0.08;
-      m4.fromEulerTranslateScaleInto(this.tmpMat, bx, by, 0, rx, ry, rz, 1, 1, 1);
-      bindAndDraw(gl, this.loc, this.textMesh, this.tmpMat, [0.88, 0.76, 0.44], { chrome: true, shininess: 132, spec: 1.0, ambient: 0.28 });
+      m4.fromEulerTranslateScaleInto(this.tmpMat, bx, by, 0, rx, ry, rz, spanScale, spanScale, spanScale);
+
+      let curX = -totalAdv * 0.5;
+      for (let i = 0; i < entries.length; i++) {
+        const e = entries[i];
+        const gx = curX + e.adv * 0.5;
+        curX += e.adv;
+        if (!e.mesh) continue;
+        // Fast inline local X offset multiplication: tmpMat2 = tmpMat * Translate(gx, 0, 0)
+        this.tmpMat2.set(this.tmpMat);
+        this.tmpMat2[12] = this.tmpMat[0] * gx + this.tmpMat[12];
+        this.tmpMat2[13] = this.tmpMat[1] * gx + this.tmpMat[13];
+        this.tmpMat2[14] = this.tmpMat[2] * gx + this.tmpMat[14];
+        bindAndDraw(gl, this.loc, e.mesh, this.tmpMat2, [0.88, 0.76, 0.44], { chrome: true, shininess: 132, spec: 1.0, ambient: 0.28 });
+      }
     }
 
     drawDynamicTyped(posLen, idxLen, model, color, opts) {

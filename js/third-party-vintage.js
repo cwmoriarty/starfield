@@ -10,8 +10,11 @@
   "use strict";
 
   const LIST = [
-    // After Dark / 3rd-Party (8)
+    // After Dark / Sierra / 3rd-Party (11)
     { id: "ad_toasters", label: "Flying Toasters" },
+    { id: "sierra_castaway", label: "Johnny Castaway" },
+    { id: "ad_daredevil", label: "Daredevil Dan" },
+    { id: "ad_hardrain", label: "Hard Rain" },
     { id: "ad_starrynight", label: "Starry Night" },
     { id: "ad_mowingman", label: "Mowing Man" },
     { id: "ad_spotlight", label: "Spotlight" },
@@ -32,8 +35,8 @@
     { id: "sgi_gears", label: "Gears (glxgears)" },
     { id: "sgi_atlantis", label: "Atlantis" },
     { id: "sgi_hypercube", label: "4D Hypercube" },
-    { id: "next_swirl", label: "Color Swirl" },
-    { id: "beos_teapot", label: "Floating Cubes" },
+    { id: "next_swirl", label: "BackSpace Cube" },
+    { id: "beos_teapot", label: "Utah Teapot 3D" },
     // Commodore 64 / Amiga / Atari ST (14)
     { id: "c64_10print", label: "10 PRINT Maze" },
     { id: "c64_basic", label: "READY Cursor" },
@@ -80,9 +83,7 @@
   }
 
   const SIN1024 = new Float32Array(1024);
-  const SIN256 = new Float32Array(256);
   for (let i = 0; i < 1024; i++) SIN1024[i] = Math.sin((i / 1024) * Math.PI * 2);
-  for (let i = 0; i < 256; i++) SIN256[i] = Math.sin((i / 256) * Math.PI * 2);
 
   // Precomputed 32-bit packed raster LUTs (zero per-pixel arrays or Math.sin in inner loops)
   const BAYER16 = new Float32Array([0,8,2,10, 12,4,14,6, 3,11,1,9, 15,7,13,5].map(v => (v - 7.5) / 16 * 0.14));
@@ -122,9 +123,6 @@
   const SQRT16K = new Float32Array(16384);
   for (let i = 0; i < 16384; i++) SQRT16K[i] = Math.sqrt(i);
 
-  // Discrete 4-frame After Dark Flying Toasters wing-flap cel table (6-step ping-pong cycle!)
-  const TOASTER_WING_CELS = [0.95, 0.32, -0.34, -0.95, -0.34, 0.32];
-
   function drawRomOrFont(ctx, text, x, y, pxSize, col, align, isHD) {
     if (!isHD && window.StarfieldVintageHW) {
       const sc = Math.max(1, Math.round(pxSize / 8));
@@ -137,20 +135,104 @@
     ctx.fillText(text, x, y);
   }
 
-  // Cached offscreen glossy chrome-blue sphere sprite (replaces 26 per-frame createRadialGradient calls)
-  let ballSprite = null;
-  function getBallSprite() {
-    if (ballSprite) return ballSprite;
-    ballSprite = document.createElement("canvas");
-    ballSprite.width = 96; ballSprite.height = 96;
-    const gx = ballSprite.getContext("2d");
-    const g = gx.createRadialGradient(31, 31, 4, 48, 48, 46);
-    g.addColorStop(0, "#ffffff");
-    g.addColorStop(0.45, "#55aaff");
-    g.addColorStop(1, "#0b2255");
-    gx.fillStyle = g;
-    gx.beginPath(); gx.arc(48, 48, 46, 0, Math.PI * 2); gx.fill();
-    return ballSprite;
+  // Authentic 16x16 Amiga OCS 4-bitplane pixel-art Bob spheres (zero CSS radial gradients!)
+  let amigaBobSprites = null;
+  function getAmigaBobSprites() {
+    if (amigaBobSprites) return amigaBobSprites;
+    const hw = window.StarfieldVintageHW;
+    if (!hw || !hw.compileSprite) return null;
+    const MASK = [
+      ".....KKKKKK.....",
+      "...KKDDDDDDKK...",
+      "..KDDMMMMMMDDK..",
+      ".KDMLLLLLLLLMDK.",
+      ".KDMLWWLLLLMMDK.",
+      "KDMLLWWLLLLMMMDK",
+      "KDMLLLLLLLMMMMDK",
+      "KDMMMMLLLMMMMDDK",
+      "KDMMMMMMMMMMMDDK",
+      "KDDMMMMMMMMMDDDK",
+      "KDDDMMMMMMMDDDDK",
+      ".KDDDDMMMMDDDDK.",
+      ".KDDDDDDDDDDDDK.",
+      "..KDDDDDDDDDDK..",
+      "...KKDDDDDDKK...",
+      ".....KKKKKK....."
+    ];
+    const sets = [
+      { K: "#000011", D: "#113377", M: "#3377cc", L: "#77bbff", W: "#ffffff" }, // Classic Amiga Chrome Blue
+      { K: "#110000", D: "#771122", M: "#cc3344", L: "#ff7788", W: "#ffffff" }, // Ruby Bob
+      { K: "#111100", D: "#775500", M: "#cc9911", L: "#ffdd55", W: "#ffffff" }, // Gold Bob
+      { K: "#001100", D: "#116633", M: "#22bb55", L: "#77ffaa", W: "#ffffff" }, // Emerald Bob
+    ];
+    amigaBobSprites = sets.map((pal) => hw.compileSprite(MASK, pal));
+    return amigaBobSprites;
+  }
+
+  // Authentic 24x21 Commodore 64 VIC-II hardware sprites (exact 24x21 single-color/multicolor pixel grid!)
+  let c64Sprites = null;
+  function getC64Sprites() {
+    if (c64Sprites) return c64Sprites;
+    const hw = window.StarfieldVintageHW;
+    if (!hw || !hw.compileSprite) return null;
+    // Sprite 0: Iconic 24x21 Commodore 64 Hot-Air Balloon ("C=") VIC-II test sprite
+    const BALLOON = [
+      ".......XXXXXXXXXX.......",
+      ".....XXXXXXXXXXXXXX.....",
+      "....XXXXXXXXXXXXXXXX....",
+      "...XXXX...XXXXXXX.XXX...",
+      "..XXXX..XXXXXXXXX..XXX..",
+      "..XXX..XXXXXX.....XXXX..",
+      ".XXXX..XXXXXXXXXXXXXXX..",
+      ".XXXX..XXXXXX.....XXXX..",
+      ".XXXX..XXXXXXXXXXXXXXX..",
+      "..XXX..XXXXXX.....XXXX..",
+      "..XXXX..XXXXXXXXX..XXX..",
+      "...XXXX...XXXXXXX.XXX...",
+      "....XXXXXXXXXXXXXXXX....",
+      ".....XXXXXXXXXXXXXX.....",
+      ".......XXXXXXXXXX.......",
+      ".........XX..XX.........",
+      ".........XX..XX.........",
+      "..........XXXX..........",
+      ".........XXXXXX.........",
+      ".........XXXXXX.........",
+      "..........XXXX.........."
+    ];
+    // Sprite 1: 24x21 C64 Shoot-em-up Starfighter sprite
+    const FIGHTER = [
+      "...........XX...........",
+      "...........XX...........",
+      "..........XXXX..........",
+      "..........XWWX..........",
+      ".........XXWWXX.........",
+      ".........XWWWWX.........",
+      "........XXXXXXXX........",
+      "......XXXXWWWWXXXX......",
+      "....XXXXXXWWWWXXXXXX....",
+      "..XXXXXXXXXXXX.XXXXXXX..",
+      ".XXXXXXXXXXXXXXXXXXXXXX.",
+      "XXXX.XXXXXXXXXXXXXX.XXXX",
+      "XX...XXXX.XXXX.XXXX...XX",
+      ".....XXX..XXXX..XXX.....",
+      ".........XXXXXX.........",
+      "........XX.XX.XX........",
+      "........X..XX..X........",
+      "...........OO...........",
+      "..........OOOO..........",
+      "...........OO...........",
+      "........................"
+    ];
+    c64Sprites = [];
+    for (let c = 1; c < 16; c++) {
+      if (c === 6) continue;
+      c64Sprites.push(hw.compileSprite(c % 2 === 0 ? BALLOON : FIGHTER, {
+        X: C64[c],
+        W: C64[1],
+        O: C64[7]
+      }));
+    }
+    return c64Sprites;
   }
 
   // Reusable small offscreen pixel canvas with Int/Uint32 view
@@ -216,6 +298,7 @@
     return {
       update(t) {
         if (lastT < 0 || Math.abs(t - lastT) > 0.5) { lastT = t; return pts; }
+        if (Math.abs(t - lastT) < 1e-6) return pts;
         const dt = Math.min(0.05, Math.max(0.001, t - lastT));
         lastT = t;
         for (let i = 0; i < N; i++) {
@@ -343,235 +426,645 @@
     return segs;
   })();
 
-  // ---- Individual Drawers ----
-  let toasterGrad = null, toasterSideGrad = null;
-  function getToasterGrad(ctx) {
-    if (!toasterGrad) {
-      const g = ctx.createLinearGradient(-18, -14, 22, 14);
-      g.addColorStop(0, "#ffffff");
-      g.addColorStop(0.24, "#d2d8de");
-      g.addColorStop(0.45, "#68707a");
-      g.addColorStop(0.62, "#ffffff");
-      g.addColorStop(0.85, "#8d96a0");
-      g.addColorStop(1, "#dce2e8");
-      toasterGrad = g;
+  // =========================================================================
+  // AUTHENTIC HAND-PIXELED AFTER DARK BITMAP SPRITES & SGI GL_FLAT 3D MESHES
+  // =========================================================================
+  let adSprites = null;
+  function buildIndexedSprite(w, h, drawFn, pal) {
+    const grid = new Uint8Array(w * h);
+    drawFn(grid, w, h);
+    // Automatic 1px black (#1) pixel outline around any filled pixel > 1
+    const out = new Uint8Array(grid);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (grid[y * w + x] !== 0) continue;
+        if ((x > 0 && grid[y * w + x - 1] > 1) ||
+            (x + 1 < w && grid[y * w + x + 1] > 1) ||
+            (y > 0 && grid[(y - 1) * w + x] > 1) ||
+            (y + 1 < h && grid[(y + 1) * w + x] > 1)) {
+          out[y * w + x] = 1;
+        }
+      }
     }
-    return toasterGrad;
-  }
-  function getToasterSideGrad(ctx) {
-    if (!toasterSideGrad) {
-      const g = ctx.createLinearGradient(-22, -12, -6, 12);
-      g.addColorStop(0, "#eef2f6");
-      g.addColorStop(0.5, "#9aa2ac");
-      g.addColorStop(1, "#4e555e");
-      toasterSideGrad = g;
+    const chars = " .123456789ABCDEF";
+    const rows = [];
+    const map = {};
+    for (let i = 1; i < pal.length; i++) map[chars[i + 1]] = pal[i];
+    for (let y = 0; y < h; y++) {
+      let s = "";
+      for (let x = 0; x < w; x++) {
+        const v = out[y * w + x];
+        s += v === 0 ? "." : chars[v + 1];
+      }
+      rows.push(s);
     }
-    return toasterSideGrad;
+    return window.StarfieldVintageHW.compileSprite(rows, map);
   }
 
-  function drawFeatheredWing(ctx, dir, flap, shade) {
-    // Articulated 3-feather After Dark angel wing (dir = -1 front-left, +1 back-right)
-    ctx.save();
-    ctx.scale(dir, 1);
-    ctx.rotate(-0.26 - flap * 0.78);
-    const spread = 0.16 + Math.max(0, flap) * 0.12;
-    for (let f = 2; f >= 0; f--) {
-      ctx.save();
-      ctx.rotate(f * spread);
-      const len = 36 - f * 5;
-      const wid = 9 - f * 1.1;
-      ctx.fillStyle = f === 0 ? shade : (f === 1 ? "#efefef" : "#dcdcdc");
-      ctx.strokeStyle = "#202024";
-      ctx.lineWidth = 1.25;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.quadraticCurveTo(-len * 0.45, -wid * 1.8, -len, -wid * 0.35);
-      ctx.quadraticCurveTo(-len * 0.65, wid * 0.85, -3, wid * 0.55);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
+  function stampLine(g, w, h, x0, y0, x1, y1, col, thick) {
+    let ix0 = Math.round(x0), iy0 = Math.round(y0), ix1 = Math.round(x1), iy1 = Math.round(y1);
+    const dx = Math.abs(ix1 - ix0), sx = ix0 < ix1 ? 1 : -1;
+    const dy = -Math.abs(iy1 - iy0), sy = iy0 < iy1 ? 1 : -1;
+    let err = dx + dy;
+    for (;;) {
+      for (let ty = 0; ty < thick; ty++) {
+        for (let tx = 0; tx < thick; tx++) {
+          const px = ix0 + tx, py = iy0 + ty;
+          if (px >= 0 && px < w && py >= 0 && py < h) g[py * w + px] = col;
+        }
+      }
+      if (ix0 === ix1 && iy0 === iy1) break;
+      const e2 = 2 * err;
+      if (e2 >= dy) { err += dy; ix0 += sx; }
+      if (e2 <= dx) { err += dx; iy0 += sy; }
     }
-    ctx.restore();
   }
 
-  function drawToaster(ctx, x, y, s, flap) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(s, s);
-    // Back feathered wing
-    ctx.save();
-    ctx.translate(7, -11);
-    drawFeatheredWing(ctx, -1, -flap * 0.92, "#eaeaea");
-    ctx.restore();
+  function getADSprites() {
+    if (adSprites) return adSprites;
+    const hw = window.StarfieldVintageHW;
+    if (!hw || !hw.compileSprite) return null;
 
-    // 3/4 Isometric Sunbeam Radiant Chrome Body
-    ctx.strokeStyle = "#1c1e22";
-    ctx.lineWidth = 1.4;
-    // Main curved chrome shell
-    ctx.fillStyle = getToasterGrad(ctx);
-    ctx.beginPath();
-    ctx.moveTo(-21, 10);
-    ctx.lineTo(-20, -7);
-    ctx.quadraticCurveTo(-19, -15, -10, -16);
-    ctx.lineTo(13, -15);
-    ctx.quadraticCurveTo(22, -14, 23, -5);
-    ctx.lineTo(24, 11);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    // 1. 4-Cel 60x50 After Dark Flying Toasters (1px black outline, 2x2 Bayer chrome dithering, glowing coils, large feathered pixel wings)
+    // Palette: 1=black, 2=dark Bakelite #222, 3=steel #555, 4=mid chrome #888, 5=silver #ccc, 6=white #fff, 7=coil red #bb2200, 8=coil orange #ff7700
+    const TOASTER_PAL = [null, "#000000", "#222222", "#555555", "#888888", "#cccccc", "#ffffff", "#bb2200", "#ff7700"];
+    const wingPoses = [
+      // Cel 0: Wings swept high above dome (4 bold separated primary feathers!)
+      {
+        back:  [[-6,-13], [-11,-17], [-15,-15], [-16,-11]],
+        front: [[6,-15],  [12,-19],  [17,-16],  [20,-11]]
+      },
+      // Cel 1: Wings mid-upstroke
+      {
+        back:  [[-9,-8],  [-14,-11], [-17,-8],  [-16,-4]],
+        front: [[9,-9],   [15,-12],  [19,-8],   [20,-3]]
+      },
+      // Cel 2: Wings spread wide horizontal glide
+      {
+        back:  [[-11,-3], [-16,-3],  [-17,1],   [-14,4]],
+        front: [[11,-2],  [17,-2],   [21,2],    [18,6]]
+      },
+      // Cel 3: Wings swept deep down power-stroke
+      {
+        back:  [[-8,6],   [-13,10],  [-14,14],  [-10,16]],
+        front: [[9,7],    [15,11],   [17,15],   [13,18]]
+      },
+    ];
+    const drawWingPixels = (g, w, h, ox, oy, tips, dir) => {
+      // Feathered wing shoulder covert patch
+      for (let dy = -1; dy <= 4; dy++) {
+        for (let dx = 0; dx <= 3; dx++) {
+          const px = ox + dir * dx, py = oy + dy;
+          if (px >= 1 && px < w - 1 && py >= 1 && py < h - 1) g[py * w + px] = dx < 2 ? 6 : 5;
+        }
+      }
+      for (let f = 0; f < tips.length; f++) {
+        const tx = ox + tips[f][0], ty = oy + tips[f][1];
+        stampLine(g, w, h, ox, oy + f, tx, ty, f <= 1 ? 6 : 5, 2);
+        stampLine(g, w, h, ox + dir * 2, oy + f + 1, tx - dir, ty + 1, f === tips.length - 1 ? 5 : 6, 2);
+        // Individual 1px dark grey feather shaft separator
+        if (f > 0) {
+          stampLine(g, w, h, ox + dir * 3, oy + f, Math.round(ox + (tx - ox) * 0.72), Math.round(oy + f + (ty - (oy + f)) * 0.72), 4, 1);
+        }
+      }
+    };
+    const toasters = wingPoses.map((pose) => buildIndexedSprite(60, 50, (g, w, h) => {
+      // Back wing (emerging behind top-left of chrome shell)
+      drawWingPixels(g, w, h, 24, 21, pose.back, -1);
 
-    // Front-left end-cap face (isometric 3D depth)
-    ctx.fillStyle = getToasterSideGrad(ctx);
-    ctx.beginPath();
-    ctx.moveTo(-21, 10);
-    ctx.lineTo(-20, -7);
-    ctx.quadraticCurveTo(-19, -14, -12, -14);
-    ctx.quadraticCurveTo(-6, -13, -5, -5);
-    ctx.lineTo(-5, 12);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+      // Isometric 3/4 Sunbeam Radiant Chrome Body (x: 17..41, y: 20..36)
+      for (let y = 20; y <= 36; y++) {
+        const dy = y - 20;
+        const archL = dy < 4 ? (4 - dy) >> 1 : 0;
+        const archR = dy < 4 ? (4 - dy) >> 1 : 0;
+        const xL = 17 + archL, xR = 41 - archR;
+        for (let x = xL; x <= xR; x++) {
+          const dither = (x + y) & 1;
+          if (x === 26) {
+            g[y * w + x] = 1; // 1px black seam separating front end-cap from side dome
+          } else if (x < 26) {
+            // Front-left isometric end-cap face
+            const u = x - xL;
+            g[y * w + x] = u < 2 ? (dither ? 6 : 5) : u < 6 ? (dither ? 5 : 4) : 3;
+          } else {
+            // Curved chrome side dome with diagonal white specular reflection band!
+            const band = (x - 27) + ((y - 20) >> 1);
+            if (band >= 5 && band <= 8) g[y * w + x] = 6;
+            else if (band === 4 || band === 9) g[y * w + x] = dither ? 6 : 5;
+            else if (band < 4) g[y * w + x] = dither ? 5 : 4;
+            else if (band <= 13) g[y * w + x] = dither ? 4 : 3;
+            else g[y * w + x] = dither ? 5 : 4;
+          }
+        }
+      }
+      // Two top bread slots with warm orange/red glowing heating coils
+      for (let x = 23; x <= 36; x++) {
+        g[21 * w + x] = 1;
+        g[22 * w + x] = (x & 1) ? 8 : 7;
+        g[24 * w + x + 2] = 1;
+        g[25 * w + x + 2] = (x & 1) ? 7 : 8;
+      }
+      // Front vertical carriage slot & black Bakelite toast lever knob sticking out left
+      for (let y = 25; y <= 33; y++) g[y * w + 21] = 1;
+      for (let x = 13; x <= 21; x++) { g[29 * w + x] = 2; g[30 * w + x] = 1; }
+      // Black Bakelite crumb-tray base + rubber feet
+      for (let x = 16; x <= 42; x++) {
+        g[37 * w + x] = 2;
+        g[38 * w + x] = 1;
+      }
+      g[39 * w + 18] = 1; g[39 * w + 19] = 1;
+      g[39 * w + 39] = 1; g[39 * w + 40] = 1;
 
-    // Bright chrome specular reflection band across side dome
-    ctx.fillStyle = "rgba(255,255,255,0.68)";
-    ctx.beginPath();
-    ctx.moveTo(-2, -13);
-    ctx.lineTo(5, -13);
-    ctx.lineTo(1, 10);
-    ctx.lineTo(-4, 10);
-    ctx.closePath();
-    ctx.fill();
+      // Front angel wing mounted on right chrome flank (1px black outline separates it cleanly from chrome body!)
+      drawWingPixels(g, w, h, 34, 27, pose.front, 1);
+    }, TOASTER_PAL));
 
-    // Dark Bakelite crumb-tray base rim
-    ctx.fillStyle = "#1c1e22";
-    ctx.beginPath();
-    ctx.moveTo(-22, 10);
-    ctx.lineTo(-5, 12.5);
-    ctx.lineTo(25, 11);
-    ctx.lineTo(24, 13.8);
-    ctx.lineTo(-5, 15.2);
-    ctx.lineTo(-22, 12.6);
-    ctx.closePath();
-    ctx.fill();
+    // 2. 3-Shade 22x18 Pixel-Art Toast Slices (Light Golden, Classic Medium, Dark Burnt)
+    const toastSets = [
+      [null, "#000000", "#683b12", "#8e5522", "#d9a95b", "#f2cf88"],
+      [null, "#000000", "#4d270a", "#733f15", "#b8823c", "#d9a85c"],
+      [null, "#000000", "#261205", "#45230d", "#6e4622", "#8f6236"],
+    ];
+    const toasts = toastSets.map((pal) => buildIndexedSprite(22, 18, (g, w, h) => {
+      // Isometric angled flat slice of bread with curved crown & 2px 3D bottom/right crust thickness
+      for (let y = 4; y <= 13; y++) {
+        const crown = y < 7 ? 1 : 0;
+        const shift = (y - 4) >> 2;
+        const xL = 4 - crown + shift, xR = 16 + crown + shift;
+        for (let x = xL; x <= xR; x++) {
+          const isCrust = y === 4 || y === 13 || x === xL || x === xR;
+          g[y * w + x] = isCrust ? 3 : (((x + y) & 1) ? 5 : 4);
+          // 3D lower crust rim
+          if (y + 2 < h && x + 1 < w && g[(y + 2) * w + (x + 1)] === 0) {
+            g[(y + 2) * w + (x + 1)] = 2;
+          }
+        }
+      }
+    }, pal));
 
-    // Vertical carriage slot + black Bakelite lever knob on front end-cap
-    ctx.fillStyle = "#141416";
-    ctx.fillRect(-14, -7, 2.2, 14);
-    ctx.fillRect(-25, 0, 11, 3.6);
+    // 3. 4 Species x 2 Tail-Wag Cels Pixel-Art Aquarium Fish + Pixel Bubble Rings
+    const makeFish = (kind, wag) => {
+      if (kind === 0) {
+        // Clownfish (26x16): bright orange, 2 white vertical bands bordered by black, 2 tail cels
+        const pal = [null, "#000000", "#cc3d00", "#ff6a00", "#ffffff"];
+        return buildIndexedSprite(26, 16, (g, w) => {
+          for (let y = 3; y <= 12; y++) {
+            const dy = Math.abs(y - 7.5);
+            const hw2 = Math.round(8.5 - dy * 1.25);
+            for (let x = 9 - hw2; x <= 11 + hw2; x++) {
+              if (x < 3 || x > 22) continue;
+              const stripe = (x === 10 || x === 11 || x === 16 || x === 17);
+              const blk = (x === 9 || x === 12 || x === 15 || x === 18);
+              g[y * w + x] = blk ? 1 : stripe ? 4 : (((x + y) & 1) && y > 8 ? 2 : 3);
+            }
+          }
+          // Dorsal & caudal tail fin
+          for (let x = 10; x <= 16; x++) g[2 * w + x] = 3;
+          const tyOff = wag ? 1 : -1;
+          for (let y = 4; y <= 11; y++) {
+            const tw2 = Math.abs(y - 7.5) > 1.5 ? 4 : 2;
+            for (let dx = 0; dx < tw2; dx++) g[(y + (dx > 1 ? tyOff : 0)) * w + (3 + dx)] = 3;
+          }
+          g[6 * w + 19] = 4; g[6 * w + 20] = 1; // crisp pixel eye
+        }, pal);
+      }
+      if (kind === 1) {
+        // Tall Emperor Angelfish (26x24): tapered crescent dorsal/ventral streamers, blue/gold/black stripes
+        const pal = [null, "#000000", "#0d3b8e", "#2b88ff", "#ffd833", "#ffffff"];
+        return buildIndexedSprite(26, 24, (g, w) => {
+          // Tapered backward-swept dorsal & ventral crescent streamers
+          for (let s = 0; s < 6; s++) {
+            const span = 2 + (s >> 1) * 2;
+            const x0 = 4 + s;
+            for (let dx = 0; dx < span; dx++) {
+              const c = (dx === 0 || s === 0) ? 4 : 3;
+              g[(2 + s) * w + (x0 + dx)] = c;
+              g[(21 - s) * w + (x0 + dx)] = c;
+            }
+          }
+          for (let y = 7; y <= 16; y++) {
+            const dy = Math.abs(y - 11.5);
+            const rx = Math.round(7.4 - dy * 0.82);
+            for (let x = 12 - rx; x <= 13 + rx; x++) {
+              const band = (x + (y >> 1)) % 5;
+              g[y * w + x] = band === 0 ? 4 : (((x + y) & 1) ? 3 : 2);
+            }
+          }
+          const ty = wag ? 1 : 0;
+          for (let y = 9; y <= 14; y++) {
+            g[(y + ty) * w + 3] = 4; g[(y + ty) * w + 4] = 4; g[y * w + 5] = 3;
+          }
+          g[10 * w + 18] = 5; g[10 * w + 19] = 1;
+        }, pal);
+      }
+      if (kind === 2) {
+        // Yellow Tang (24x18)
+        const pal = [null, "#000000", "#cc8800", "#ffd011", "#fff277", "#ffffff"];
+        return buildIndexedSprite(24, 18, (g, w) => {
+          for (let y = 3; y <= 14; y++) {
+            const dy = Math.abs(y - 8.5);
+            const rx = Math.round(8.2 - dy * 1.05);
+            for (let x = 11 - rx; x <= 12 + rx; x++) {
+              g[y * w + x] = y < 6 ? 4 : (((x + y) & 1) ? 3 : 2);
+            }
+          }
+          const ty = wag ? -1 : 1;
+          for (let y = 6; y <= 11; y++) { g[(y + ty) * w + 2] = 3; g[y * w + 3] = 3; }
+          g[7 * w + 18] = 5; g[7 * w + 19] = 1;
+        }, pal);
+      }
+      // Neon Tetra (18x10): electric cyan dorsal stripe + bright red tail belly
+      const pal = [null, "#000000", "#114477", "#00eeff", "#ff1e38", "#ffffff"];
+      return buildIndexedSprite(18, 10, (g, w) => {
+        for (let y = 3; y <= 6; y++) {
+          for (let x = 4; x <= 14; x++) {
+            if ((y === 3 || y === 6) && (x < 6 || x > 13)) continue;
+            g[y * w + x] = y <= 4 ? 3 : (x < 10 ? 4 : 2);
+          }
+        }
+        const ty = wag ? 1 : 0;
+        g[(3 + ty) * w + 2] = 2; g[4 * w + 3] = 2; g[5 * w + 3] = 2; g[(6 - ty) * w + 2] = 2;
+        g[4 * w + 13] = 5; g[4 * w + 14] = 1;
+      }, pal);
+    };
+    const fish = [
+      [makeFish(0, 0), makeFish(0, 1)],
+      [makeFish(1, 0), makeFish(1, 1)],
+      [makeFish(2, 0), makeFish(2, 1)],
+      [makeFish(3, 0), makeFish(3, 1)],
+    ];
 
-    // Two parallel dark bread-carriage slots on top dome with subtle warm coil glow
-    ctx.fillStyle = "#241308";
-    ctx.beginPath();
-    ctx.moveTo(-8, -14.2); ctx.lineTo(14, -13.4); ctx.lineTo(13, -11.4); ctx.lineTo(-9, -12.2); ctx.closePath(); ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(-5, -10.8); ctx.lineTo(17, -10.0); ctx.lineTo(16, -8.0); ctx.lineTo(-6, -8.8); ctx.closePath(); ctx.fill();
+    const bubbleSm = hw.compileSprite([
+      ".BBB.",
+      "BW..B",
+      "B...B",
+      "B...B",
+      ".BBB."
+    ], { B: "#66ccff", W: "#ffffff" });
+    const bubbleLg = hw.compileSprite([
+      "..BBB..",
+      ".BWW.B.",
+      "BW....B",
+      "B.....B",
+      "B.....B",
+      ".B...B.",
+      "..BBB.."
+    ], { B: "#66ccff", W: "#ffffff" });
 
-    // Front feathered wing (mounted at mid-rib so top slots & chrome dome shine clearly)
-    ctx.save();
-    ctx.translate(4, 0);
-    drawFeatheredWing(ctx, 1, flap, "#ffffff");
-    ctx.restore();
-    ctx.restore();
+    // 4. 2-Cel 28x20 Pixel-Art Mowing Man & Rotary Mower
+    const MOWER_PAL = [null, "#000000", "#2b55aa", "#ffcc33", "#f2b888", "#dd2222", "#999999", "#ffffff"];
+    const mower = [0, 1].map((step) => buildIndexedSprite(28, 20, (g, w) => {
+      // Cap & head
+      for (let x = 5; x <= 9; x++) g[2 * w + x] = 3;
+      for (let x = 5; x <= 11; x++) g[3 * w + x] = 3;
+      for (let y = 4; y <= 6; y++) for (let x = 6; x <= 9; x++) g[y * w + x] = 4;
+      g[4 * w + 9] = 1;
+      // Shirt & blue overalls torso
+      for (let y = 7; y <= 12; y++) for (let x = 5; x <= 9; x++) g[y * w + x] = y < 9 ? 7 : 2;
+      // Walking legs (2 discrete pixel cels)
+      if (step === 0) {
+        stampLine(g, w, 20, 6, 13, 4, 17, 2, 2);
+        stampLine(g, w, 20, 8, 13, 10, 17, 2, 2);
+      } else {
+        stampLine(g, w, 20, 7, 13, 7, 17, 2, 2);
+        stampLine(g, w, 20, 6, 13, 9, 16, 2, 2);
+      }
+      // Arms + steel mower handle
+      stampLine(g, w, 20, 9, 8, 13, 10, 4, 1);
+      stampLine(g, w, 20, 11, 9, 18, 14, 6, 1);
+      // Red rotary mower deck + engine + grey wheels
+      for (let y = 13; y <= 16; y++) for (let x = 16; x <= 25; x++) g[y * w + x] = 5;
+      for (let y = 11; y <= 12; y++) for (let x = 19; x <= 22; x++) g[y * w + x] = 6;
+      g[17 * w + 17] = 6; g[17 * w + 18] = 6;
+      g[17 * w + 23] = 6; g[17 * w + 24] = 6;
+    }, MOWER_PAL));
+
+    // 5. 2-Cel 26x18 Pixel-Art After Dark "Bad Dog" Spotted Terrier
+    const DOG_PAL = [null, "#000000", "#ffffff", "#7a4419", "#cc2222"];
+    const dog = [0, 1].map((step) => buildIndexedSprite(26, 18, (g, w) => {
+      // Terrier body (white with brown saddle patch)
+      for (let y = 7; y <= 11; y++) {
+        for (let x = 6; x <= 17; x++) g[y * w + x] = (x >= 10 && x <= 14 && y <= 9) ? 3 : 2;
+      }
+      // Red collar + head + snout + black nose + floppy brown ear
+      g[6 * w + 16] = 4; g[7 * w + 17] = 4; g[8 * w + 18] = 4;
+      for (let y = 3; y <= 7; y++) for (let x = 16; x <= 21; x++) g[y * w + x] = 2;
+      for (let y = 5; y <= 7; y++) for (let x = 22; x <= 24; x++) g[y * w + x] = 2;
+      g[5 * w + 24] = 1; // nose
+      g[4 * w + 20] = 1; // eye
+      for (let y = 3; y <= 6; y++) { g[y * w + 16] = 3; g[y * w + 17] = 3; } // floppy ear
+      // Wagging tail & trotting legs
+      stampLine(g, w, 18, 6, 7, step ? 3 : 4, step ? 3 : 4, 2, 2);
+      if (step === 0) {
+        stampLine(g, w, 18, 7, 12, 5, 16, 2, 2);
+        stampLine(g, w, 18, 16, 12, 18, 16, 2, 2);
+      } else {
+        stampLine(g, w, 18, 9, 12, 10, 16, 2, 2);
+        stampLine(g, w, 18, 14, 12, 13, 16, 2, 2);
+      }
+    }, DOG_PAL));
+
+    // 6. 2-Cel 20x26 Sierra "Johnny Castaway" Stranded Castaway + Daredevil Dan Stunt Bike
+    const CAST_PAL = [null, "#000000", "#d98c5f", "#5c3317", "#cc2222", "#e8dec8", "#3b6e8c"];
+    const castaway = [0, 1].map((wave) => buildIndexedSprite(20, 26, (g, w) => {
+      for (let x = 7; x <= 12; x++) g[2 * w + x] = 3;
+      for (let y = 3; y <= 7; y++) for (let x = 7; x <= 12; x++) g[y * w + x] = 2;
+      g[4 * w + 10] = 1;
+      for (let y = 6; y <= 9; y++) for (let x = 7; x <= 12; x++) if (y >= 7 || x === 7 || x >= 11) g[y * w + x] = 3;
+      for (let y = 10; y <= 15; y++) for (let x = 7; x <= 12; x++) g[y * w + x] = ((x + y) & 1) && y === 15 ? 2 : 5;
+      for (let y = 16; y <= 19; y++) for (let x = 7; x <= 12; x++) g[y * w + x] = 4;
+      for (let y = 20; y <= 24; y++) { g[y * w + 8] = 2; g[y * w + 11] = 2; }
+      stampLine(g, w, 26, 7, 11, wave ? 3 : 4, wave ? 6 : 14, 2, 2);
+      stampLine(g, w, 26, 12, 11, 16, wave ? 7 : 10, 2, 2);
+    }, CAST_PAL));
+
+    const BIKE_PAL = [null, "#000000", "#dd2222", "#ffffff", "#2255cc", "#888888", "#ffcc22", "#333333"];
+    const daredevil = buildIndexedSprite(28, 20, (g, w) => {
+      const wheel = (cx, cy) => {
+        for (let dy = -3; dy <= 3; dy++) {
+          for (let dx = -3; dx <= 3; dx++) {
+            const d2 = dx * dx + dy * dy;
+            if (d2 <= 10) g[(cy + dy) * w + (cx + dx)] = d2 <= 2 ? 5 : 7;
+          }
+        }
+      };
+      wheel(7, 15);
+      wheel(21, 15);
+      stampLine(g, w, 20, 7, 15, 13, 10, 5, 1);
+      stampLine(g, w, 20, 21, 15, 17, 9, 5, 1);
+      for (let x = 10; x <= 18; x++) { g[11 * w + x] = 2; g[12 * w + x] = 3; }
+      g[9 * w + 19] = 6; g[10 * w + 19] = 6;
+      stampLine(g, w, 20, 12, 12, 14, 6, 3, 2);
+      stampLine(g, w, 20, 14, 7, 18, 9, 3, 1);
+      stampLine(g, w, 20, 12, 12, 11, 15, 4, 2);
+      for (let y = 3; y <= 6; y++) for (let x = 13; x <= 16; x++) g[y * w + x] = y === 3 ? 2 : 3;
+      g[4 * w + 16] = 4;
+      stampLine(g, w, 20, 12, 6, 4, 4, 2, 2);
+      stampLine(g, w, 20, 11, 7, 5, 7, 6, 1);
+    }, BIKE_PAL);
+
+    adSprites = { toasters, toasts, fish, bubbleSm, bubbleLg, mower, dog, castaway, daredevil };
+    hw.adSprites = adSprites; // shared with classics-hd.js Fish Tank!
+    return adSprites;
   }
 
-  const TOAST_TONES = [
-    { crust: "#8a5220", rim: "#683b12", crumb: "#eac47e" }, // Light golden
-    { crust: "#754116", rim: "#522b0c", crumb: "#cfa058" }, // Classic medium
-    { crust: "#4a2810", rim: "#2c1607", crumb: "#8f6334" }, // Dark roast
-  ];
+  // Precomputed Golden-Ratio Robinson-Triangle Penrose P2/P3 Aperiodic Subdivision
+  const PENROSE_TRIS = (() => {
+    const PHI = (1 + Math.sqrt(5)) * 0.5;
+    let tris = [];
+    for (let i = 0; i < 10; i++) {
+      const a1 = ((2 * i - 1) * Math.PI) / 10;
+      const a2 = ((2 * i + 1) * Math.PI) / 10;
+      const b = [Math.cos(a1), Math.sin(a1)];
+      const c = [Math.cos(a2), Math.sin(a2)];
+      tris.push(i % 2 === 0 ? [0, [0, 0], b, c] : [0, [0, 0], c, b]);
+    }
+    const lerpPt = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+    for (let s = 0; s < 4; s++) {
+      const next = [];
+      for (let i = 0; i < tris.length; i++) {
+        const [kind, A, B, C] = tris[i];
+        if (kind === 0) {
+          const P = lerpPt(A, B, 1 / PHI);
+          next.push([0, C, P, B], [1, P, C, A]);
+        } else {
+          const Q = lerpPt(B, A, 1 / PHI);
+          const R = lerpPt(B, C, 1 / PHI);
+          next.push([1, R, C, A], [1, Q, R, B], [0, R, Q, A]);
+        }
+      }
+      tris = next;
+    }
+    return tris;
+  })();
 
-  function drawToastSlice(ctx, x, y, s, rot, toneIdx) {
-    const tone = TOAST_TONES[(toneIdx | 0) % 3];
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(rot);
-    ctx.scale(s, s);
-    // 3D lower crust thickness
-    ctx.fillStyle = tone.rim;
-    ctx.strokeStyle = "#1c1208";
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(-12, 13); ctx.lineTo(-11, -3);
-    ctx.quadraticCurveTo(-14, -11, 0, -11);
-    ctx.quadraticCurveTo(14, -11, 11, -3);
-    ctx.lineTo(12, 13); ctx.closePath();
-    ctx.fill(); ctx.stroke();
-    // Top crust
-    ctx.fillStyle = tone.crust;
-    ctx.beginPath();
-    ctx.moveTo(-12, 10); ctx.lineTo(-11, -6);
-    ctx.quadraticCurveTo(-14, -14, 0, -14);
-    ctx.quadraticCurveTo(14, -14, 11, -6);
-    ctx.lineTo(12, 10); ctx.closePath();
-    ctx.fill(); ctx.stroke();
-    // Toasted crumb face
-    ctx.fillStyle = tone.crumb;
-    ctx.beginPath();
-    ctx.moveTo(-9.2, 8); ctx.lineTo(-8.4, -5);
-    ctx.quadraticCurveTo(-10.5, -11, 0, -11);
-    ctx.quadraticCurveTo(10.5, -11, 8.4, -5);
-    ctx.lineTo(9.2, 8); ctx.closePath();
-    ctx.fill();
-    ctx.restore();
+  // Precomputed Diffusion-Limited Aggregation (DLA) Pixel Coral Reef Cluster
+  const CORAL_DLA = (() => {
+    const GW = 128, GH = 80;
+    const grid = new Uint8Array(GW * GH);
+    const pts = [];
+    for (let x = 16; x < GW - 16; x += 3) {
+      grid[(GH - 2) * GW + x] = 1;
+      pts.push({ x: x / GW, y: (GH - 2) / GH, age: 0 });
+    }
+    let seed = 0x1997C02A;
+    const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+    let highest = GH - 6;
+    for (let p = 0; p < 420; p++) {
+      let wx = 12 + Math.floor(rnd() * (GW - 24));
+      let wy = Math.max(4, highest - 8);
+      for (let step = 0; step < 900; step++) {
+        const r = rnd();
+        if (r < 0.27) wx--;
+        else if (r < 0.54) wx++;
+        else if (r < 0.88) wy++;
+        else wy--;
+        if (wx < 4 || wx >= GW - 4 || wy < 3) break;
+        if (wy >= GH - 2) wy = GH - 3;
+        if (
+          grid[(wy + 1) * GW + wx] || grid[(wy - 1) * GW + wx] ||
+          grid[wy * GW + wx - 1] || grid[wy * GW + wx + 1] ||
+          grid[(wy + 1) * GW + wx - 1] || grid[(wy + 1) * GW + wx + 1]
+        ) {
+          grid[wy * GW + wx] = 1;
+          if (wy < highest) highest = wy;
+          pts.push({ x: wx / GW, y: wy / GH, age: (p + 1) / 420 });
+          break;
+        }
+      }
+    }
+    return pts;
+  })();
+
+  // Precomputed 3D Utah Teapot Lathed Surface + Spout + Handle Mesh (BeOS Teapot)
+  const TEAPOT_QUADS = (() => {
+    const quads = [];
+    const prof = [
+      [0.0, -0.75], [0.52, -0.75], [0.78, -0.55], [0.96, -0.22], [0.92, 0.14],
+      [0.68, 0.44], [0.54, 0.52], [0.58, 0.56], [0.42, 0.66], [0.14, 0.72],
+      [0.20, 0.82], [0.0, 0.88]
+    ];
+    const segs = 14;
+    for (let r = 0; r < prof.length - 1; r++) {
+      const [r0, y0] = prof[r], [r1, y1] = prof[r + 1];
+      for (let s = 0; s < segs; s++) {
+        const a0 = (s / segs) * Math.PI * 2, a1 = ((s + 1) / segs) * Math.PI * 2;
+        quads.push([
+          [Math.cos(a0) * r0, -y0, Math.sin(a0) * r0],
+          [Math.cos(a1) * r0, -y0, Math.sin(a1) * r0],
+          [Math.cos(a1) * r1, -y1, Math.sin(a1) * r1],
+          [Math.cos(a0) * r1, -y1, Math.sin(a0) * r1]
+        ]);
+      }
+    }
+    const tube = (spine, sides) => {
+      for (let i = 0; i < spine.length - 1; i++) {
+        const [x0, y0, rad0] = spine[i], [x1, y1, rad1] = spine[i + 1];
+        for (let s = 0; s < sides; s++) {
+          const a0 = (s / sides) * Math.PI * 2, a1 = ((s + 1) / sides) * Math.PI * 2;
+          quads.push([
+            [x0 + Math.cos(a0) * rad0 * 0.45, -y0 + Math.cos(a0) * rad0 * 0.7, Math.sin(a0) * rad0],
+            [x0 + Math.cos(a1) * rad0 * 0.45, -y0 + Math.cos(a1) * rad0 * 0.7, Math.sin(a1) * rad0],
+            [x1 + Math.cos(a1) * rad1 * 0.45, -y1 + Math.cos(a1) * rad1 * 0.7, Math.sin(a1) * rad1],
+            [x1 + Math.cos(a0) * rad1 * 0.45, -y1 + Math.cos(a0) * rad1 * 0.7, Math.sin(a0) * rad1]
+          ]);
+        }
+      }
+    };
+    tube([[0.86, -0.15, 0.22], [1.18, 0.08, 0.16], [1.38, 0.42, 0.12], [1.50, 0.62, 0.10]], 6);
+    tube([[-0.76, 0.36, 0.11], [-1.24, 0.32, 0.11], [-1.32, -0.02, 0.11], [-1.14, -0.34, 0.11], [-0.84, -0.38, 0.11]], 6);
+    return quads;
+  })();
+
+  // =========================================================================
+  // REAL 3D OPENGL GL_FLAT GEAR & CETACEAN MESH RENDERERS (NO 2D CSS GRADIENTS)
+  // =========================================================================
+  function shadeFlatRGB(baseRGB, nx, ny, nz) {
+    // OpenGL GL_LIGHT0 directional vector toward upper-right-front camera (+0.40, -0.56, -0.72) + ambient 0.28
+    const len = Math.hypot(nx, ny, nz) || 1;
+    const dot = Math.max(0, (nx * 0.40 - ny * 0.56 - nz * 0.72) / len);
+    const k = Math.min(1.16, 0.28 + dot * 0.88);
+    return `rgb(${Math.min(255, (baseRGB[0] * k) | 0)},${Math.min(255, (baseRGB[1] * k) | 0)},${Math.min(255, (baseRGB[2] * k) | 0)})`;
   }
 
-  function buildGearPath(ctx, rOuter, rInner, rHole, teeth) {
-    ctx.beginPath();
+  function push3DGearQuads(quads, ox, oy, rInner, rOuter, teeth, thickness, rotZ, rgb, camRX, camRY, w, h, fov) {
+    const r0 = rInner, r1 = rOuter - (rOuter - rInner) * 0.55, r2 = rOuter;
     const step = (Math.PI * 2) / teeth;
+    const hz = thickness * 0.5;
+    const xform = (lx, ly, lz) => {
+      const cz = Math.cos(rotZ), sz = Math.sin(rotZ);
+      const gx = ox + lx * cz - ly * sz;
+      const gy = oy + lx * sz + ly * cz;
+      const r = rotXY(gx, gy, lz, camRX, camRY);
+      return { wx: r.x, wy: r.y, wz: r.z, p: proj3(r.x, r.y, r.z, w, h, fov, 9.5) };
+    };
+    const emitQuad = (a, b, c, d) => {
+      if (!a.p || !b.p || !c.p || !d.p) return;
+      const ux = b.wx - a.wx, uy = b.wy - a.wy, uz = b.wz - a.wz;
+      const vx = c.wx - a.wx, vy = c.wy - a.wy, vz = c.wz - a.wz;
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      // Back-face cull in screen space (camera is at -Z looking toward +Z, +Y is down -> outward front faces have cross2D < 0)
+      const cross2D = (b.p.x - a.p.x) * (c.p.y - a.p.y) - (b.p.y - a.p.y) * (c.p.x - a.p.x);
+      if (cross2D >= 0) return;
+      quads.push({
+        z: (a.p.z + b.p.z + c.p.z + d.p.z) * 0.25,
+        col: shadeFlatRGB(rgb, nx, ny, nz),
+        pts: [a.p, b.p, c.p, d.p]
+      });
+    };
+
     for (let i = 0; i < teeth; i++) {
-      const a0 = i * step;
-      const p0x = Math.cos(a0) * rInner, p0y = Math.sin(a0) * rInner;
-      if (i === 0) ctx.moveTo(p0x, p0y); else ctx.lineTo(p0x, p0y);
-      ctx.lineTo(Math.cos(a0 + step * 0.16) * rOuter, Math.sin(a0 + step * 0.16) * rOuter);
-      ctx.lineTo(Math.cos(a0 + step * 0.44) * rOuter, Math.sin(a0 + step * 0.44) * rOuter);
-      ctx.lineTo(Math.cos(a0 + step * 0.6) * rInner, Math.sin(a0 + step * 0.6) * rInner);
+      const a0 = i * step, a1 = a0 + step * 0.25, a2 = a0 + step * 0.5, a3 = a0 + step * 0.75, a4 = a0 + step;
+      const p = (rad, ang, z) => xform(Math.cos(ang) * rad, Math.sin(ang) * rad, z);
+      // Front gear ring & tooth face (z = -hz, closest to camera, outward normal -Z)
+      emitQuad(p(r0, a0, -hz), p(r0, a4, -hz), p(r1, a4, -hz), p(r1, a0, -hz));
+      emitQuad(p(r1, a0, -hz), p(r1, a3, -hz), p(r2, a2, -hz), p(r2, a1, -hz));
+      // Back gear ring & tooth face (z = +hz, outward normal +Z)
+      emitQuad(p(r1, a0, hz), p(r1, a4, hz), p(r0, a4, hz), p(r0, a0, hz));
+      emitQuad(p(r2, a1, hz), p(r2, a2, hz), p(r1, a3, hz), p(r1, a0, hz));
+      // 4 outward extruded 3D tooth walls (outward radial normals, exact Brian Paul glxgears GL_FLAT quads!)
+      emitQuad(p(r1, a0, hz), p(r1, a0, -hz), p(r2, a1, -hz), p(r2, a1, hz));
+      emitQuad(p(r2, a1, hz), p(r2, a1, -hz), p(r2, a2, -hz), p(r2, a2, hz));
+      emitQuad(p(r2, a2, hz), p(r2, a2, -hz), p(r1, a3, -hz), p(r1, a3, hz));
+      emitQuad(p(r1, a3, hz), p(r1, a3, -hz), p(r1, a4, -hz), p(r1, a4, hz));
+      // Inner axle cylinder bore (inward radial normal)
+      emitQuad(p(r0, a0, -hz), p(r0, a0, hz), p(r0, a4, hz), p(r0, a4, -hz));
     }
-    ctx.closePath();
-    ctx.moveTo(rHole, 0);
-    ctx.arc(0, 0, rHole, 0, Math.PI * 2, true);
   }
 
-  function drawGear(ctx, cx, cy, rOuter, rInner, rHole, teeth, angle, color, hi, dark) {
-    const dx = rOuter * 0.085, dy = rOuter * 0.1;
-    // 1. Extruded 3D rear gear body + shaded tooth flanks (authentic OpenGL glxgears 3D look!)
-    ctx.save();
-    ctx.translate(cx + dx, cy + dy);
-    ctx.rotate(angle);
-    ctx.fillStyle = dark || "#222";
-    buildGearPath(ctx, rOuter, rInner, rHole, teeth);
-    ctx.fill("evenodd");
-    ctx.restore();
+  function push3DCetacean(tris, cx, cy, cz, yaw, pitch, scale, phase, rgb, isShark, isWhale, w, h, fov) {
+    // 7-ring 3D octagonal spine cross-sections -> genuine faceted 3D OpenGL Atlantis mesh
+    const ringsZ = [-1.45, -0.85, -0.25, 0.35, 0.85, 1.22, 1.50];
+    const radii  = isWhale
+      ? [0.05, 0.16, 0.34, 0.42, 0.36, 0.22, 0.05]
+      : isShark
+      ? [0.04, 0.12, 0.26, 0.30, 0.24, 0.14, 0.02]
+      : [0.04, 0.13, 0.27, 0.32, 0.25, 0.15, 0.03];
+    const cyYaw = Math.cos(yaw), syYaw = Math.sin(yaw);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const xform = (lx, ly, lz) => {
+      const x0 = lx * scale, y0 = ly * scale, z0 = lz * scale;
+      // Pitch around X, then Yaw around Y
+      const y1 = y0 * cp - z0 * sp, z1 = y0 * sp + z0 * cp;
+      const wx = cx + z1 * cyYaw + x0 * syYaw;
+      const wy = cy + y1;
+      const wz = cz - z1 * syYaw + x0 * cyYaw;
+      return { wx, wy, wz, p: proj3(wx, wy, wz, w, h, fov, 8.0) };
+    };
+    const emitTri = (a, b, c, colOverride, outNorm) => {
+      if (!a.p || !b.p || !c.p) return;
+      let nx, ny, nz;
+      if (outNorm) {
+        nx = outNorm[0]; ny = outNorm[1]; nz = outNorm[2];
+      } else {
+        const ux = b.wx - a.wx, uy = b.wy - a.wy, uz = b.wz - a.wz;
+        const vx = c.wx - a.wx, vy = c.wy - a.wy, vz = c.wz - a.wz;
+        nx = uy * vz - uz * vy; ny = uz * vx - ux * vz; nz = ux * vy - uy * vx;
+        const cross2D = (b.p.x - a.p.x) * (c.p.y - a.p.y) - (b.p.y - a.p.y) * (c.p.x - a.p.x);
+        if (cross2D > 0) { nx = -nx; ny = -ny; nz = -nz; }
+      }
+      tris.push({
+        z: (a.p.z + b.p.z + c.p.z) / 3,
+        col: shadeFlatRGB(colOverride || rgb, nx, ny, nz),
+        pts: [a.p, b.p, c.p]
+      });
+    };
 
-    // 2. Connecting 3D tooth side walls
-    const step = (Math.PI * 2) / teeth;
-    ctx.fillStyle = dark || "#222";
-    for (let i = 0; i < teeth; i++) {
-      const a1 = angle + i * step + step * 0.16;
-      const a2 = angle + i * step + step * 0.44;
-      const x1 = cx + Math.cos(a1) * rOuter, y1 = cy + Math.sin(a1) * rOuter;
-      const x2 = cx + Math.cos(a2) * rOuter, y2 = cy + Math.sin(a2) * rOuter;
-      ctx.beginPath();
-      ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
-      ctx.lineTo(x2 + dx, y2 + dy); ctx.lineTo(x1 + dx, y1 + dy);
-      ctx.closePath(); ctx.fill();
+    const sides = 6;
+    const rings = [];
+    const spineCenters = [];
+    for (let r = 0; r < ringsZ.length; r++) {
+      const rz = ringsZ[r];
+      const rad = radii[r];
+      // Shark sweeps tail side-to-side (X); whales & dolphins sweep tail up-and-down (Y)!
+      const wave = Math.sin(phase - rz * 1.9) * Math.max(0, (0.6 - rz) * 0.16);
+      const wxOff = isShark ? wave : 0;
+      const wyOff = isShark ? 0 : wave;
+      spineCenters.push(xform(wxOff, wyOff, rz));
+      const ring = [];
+      for (let s = 0; s < sides; s++) {
+        const a = (s / sides) * Math.PI * 2;
+        ring.push(xform(Math.cos(a) * rad + wxOff, Math.sin(a) * rad * 0.82 + wyOff, rz));
+      }
+      rings.push(ring);
     }
-
-    // 3. Lit front gear face with specular bevel highlight
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(angle);
-    const fg = ctx.createLinearGradient(-rOuter, -rOuter, rOuter, rOuter);
-    fg.addColorStop(0, hi);
-    fg.addColorStop(0.45, color);
-    fg.addColorStop(1, dark || color);
-    ctx.fillStyle = fg;
-    ctx.strokeStyle = hi;
-    ctx.lineWidth = Math.max(1, rOuter * 0.022);
-    buildGearPath(ctx, rOuter, rInner, rHole, teeth);
-    ctx.fill("evenodd");
-    ctx.stroke();
-    ctx.restore();
+    const bellyRGB = [Math.min(255, rgb[0] + 75), Math.min(255, rgb[1] + 75), Math.min(255, rgb[2] + 70)];
+    for (let r = 0; r < rings.length - 1; r++) {
+      const sc0 = spineCenters[r], sc1 = spineCenters[r + 1];
+      const midSX = (sc0.wx + sc1.wx) * 0.5, midSY = (sc0.wy + sc1.wy) * 0.5, midSZ = (sc0.wz + sc1.wz) * 0.5;
+      for (let s = 0; s < sides; s++) {
+        const ns = (s + 1) % sides;
+        const v00 = rings[r][s], v01 = rings[r][ns], v10 = rings[r + 1][s], v11 = rings[r + 1][ns];
+        const mx = (v00.wx + v01.wx + v10.wx + v11.wx) * 0.25 - midSX;
+        const my = (v00.wy + v01.wy + v10.wy + v11.wy) * 0.25 - midSY;
+        const mz = (v00.wz + v01.wz + v10.wz + v11.wz) * 0.25 - midSZ;
+        const outN = [mx, my, mz];
+        const cRGB = (s === 1 || s === 2) ? bellyRGB : rgb;
+        emitTri(v00, v10, v11, cRGB, outN);
+        emitTri(v00, v11, v01, cRGB, outN);
+      }
+    }
+    // 3D Dorsal Fin
+    const dTop = xform(0, -(isShark ? 0.72 : isWhale ? 0.50 : 0.58), isWhale ? -0.25 : 0.05);
+    const dA = xform(0, -0.24, 0.35), dB = xform(0, -0.18, -0.35), dS = xform(0.06, -0.22, 0.0);
+    emitTri(dA, dTop, dB, rgb, null); emitTri(dB, dTop, dS, rgb, null);
+    // 3D Pectoral Flippers
+    const pSpan = isWhale ? 0.92 : 0.58;
+    for (const dir of [-1, 1]) {
+      const tip = xform(dir * pSpan, 0.28, 0.12);
+      emitTri(xform(dir * 0.24, 0.12, 0.48), tip, xform(dir * 0.20, 0.12, 0.15), rgb, null);
+    }
+    // 3D Caudal Tail Flukes (horizontal for whales/dolphins, vertical for shark)
+    const tailWave = Math.sin(phase + 2.75) * 0.33;
+    if (isShark) {
+      const base = xform(tailWave, 0, -1.35);
+      emitTri(base, xform(tailWave * 1.3, -0.58, -1.88), xform(tailWave * 1.1, 0, -1.58), rgb, null);
+      emitTri(base, xform(tailWave * 1.1, 0, -1.58), xform(tailWave * 1.2, 0.42, -1.78), rgb, null);
+    } else {
+      const base = xform(0, tailWave, -1.35);
+      emitTri(base, xform(-0.68, tailWave * 1.25, -1.82), xform(0, tailWave * 1.1, -1.58), rgb, null);
+      emitTri(base, xform(0, tailWave * 1.1, -1.58), xform(0.68, tailWave * 1.25, -1.82), rgb, null);
+    }
   }
 
   function draw(mode, ctx, w, h, elapsed, palKey, clockText, isHD, density) {
@@ -581,79 +1074,285 @@
     const dMul = density === "low" ? 0.65 : density === "high" ? 1.5 : 1.0;
 
     switch (mode) {
-      // ==================== AFTER DARK & 3RD PARTY ====================
+      // ==================== AFTER DARK & 3RD PARTY (100% PIXEL-ART SPRITES) ====================
       case "ad_toasters": {
         clear(ctx, w, h, "#000000");
-        const count = Math.max(6, Math.round(12 * dMul));
+        const spr = getADSprites();
+        const hw = window.StarfieldVintageHW;
+        const pixScale = Math.max(1, Math.round(u / 230));
+        const count = Math.max(6, Math.round(11 * dMul));
+        const celSeq = [0, 1, 2, 3, 2, 1];
         for (let i = 0; i < count; i++) {
-          const spd = 0.085 + hash(i * 5.7) * 0.075;
+          const spd = 0.085 + hash(i * 5.7) * 0.065;
           const p = (t * spd + hash(i * 11.3)) % 1.4 - 0.2;
-          const lane = (hash(i * 3.9) * 1.15 - 0.08);
-          const x = snap(w * (1.15 - p * 1.05));
-          const y = snap(h * (lane + (p - 0.5) * 0.55));
-          const sc = (u / 330) * (0.68 + hash(i * 9.1) * 0.46);
-          if (i % 3 === 1) {
-            const rot = isHD ? (-0.26 + Math.sin(t * 2 + i) * 0.12) : (-0.26 + ((Math.floor(t * 4 + i) % 3) - 1) * 0.07);
-            drawToastSlice(ctx, x, y, sc, rot, i);
+          const lane = hash(i * 3.9) * 1.12 - 0.08;
+          const x = Math.round(w * (1.15 - p * 1.08));
+          const y = Math.round(h * (lane + (p - 0.5) * 0.56));
+          if (spr && hw) {
+            if (i % 3 === 1) {
+              hw.drawSprite(ctx, spr.toasts[i % 3], x, y, pixScale, false);
+            } else {
+              const cel = celSeq[(Math.floor(t * 9.5 + i * 2) % 6 + 6) % 6];
+              hw.drawSprite(ctx, spr.toasters[cel], x, y, pixScale, false);
+            }
           } else {
-            const flap = isHD
-              ? Math.sin(t * 7.5 + i * 1.9)
-              : TOASTER_WING_CELS[(Math.floor(t * 9.5 + i * 2) % 6 + 6) % 6];
-            drawToaster(ctx, x, y, sc, flap);
+            ctx.fillStyle = "#cccccc";
+            ctx.fillRect(x - 12, y - 10, 24, 20);
+          }
+        }
+        return true;
+      }
+
+      case "sierra_castaway": {
+        // Authentic 1992 Sierra On-Line / Dynamix "Johnny Castaway": tiny desert island, pixel palm tree, ocean waves, sailboat & stranded Johnny!
+        const px = Math.max(1, Math.round(u / 230));
+        const seaY = Math.round(h * 0.68);
+        const sky = ["#2878c8", "#4898e0", "#70b8f0", "#9cd4f8"];
+        const sbh = Math.ceil(seaY / sky.length);
+        for (let i = 0; i < sky.length; i++) {
+          ctx.fillStyle = sky[i];
+          ctx.fillRect(0, i * sbh, w, sbh);
+        }
+        for (let c = 0; c < 3; c++) {
+          const cx0 = Math.round((((t * (0.018 + c * 0.007) + c * 0.36) % 1.3) - 0.15) * w);
+          const cy0 = Math.round(h * (0.14 + c * 0.09));
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(cx0 - px * 12, cy0, px * 24, px * 5);
+          ctx.fillRect(cx0 - px * 7, cy0 - px * 4, px * 14, px * 4);
+        }
+        const boatX = Math.round((((t * 0.025) % 1.4) - 0.2) * w);
+        ctx.fillStyle = "#ffffff";
+        for (let sy = 0; sy < 7; sy++) ctx.fillRect(boatX, seaY - px * (9 - sy), px * (sy + 1), px);
+        ctx.fillStyle = "#6e3b1e";
+        ctx.fillRect(boatX - px * 2, seaY - px * 2, px * 10, px * 2);
+
+        ctx.fillStyle = "#0b468c";
+        ctx.fillRect(0, seaY, w, h - seaY);
+        ctx.fillStyle = "#1662b4";
+        ctx.fillRect(0, seaY, w, Math.round((h - seaY) * 0.42));
+
+        const ix = Math.round(w * 0.52), iy = Math.round(h * 0.77);
+        const irx = Math.round(w * 0.21), iry = Math.round(h * 0.09);
+        for (let dy = -iry; dy <= Math.round(iry * 0.35); dy += px) {
+          const norm = dy / iry;
+          const span = Math.round(irx * Math.sqrt(Math.max(0, 1 - norm * norm)));
+          ctx.fillStyle = dy < -iry * 0.35 ? "#f4d284" : "#d9ae5f";
+          ctx.fillRect(ix - span, iy + dy, span * 2, px);
+        }
+        ctx.fillStyle = "#e8f8ff";
+        const foamW = Math.round(irx * (1.03 + Math.sin(t * 2.8) * 0.04));
+        ctx.fillRect(ix - foamW, iy + Math.round(iry * 0.28), foamW * 2, px * 2);
+        for (let i = 0; i < 16; i++) {
+          const wx = Math.round(((hash(i * 5.1) + t * 0.06) % 1) * w);
+          const wy = seaY + Math.round(hash(i * 8.7) * (h - seaY - px * 3));
+          if (Math.abs(wx - ix) < irx && Math.abs(wy - iy) < iry * 0.5) continue;
+          ctx.fillRect(wx, wy, px * 6, px);
+        }
+
+        const tx0 = ix - Math.round(irx * 0.32), ty0 = iy - Math.round(iry * 0.55);
+        let topX = tx0, topY = ty0;
+        for (let s = 0; s < 14; s++) {
+          const f = s / 13;
+          topX = tx0 - Math.round(Math.sin(f * 1.35) * px * 10 + Math.sin(t * 1.6) * f * px * 2);
+          topY = ty0 - s * px * 4;
+          ctx.fillStyle = (s & 1) ? "#8a5328" : "#6b3d1a";
+          ctx.fillRect(topX - px * 2, topY, px * 5, px * 4);
+        }
+        const frondAngles = [-2.55, -1.95, -1.15, -0.45, 0.25];
+        for (let fa = 0; fa < frondAngles.length; fa++) {
+          const baseA = frondAngles[fa] + Math.sin(t * 2.0 + fa) * 0.08;
+          for (let k = 1; k <= 10; k++) {
+            const droop = k * k * 0.025;
+            const fx = topX + Math.round(Math.cos(baseA) * k * px * 2.6);
+            const fy = topY + Math.round((Math.sin(baseA) * k * 1.9 + droop) * px * 2);
+            ctx.fillStyle = k < 7 ? "#289c3c" : "#1b742a";
+            ctx.fillRect(fx, fy, px * 3, px * 2);
+          }
+        }
+        ctx.fillStyle = "#4d2911";
+        ctx.fillRect(topX - px * 2, topY + px * 2, px * 3, px * 3);
+        ctx.fillRect(topX + px * 2, topY + px * 3, px * 3, px * 3);
+
+        const spr = getADSprites();
+        const hw = window.StarfieldVintageHW;
+        const act = Math.floor(t / 5.5) % 3;
+        const pace = act === 0 ? Math.sin(t * 1.8) * irx * 0.36 : irx * 0.22;
+        const jx = Math.round(ix + pace);
+        const jy = iy - Math.round(iry * 0.65) - px * 10;
+        const flip = act === 0 ? Math.cos(t * 1.8) < 0 : false;
+        if (spr && hw) {
+          const cel = act === 0 ? (Math.floor(t * 6) & 1) : act === 1 ? 0 : (Math.floor(t * 5) & 1);
+          hw.drawSprite(ctx, spr.castaway[cel], jx, jy, px, flip);
+        }
+        if (act === 1) {
+          ctx.strokeStyle = "#d4a85c";
+          ctx.lineWidth = px;
+          ctx.beginPath();
+          ctx.moveTo(jx + px * 6, jy + px * 2);
+          ctx.lineTo(jx + px * 24, jy - px * 12);
+          ctx.stroke();
+          ctx.strokeStyle = "#cceeff";
+          ctx.beginPath();
+          ctx.moveTo(jx + px * 24, jy - px * 12);
+          ctx.lineTo(jx + px * 26, iy + px * 5);
+          ctx.stroke();
+        }
+        return true;
+      }
+
+      case "ad_daredevil": {
+        // Authentic 1993 After Dark "Daredevil Dan": pixel-art motorcycle stunt jump over flaming barrels!
+        clear(ctx, w, h, "#0b0d1c");
+        const px = Math.max(1, Math.round(u / 230));
+        const groundY = Math.round(h * 0.80);
+        ctx.fillStyle = "#161c38";
+        ctx.fillRect(0, Math.round(h * 0.45), w, groundY - Math.round(h * 0.45));
+        ctx.fillStyle = "#3a3228";
+        ctx.fillRect(0, groundY, w, h - groundY);
+        ctx.fillStyle = "#666666";
+        ctx.fillRect(0, groundY, w, px * 2);
+
+        const rampW = Math.round(w * 0.20), rampH = Math.round(h * 0.17);
+        const lx1 = Math.round(w * 0.27), rx0 = Math.round(w * 0.73);
+        ctx.fillStyle = "#b83228";
+        for (let s = 0; s < rampW; s += px * 2) {
+          const rh = Math.max(px, Math.round((s / rampW) * rampH));
+          ctx.fillRect(lx1 - rampW + s, groundY - rh, px * 2, rh);
+          ctx.fillRect(rx0 + rampW - s - px * 2, groundY - rh, px * 2, rh);
+        }
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(lx1 - px * 3, groundY - rampH, px * 3, rampH);
+        ctx.fillRect(rx0, groundY - rampH, px * 3, rampH);
+
+        for (let b = 0; b < 5; b++) {
+          const bx = Math.round(w * (0.36 + b * 0.07));
+          const bw2 = px * 8, bh2 = px * 12;
+          ctx.fillStyle = b % 2 === 0 ? "#2255bb" : "#cc8811";
+          ctx.fillRect(bx - (bw2 >> 1), groundY - bh2, bw2, bh2);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(bx - (bw2 >> 1), groundY - px * 7, bw2, px * 2);
+          const fh = px * (4 + ((Math.floor(t * 14 + b * 3) % 4)));
+          ctx.fillStyle = "#ff5500";
+          ctx.fillRect(bx - px * 3, groundY - bh2 - fh, px * 6, fh);
+          ctx.fillStyle = "#ffee33";
+          ctx.fillRect(bx - px * 2, groundY - bh2 - (fh >> 1), px * 4, fh >> 1);
+        }
+
+        const cyc = (t * 0.42) % 1.3 - 0.15;
+        let dx = Math.round(cyc * w), dy = groundY - px * 9;
+        const lStart = lx1 - rampW, rEnd = rx0 + rampW;
+        if (dx >= lStart && dx <= lx1) {
+          dy -= Math.round(((dx - lStart) / rampW) * rampH);
+        } else if (dx > lx1 && dx < rx0) {
+          const uJump = (dx - lx1) / (rx0 - lx1);
+          const arc = 4 * uJump * (1 - uJump) * h * 0.28;
+          dy -= rampH + Math.round(arc);
+        } else if (dx >= rx0 && dx <= rEnd) {
+          dy -= Math.round((1 - (dx - rx0) / rampW) * rampH);
+        }
+        const spr = getADSprites();
+        const hw = window.StarfieldVintageHW;
+        if (spr && hw) {
+          hw.drawSprite(ctx, spr.daredevil, dx, dy, px, false);
+        }
+        ctx.fillStyle = "#cccccc";
+        for (let p = 1; p <= 4; p++) {
+          ctx.fillRect(dx - p * px * 7, dy + px * (4 + (p & 1) * 2), px * 3, px * 2);
+        }
+        return true;
+      }
+
+      case "ad_hardrain": {
+        // Authentic 1991 After Dark 2.0 "Hard Rain": multi-colored diagonal pixel storm streaks + colorful puddle splashes!
+        clear(ctx, w, h, "#000000");
+        const px = Math.max(1, Math.round(u / 230));
+        const pal = ["#33ccff", "#ff44aa", "#ffee33", "#44ff77", "#aa66ff", "#ff7733"];
+        const drops = Math.max(36, Math.round(68 * dMul));
+        for (let i = 0; i < drops; i++) {
+          const col = pal[i % pal.length];
+          const spd = 0.75 + hash(i * 3.1) * 0.65;
+          const p = (t * spd + hash(i * 7.7)) % 1;
+          const splashY = Math.round(h * (0.72 + (i % 7) * 0.038));
+          const x = Math.round((hash(i * 5.3) * 1.2 - p * 0.22) * w);
+          const y = Math.round(p * splashY);
+          ctx.fillStyle = col;
+          if (p < 0.90) {
+            for (let k = 0; k < 5; k++) {
+              ctx.fillRect(x + k * px, y - k * px * 2, px * 2, px * 2);
+            }
+          } else {
+            const rp = Math.round(((p - 0.90) / 0.10) * px * 8) + px * 2;
+            ctx.fillRect(x - rp, splashY, px * 2, px);
+            ctx.fillRect(x + rp, splashY, px * 2, px);
+            ctx.fillRect(x - (rp >> 1), splashY - px, rp, px);
+            ctx.fillRect(x - (rp >> 1), splashY + px, rp, px);
           }
         }
         return true;
       }
 
       case "ad_starrynight": {
-        const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0, "#020312");
-        g.addColorStop(0.7, "#070b2b");
-        g.addColorStop(1, "#11163a");
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, w, h);
-        // Twinkling stars
-        for (let i = 0; i < 95; i++) {
-          const sx = hash(i * 2.1) * w;
-          const sy = hash(i * 4.7) * h * 0.68;
-          const tw = 0.4 + 0.6 * Math.abs(Math.sin(t * (1.2 + hash(i) * 3) + i));
-          ctx.fillStyle = `rgba(255,255,${210 + ((i * 17) & 45)},${tw})`;
-          const sz = Math.max(1, (u / 260) * (i % 7 === 0 ? 2 : 1));
+        // Pure Mac System 7 / After Dark midnight sky (crisp stepped dither band, zero smooth CSS gradients!)
+        clear(ctx, w, h, "#000000");
+        const px = Math.max(1, Math.round(u / 240));
+        ctx.fillStyle = "#000033";
+        ctx.fillRect(0, Math.round(h * 0.34), w, h);
+        // 2x2 pixel checkerboard horizon dither band (authentic 1-bit/8-bit QuickDraw dither)
+        ctx.fillStyle = "#000000";
+        const bandTop = Math.round(h * 0.30), bandBot = Math.round(h * 0.38);
+        for (let y = bandTop; y < bandBot; y += px * 2) {
+          ctx.fillRect(0, y, w, px);
+        }
+        // Crisp integer square stars
+        const starCount = Math.max(55, Math.round(95 * dMul));
+        for (let i = 0; i < starCount; i++) {
+          const sx = Math.round(hash(i * 2.1) * w);
+          const sy = Math.round(hash(i * 4.7) * h * 0.68);
+          const lit = Math.sin(t * (1.4 + hash(i) * 3) + i) > -0.45;
+          if (!lit) continue;
+          ctx.fillStyle = (i % 5 === 0) ? "#ffff99" : (i % 3 === 0 ? "#99ccff" : "#ffffff");
+          const sz = (i % 7 === 0 ? 2 : 1) * px;
           ctx.fillRect(sx, sy, sz, sz);
         }
-        // Crescent moon
-        const mx = w * 0.78, my = h * 0.2, mr = u * 0.08;
-        ctx.fillStyle = "#fff5cc";
-        ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#04061b";
-        ctx.beginPath(); ctx.arc(mx + mr * 0.35, my - mr * 0.15, mr * 0.88, 0, Math.PI * 2); ctx.fill();
-        // Shooting star
-        const sp = (t * 0.22) % 4;
-        if (sp < 0.7) {
-          const sx = w * (0.15 + sp * 0.9), sy = h * (0.1 + sp * 0.28);
-          const sg = ctx.createLinearGradient(sx, sy, sx - u * 0.16, sy - u * 0.05);
-          sg.addColorStop(0, "rgba(255,255,255,0.95)");
-          sg.addColorStop(1, "rgba(255,255,255,0)");
-          ctx.strokeStyle = sg; ctx.lineWidth = Math.max(1.2, u * 0.005);
-          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - u * 0.16, sy - u * 0.05); ctx.stroke();
+        // Pixel-stepped crescent moon
+        const mx = Math.round(w * 0.78), my = Math.round(h * 0.19), mr = Math.max(6, Math.round(u * 0.065));
+        for (let dy = -mr; dy <= mr; dy += px) {
+          for (let dx = -mr; dx <= mr; dx += px) {
+            if (dx * dx + dy * dy <= mr * mr) {
+              const cx2 = dx - mr * 0.36, cy2 = dy + mr * 0.14;
+              if (cx2 * cx2 + cy2 * cy2 > (mr * 0.86) * (mr * 0.86)) {
+                ctx.fillStyle = "#ffffcc";
+                ctx.fillRect(mx + dx, my + dy, px, px);
+              }
+            }
+          }
         }
-        // Growing city skyline with lit windows
+        // Stepped pixel shooting star
+        const sp = (t * 0.22) % 4;
+        if (sp < 0.65) {
+          const sx = Math.round(w * (0.15 + sp * 0.85)), sy = Math.round(h * (0.1 + sp * 0.26));
+          for (let k = 0; k < 10; k++) {
+            ctx.fillStyle = k < 3 ? "#ffffff" : (k < 7 ? "#99ccff" : "#003399");
+            ctx.fillRect(sx - k * px * 3, sy - k * px, px * 2, px);
+          }
+        }
+        // Integer-grid skyscraper silhouettes with crisp toggling pixel windows
         const cols = 18;
-        const bw = w / cols;
+        const bw = Math.ceil(w / cols);
         for (let i = 0; i < cols; i++) {
-          const bh = h * (0.18 + hash(i * 6.3) * 0.34);
-          const x = i * bw;
-          const y = h - bh;
-          ctx.fillStyle = "#06080f";
-          ctx.fillRect(x, y, bw + 1, bh);
-          const wr = Math.max(2, bw * 0.14), gap = wr * 1.9;
+          const bh = Math.round(h * (0.18 + hash(i * 6.3) * 0.35));
+          const x = i * bw, y = h - bh;
+          ctx.fillStyle = "#000000";
+          ctx.fillRect(x, y, bw - px, bh);
+          ctx.fillStyle = "#111122";
+          ctx.fillRect(x, y, px, bh);
+          const wr = Math.max(2 * px, Math.round(bw * 0.14)), gap = wr * 2;
           for (let wy = y + gap; wy < h - gap; wy += gap) {
-            for (let wx = x + wr; wx < x + bw - wr; wx += gap) {
+            for (let wx = x + wr; wx < x + bw - wr * 1.5; wx += gap) {
               const phase = hash(i * 19 + wx * 0.1 + wy * 0.2);
-              const lit = Math.sin(t * 0.25 + phase * 30) > -0.35;
-              if (lit) {
-                ctx.fillStyle = phase > 0.75 ? "#ffe680" : (phase > 0.4 ? "#ffd15c" : "#d8eeff");
-                ctx.fillRect(wx, wy, wr, wr * 1.15);
+              if (Math.sin(t * 0.28 + phase * 30) > -0.25) {
+                ctx.fillStyle = phase > 0.7 ? "#ffcc33" : (phase > 0.35 ? "#ffff99" : "#99ddff");
+                ctx.fillRect(wx, wy, wr, wr);
               }
             }
           }
@@ -662,81 +1361,72 @@
       }
 
       case "ad_mowingman": {
-        clear(ctx, w, h, "#1e6e24");
+        const px = Math.max(1, Math.round(u / 230));
         const rows = 8;
-        const rh = h / rows;
+        const rh = Math.ceil(h / rows);
         const total = rows * w;
-        const cycle = (t * w * 0.45) % (total * 1.12);
+        const cycle = (t * w * 0.42) % (total * 1.08);
         const curRow = Math.min(rows - 1, Math.floor(cycle / w));
-        const rowX = cycle - curRow * w;
-        // Cut grass rows
+        const rowX = Math.round(cycle - curRow * w);
+        clear(ctx, w, h, "#116611");
         for (let r = 0; r < rows; r++) {
           const ry = r * rh;
-          const cutCol = r % 2 === 0 ? "#48b048" : "#3fa03f";
-          ctx.fillStyle = cutCol;
+          ctx.fillStyle = r % 2 === 0 ? "#44bb44" : "#339933";
           if (r < curRow) ctx.fillRect(0, ry, w, rh);
           else if (r === curRow) {
             if (r % 2 === 0) ctx.fillRect(0, ry, rowX, rh);
             else ctx.fillRect(w - rowX, ry, rowX, rh);
           }
-          // Uncut blades texture
-          ctx.fillStyle = "#16571b";
+          // Crisp pixel grass tufts on uncut lawn
+          ctx.fillStyle = "#004400";
           const startX = r < curRow ? w + 10 : (r === curRow && r % 2 === 0 ? rowX : 0);
           const endX = r === curRow && r % 2 === 1 ? w - rowX : w;
-          for (let gx = Math.floor(startX / 12) * 12; gx < endX; gx += 12) {
-            ctx.fillRect(gx, ry + rh * 0.35, 2, rh * 0.25);
-            ctx.fillRect(gx + 5, ry + rh * 0.7, 2, rh * 0.22);
+          for (let gx = Math.floor(startX / (10 * px)) * (10 * px); gx < endX; gx += 10 * px) {
+            ctx.fillRect(gx, ry + Math.round(rh * 0.3), px * 2, px * 3);
+            ctx.fillRect(gx + px * 5, ry + Math.round(rh * 0.65), px * 2, px * 3);
           }
         }
-        // Mower + operator silhouette
         const dir = curRow % 2 === 0 ? 1 : -1;
-        const mx = dir === 1 ? Math.min(w - 16, rowX) : Math.max(16, w - rowX);
-        const my = curRow * rh + rh * 0.5;
-        const ms = Math.max(0.7, rh / 36);
-        ctx.save();
-        ctx.translate(mx, my);
-        ctx.scale(dir * ms, ms);
-        // Handle
-        ctx.strokeStyle = "#333"; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(-6, -2); ctx.lineTo(-18, -10); ctx.stroke();
-        // Mower body
-        ctx.fillStyle = "#d92b2b";
-        ctx.fillRect(-10, -7, 20, 14);
-        ctx.fillStyle = "#222";
-        ctx.fillRect(-8, -9, 5, 3); ctx.fillRect(3, -9, 5, 3);
-        ctx.fillRect(-8, 6, 5, 3); ctx.fillRect(3, 6, 5, 3);
-        // Operator hat & shoulders
-        ctx.fillStyle = "#e8c840";
-        ctx.beginPath(); ctx.arc(-20, -10, 6, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
+        const mx = dir === 1 ? Math.min(w - 16 * px, rowX) : Math.max(16 * px, w - rowX);
+        const my = Math.round(curRow * rh + rh * 0.5);
+        const spr = getADSprites();
+        const hw = window.StarfieldVintageHW;
+        if (spr && hw) {
+          hw.drawSprite(ctx, spr.mower[Math.floor(t * 9) & 1], mx, my, px, dir === -1);
+        }
+        // Flying green pixel grass clippings shooting out mower chute
+        ctx.fillStyle = "#88ff55";
+        for (let c = 0; c < 5; c++) {
+          const cp = ((t * 9 + c * 0.23) % 1);
+          const cx2 = Math.round(mx + dir * (10 - cp * 18) * px);
+          const cy2 = Math.round(my + (2 - Math.sin(cp * Math.PI) * 10) * px);
+          ctx.fillRect(cx2, cy2, px * 2, px * 2);
+        }
         return true;
       }
 
       case "ad_spotlight": {
         clear(ctx, w, h, "#000000");
-        const sx = w * (0.5 + 0.38 * Math.sin(t * 0.65));
-        const sy = h * (0.5 + 0.36 * Math.cos(t * 0.91));
-        const sr = u * 0.24;
+        const sx = Math.round(w * (0.5 + 0.36 * Math.sin(t * 0.65)));
+        const sy = Math.round(h * (0.5 + 0.34 * Math.cos(t * 0.91)));
+        const sr = Math.round(u * 0.23);
         ctx.save();
         ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.clip();
-        // Colorful retro geometric desktop hidden in the dark
-        ctx.fillStyle = "#183868"; ctx.fillRect(0, 0, w, h);
+        // Crisp QuickDraw desktop tile mosaic (no CSS radial blur!)
+        ctx.fillStyle = "#65678f"; ctx.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
         const tile = Math.max(16, Math.round(u * 0.09));
-        for (let y = 0; y < h; y += tile) {
-          for (let x = 0; x < w; x += tile) {
-            const idx = ((x / tile) ^ (y / tile)) & 7;
-            ctx.fillStyle = ["#2b5b9e","#d94e4e","#e6b83a","#3bb273","#7b52ab","#22a6b3","#f0932b","#535c68"][idx];
-            ctx.fillRect(x + 2, y + 2, tile - 4, tile - 4);
-            ctx.fillStyle = "rgba(255,255,255,0.22)";
-            ctx.beginPath(); ctx.arc(x + tile * 0.5, y + tile * 0.5, tile * 0.24, 0, Math.PI * 2); ctx.fill();
+        const pal = ["#336699","#cc3333","#ffcc33","#339966","#663399","#009999","#ff9933","#cccccc"];
+        for (let y = Math.floor((sy - sr) / tile) * tile; y < sy + sr; y += tile) {
+          for (let x = Math.floor((sx - sr) / tile) * tile; x < sx + sr; x += tile) {
+            const idx = ((Math.abs(x / tile) | 0) ^ (Math.abs(y / tile) | 0)) & 7;
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(x + 2, y + 2, tile - 3, tile - 3);
+            ctx.fillStyle = pal[idx];
+            ctx.fillRect(x + 1, y + 1, tile - 4, tile - 4);
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(x + 3, y + 3, Math.max(2, (tile * 0.25) | 0), Math.max(2, (tile * 0.25) | 0));
           }
         }
-        const rg = ctx.createRadialGradient(sx, sy, sr * 0.15, sx, sy, sr);
-        rg.addColorStop(0, "rgba(255,255,220,0.12)");
-        rg.addColorStop(0.8, "rgba(0,0,0,0.22)");
-        rg.addColorStop(1, "rgba(0,0,0,1)");
-        ctx.fillStyle = rg;
-        ctx.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
         ctx.restore();
         return true;
       }
@@ -764,47 +1454,87 @@
       }
 
       case "ad_lunatic": {
+        // Authentic After Dark "Lunatic Fringe" arcade space dogfight: maneuvering player ship + enemy fighters + laser fire + asteroids!
         clear(ctx, w, h, "#000000");
-        // Stars
-        ctx.fillStyle = "#aaa";
-        for (let i = 0; i < 40; i++) {
-          ctx.fillRect(hash(i * 4.1) * w, hash(i * 7.9) * h, 1.5, 1.5);
+        const px = Math.max(1, Math.round(u / 230));
+        ctx.fillStyle = "#bbbbbb";
+        for (let i = 0; i < 42; i++) {
+          const sx = Math.round(((hash(i * 4.1) - t * 0.04) % 1 + 1) % 1 * w);
+          const sy = Math.round(hash(i * 7.9) * h);
+          ctx.fillRect(sx, sy, px, px);
         }
-        // Rotating ship in center
-        const sx = w * 0.5, sy = h * 0.5, ang = t * 1.1;
-        ctx.strokeStyle = "#55ffff"; ctx.lineWidth = Math.max(1.4, u / 220);
-        ctx.save(); ctx.translate(sx, sy); ctx.rotate(ang);
-        ctx.beginPath();
-        ctx.moveTo(u * 0.055, 0);
-        ctx.lineTo(-u * 0.04, -u * 0.03);
-        ctx.lineTo(-u * 0.022, 0);
-        ctx.lineTo(-u * 0.04, u * 0.03);
-        ctx.closePath(); ctx.stroke();
-        // Thruster flame
-        if (Math.sin(t * 24) > 0) {
-          ctx.strokeStyle = "#ffaa33";
-          ctx.beginPath(); ctx.moveTo(-u * 0.026, -u * 0.012); ctx.lineTo(-u * 0.068, 0); ctx.lineTo(-u * 0.026, u * 0.012); ctx.stroke();
+        const sx = w * (0.5 + 0.28 * Math.sin(t * 0.85));
+        const sy = h * (0.5 + 0.24 * Math.sin(t * 1.7));
+        const vx = 0.28 * 0.85 * Math.cos(t * 0.85) * w;
+        const vy = 0.24 * 1.7 * Math.cos(t * 1.7) * h;
+        const ang = Math.atan2(vy, vx);
+
+        const drawShip = (ox, oy, dirA, col, flameCol) => {
+          ctx.save();
+          ctx.translate(ox, oy);
+          ctx.rotate(dirA);
+          ctx.strokeStyle = col;
+          ctx.lineWidth = Math.max(1.2, u / 210);
+          ctx.beginPath();
+          ctx.moveTo(u * 0.048, 0);
+          ctx.lineTo(-u * 0.036, -u * 0.028);
+          ctx.lineTo(-u * 0.018, 0);
+          ctx.lineTo(-u * 0.036, u * 0.028);
+          ctx.closePath();
+          ctx.stroke();
+          if (Math.sin(t * 24) > -0.2) {
+            ctx.strokeStyle = flameCol;
+            ctx.beginPath();
+            ctx.moveTo(-u * 0.022, -u * 0.010);
+            ctx.lineTo(-u * 0.058, 0);
+            ctx.lineTo(-u * 0.022, u * 0.010);
+            ctx.stroke();
+          }
+          ctx.restore();
+        };
+        drawShip(sx, sy, ang, "#55ffff", "#ffaa33");
+
+        for (let e = 0; e < 3; e++) {
+          const et = t * (0.62 + e * 0.14) + e * 2.1;
+          const ex = w * (0.5 + 0.36 * Math.cos(et));
+          const ey = h * (0.5 + 0.30 * Math.sin(et * 1.3 + e));
+          const eAng = Math.atan2(sy - ey, sx - ex);
+          const hitCycle = (t * 0.35 + e * 0.37) % 1;
+          if (hitCycle > 0.88) {
+            const burst = (hitCycle - 0.88) / 0.12;
+            ctx.fillStyle = burst < 0.5 ? "#ffff55" : "#ff5533";
+            for (let k = 0; k < 10; k++) {
+              const ka = (k / 10) * Math.PI * 2;
+              ctx.fillRect(
+                Math.round(ex + Math.cos(ka) * burst * u * 0.09),
+                Math.round(ey + Math.sin(ka) * burst * u * 0.09),
+                px * 2, px * 2
+              );
+            }
+          } else {
+            drawShip(ex, ey, eAng, e === 0 ? "#ff4466" : "#55ff66", "#ffff55");
+          }
         }
-        ctx.restore();
-        // Laser bolts
+
         ctx.fillStyle = "#ffff55";
         for (let b = 0; b < 4; b++) {
-          const bp = (t * 1.8 + b * 0.25) % 1;
-          const ba = ang - b * 0.08;
-          ctx.beginPath(); ctx.arc(sx + Math.cos(ba) * bp * u * 0.5, sy + Math.sin(ba) * bp * u * 0.5, Math.max(1.5, u * 0.006), 0, Math.PI * 2); ctx.fill();
+          const bp = (t * 2.2 + b * 0.25) % 1;
+          const lx = Math.round(sx + Math.cos(ang) * bp * u * 0.55);
+          const ly = Math.round(sy + Math.sin(ang) * bp * u * 0.55);
+          ctx.fillRect(lx - px, ly - px, px * 3, px * 3);
         }
-        // Vector asteroids
-        ctx.strokeStyle = "#ffffff";
-        for (let a = 0; a < 9; a++) {
-          const p = (t * (0.08 + hash(a) * 0.06) + hash(a * 5.3)) % 1;
+        ctx.strokeStyle = "#cccccc";
+        ctx.lineWidth = Math.max(1, u / 240);
+        for (let a = 0; a < 5; a++) {
+          const p = (t * (0.07 + hash(a) * 0.05) + hash(a * 5.3)) % 1;
           const ax = w * ((hash(a * 2.7) + Math.cos(a) * p) % 1 + 1) % w;
           const ay = h * ((hash(a * 8.1) + Math.sin(a * 1.3) * p) % 1 + 1) % h;
-          const ar = u * (0.04 + hash(a * 3.1) * 0.04);
-          ctx.save(); ctx.translate(ax, ay); ctx.rotate(t * (0.4 + hash(a)) * (a % 2 ? 1 : -1));
+          const ar = u * (0.036 + hash(a * 3.1) * 0.032);
+          ctx.save(); ctx.translate(ax, ay); ctx.rotate(t * (0.5 + hash(a)) * (a % 2 ? 1 : -1));
           ctx.beginPath();
           for (let k = 0; k < 8; k++) {
             const ka = (k / 8) * Math.PI * 2;
-            const kr = ar * (0.7 + hash(a * 13 + k) * 0.45);
+            const kr = ar * (0.72 + hash(a * 13 + k) * 0.42);
             if (k === 0) ctx.moveTo(Math.cos(ka) * kr, Math.sin(ka) * kr);
             else ctx.lineTo(Math.cos(ka) * kr, Math.sin(ka) * kr);
           }
@@ -814,95 +1544,87 @@
       }
 
       case "ad_baddog": {
-        clear(ctx, w, h, "#2d4b59");
-        // Wallpaper tiles with bite-holes chewed away
-        const tile = Math.max(20, Math.round(u * 0.1));
-        ctx.fillStyle = "#3c6475";
+        const px = Math.max(1, Math.round(u / 230));
+        // Classic Mac System 7 2x2 pixel desktop pattern
+        clear(ctx, w, h, "#65678f");
+        const tile = px * 4;
+        ctx.fillStyle = "#7b7da6";
         for (let y = 0; y < h; y += tile) {
-          for (let x = 0; x < w; x += tile) {
-            if (((x / tile + y / tile) | 0) % 2 === 0) ctx.fillRect(x, y, tile, tile);
+          for (let x = (y / tile & 1) * (tile >> 1); x < w; x += tile) {
+            ctx.fillRect(x, y, tile >> 1, tile >> 1);
           }
         }
-        // Chewed spots
-        const holes = 14;
+        // Jagged pixel-dug holes chewed out of the desktop
+        const holes = 12;
         for (let i = 0; i < holes; i++) {
-          const hx = hash(i * 6.1) * w, hy = hash(i * 9.3) * h;
-          const visible = (t * 0.4 + i * 0.7) % holes > 1;
-          if (!visible) continue;
-          ctx.fillStyle = "#0a0a0a";
-          const hr = u * (0.03 + hash(i * 2.2) * 0.035);
-          ctx.beginPath();
-          ctx.arc(hx, hy, hr, 0, Math.PI * 2);
-          ctx.arc(hx + hr * 0.65, hy - hr * 0.25, hr * 0.6, 0, Math.PI * 2);
-          ctx.fill();
+          if ((t * 0.45 + i * 0.7) % holes <= 1) continue;
+          const hx = Math.round(hash(i * 6.1) * (w - 40 * px) + 20 * px);
+          const hy = Math.round(hash(i * 9.3) * (h - 40 * px) + 20 * px);
+          const hr = Math.round((8 + hash(i * 2.2) * 8) * px);
+          ctx.fillStyle = "#000000";
+          ctx.fillRect(hx - hr, hy - (hr >> 1), hr * 2, hr);
+          ctx.fillRect(hx - (hr >> 1), hy - hr, hr, hr * 2);
+          ctx.fillStyle = "#5c3b1f";
+          ctx.fillRect(hx - hr - px * 3, hy + (hr >> 1), px * 2, px * 2);
+          ctx.fillRect(hx + hr + px * 2, hy + (hr >> 1) - px * 2, px * 2, px * 2);
         }
-        // Bouncing playful dog silhouette
-        const dx = w * ((t * 0.22) % 1.2 - 0.1);
-        const dy = h * (0.62 - Math.abs(Math.sin(t * 4.5)) * 0.14);
-        const sc = u / 260;
-        ctx.save(); ctx.translate(dx, dy); ctx.scale(sc, sc);
-        ctx.fillStyle = "#5c3b1f";
-        ctx.fillRect(-16, -6, 30, 14); // body
-        ctx.beginPath(); ctx.arc(16, -8, 9, 0, Math.PI * 2); ctx.fill(); // head
-        ctx.fillRect(18, -8, 10, 7); // snout
-        ctx.fillStyle = "#3a2210";
-        ctx.beginPath(); ctx.ellipse(12, -5, 4, 8, 0.3, 0, Math.PI * 2); ctx.fill(); // ear
-        const leg = Math.sin(t * 14) * 6;
-        ctx.fillStyle = "#5c3b1f";
-        ctx.fillRect(-14 + leg, 6, 5, 11); ctx.fillRect(8 - leg, 6, 5, 11);
-        ctx.strokeStyle = "#5c3b1f"; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.moveTo(-16, -4); ctx.quadraticCurveTo(-26, -14 + leg * 0.5, -22, -20); ctx.stroke();
-        ctx.restore();
+        // Pixel-art spotted terrier sprite trotting across screen
+        const cyc = (t * 0.24) % 2.4;
+        const dir = cyc < 1.2 ? 1 : -1;
+        const prog = (cyc % 1.2) / 1.2;
+        const dx = Math.round((dir === 1 ? -0.1 + prog * 1.2 : 1.1 - prog * 1.2) * w);
+        const dy = Math.round(h * (0.62 - Math.abs(Math.sin(t * 6.5)) * 0.08));
+        const spr = getADSprites();
+        const hw = window.StarfieldVintageHW;
+        if (spr && hw) {
+          hw.drawSprite(ctx, spr.dog[Math.floor(t * 10) & 1], dx, dy, px * 2, dir === -1);
+        }
         return true;
       }
 
       case "ad_aquarium": {
-        const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0, "#006994");
-        g.addColorStop(0.7, "#003d5c");
-        g.addColorStop(1, "#001f33");
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, w, h);
-        // Sand floor
-        ctx.fillStyle = "#c9a86a";
-        ctx.beginPath();
-        ctx.moveTo(0, h);
-        ctx.lineTo(0, h * 0.87);
-        for (let x = 0; x <= w; x += w / 10) ctx.lineTo(x, h * (0.86 + Math.sin(x * 0.02) * 0.02));
-        ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
-        // Seaweed
-        ctx.strokeStyle = "#2b9e4b";
-        ctx.lineWidth = Math.max(2, u * 0.012);
-        for (let i = 0; i < 8; i++) {
-          const sx = w * (0.06 + i * 0.13);
-          const sh = h * (0.18 + hash(i * 4.4) * 0.18);
-          ctx.beginPath(); ctx.moveTo(sx, h * 0.9);
-          ctx.quadraticCurveTo(sx + Math.sin(t * 1.8 + i) * 14, h * 0.9 - sh * 0.5, sx + Math.sin(t * 1.8 + i + 1) * 18, h * 0.9 - sh);
-          ctx.stroke();
+        // Authentic 1991 After Dark Aquarium: pitch-black water, pixel gravel/coral/kelp, pixel-art fish sprites
+        clear(ctx, w, h, "#000000");
+        const px = Math.max(1, Math.round(u / 230));
+        const floorY = Math.round(h * 0.87);
+        // Pixel-dithered reef sand & pebbles
+        ctx.fillStyle = "#8c6d3f";
+        ctx.fillRect(0, floorY, w, h - floorY);
+        ctx.fillStyle = "#b8945a";
+        for (let i = 0; i < 65; i++) {
+          const gx = Math.round(hash(i * 4.1) * w);
+          const gy = floorY + Math.round(hash(i * 8.3) * (h - floorY - px * 2));
+          ctx.fillRect(gx, gy, px * (2 + (i % 3)), px * 2);
         }
-        // Rising bubbles
-        ctx.strokeStyle = "rgba(210,245,255,0.65)"; ctx.lineWidth = 1;
-        for (let i = 0; i < 18; i++) {
-          const bx = hash(i * 5.2) * w + Math.sin(t * 2 + i) * 8;
-          const by = h * (0.95 - ((t * (0.14 + hash(i) * 0.1) + hash(i * 8.1)) % 1.0));
-          ctx.beginPath(); ctx.arc(bx, by, Math.max(1.5, u * 0.008 * (1 + hash(i))), 0, Math.PI * 2); ctx.stroke();
+        // Pixel-stepped swaying kelp stalks & coral heads
+        for (let i = 0; i < 9; i++) {
+          const sx = Math.round(w * (0.06 + i * 0.115));
+          const segs = 9 + (i % 4) * 2;
+          ctx.fillStyle = i % 2 === 0 ? "#229944" : "#117733";
+          for (let s = 0; s < segs; s++) {
+            const sway = Math.round(Math.sin(t * 2.1 + i + s * 0.45) * 2.5) * px;
+            ctx.fillRect(sx + sway, floorY - (s + 1) * px * 5, px * 3, px * 5);
+          }
         }
-        // Tropical reef fish
-        const cols = ["#ff9f1c","#ff4d6d","#ffd166","#4cc9f0","#9ef01a","#c77dff"];
-        for (let i = 0; i < 8; i++) {
-          const dir = i % 2 === 0 ? 1 : -1;
-          const spd = 0.08 + hash(i * 3.7) * 0.07;
-          const fx = w * (((t * spd + hash(i * 7.3)) % 1.3 - 0.15) * dir + (dir === -1 ? 1 : 0));
-          const fy = h * (0.18 + hash(i * 9.9) * 0.58 + Math.sin(t * 2 + i) * 0.02);
-          const fs = u * (0.045 + hash(i * 2.1) * 0.025);
-          ctx.save(); ctx.translate(fx, fy); ctx.scale(dir, 1);
-          ctx.fillStyle = cols[i % cols.length];
-          ctx.beginPath(); ctx.ellipse(0, 0, fs, fs * 0.55, 0, 0, Math.PI * 2); ctx.fill();
-          const wag = Math.sin(t * 9 + i) * fs * 0.18;
-          ctx.beginPath(); ctx.moveTo(-fs * 0.8, 0); ctx.lineTo(-fs * 1.45, -fs * 0.5 + wag); ctx.lineTo(-fs * 1.45, fs * 0.5 + wag); ctx.closePath(); ctx.fill();
-          ctx.fillStyle = "#fff"; ctx.fillRect(-fs * 0.2, -fs * 0.5, fs * 0.22, fs);
-          ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(fs * 0.52, -fs * 0.12, fs * 0.12, 0, Math.PI * 2); ctx.fill();
-          ctx.restore();
+        const spr = getADSprites();
+        const hw = window.StarfieldVintageHW;
+        if (spr && hw) {
+          for (let i = 0; i < 16; i++) {
+            const bx = Math.round(hash(i * 5.2) * w + Math.sin(t * 2.4 + i) * 4 * px);
+            const by = Math.round(floorY * (1 - ((t * (0.13 + hash(i) * 0.09) + hash(i * 8.1)) % 1)));
+            hw.drawSprite(ctx, i % 3 === 0 ? spr.bubbleLg : spr.bubbleSm, bx, by, px, false);
+          }
+          const count = Math.max(6, Math.round(10 * dMul));
+          for (let i = 0; i < count; i++) {
+            const dir = ((i * 3) & 2) ? 1 : -1;
+            const spd = 0.065 + hash(i * 3.7) * 0.065;
+            const prog = (t * spd + hash(i * 7.3)) % 1.3 - 0.15;
+            const fx = Math.round((dir === 1 ? prog : 1 - prog) * w);
+            const fy = Math.round(h * (0.14 + hash(i * 9.9) * 0.64 + Math.sin(t * 1.8 + i) * 0.02));
+            const kind = i % 4;
+            const wag = (Math.floor(t * 7 + i * 1.7) & 1);
+            hw.drawSprite(ctx, spr.fish[kind][wag], fx, fy, px, dir === -1);
+          }
         }
         return true;
       }
@@ -912,7 +1634,8 @@
         clear(ctx, w, h, "#05070e");
         const pts = Boids.update(t);
         const sz = Math.max(4, u * 0.022);
-        for (let i = 0; i < pts.length; i++) {
+        const nDraw = Math.min(pts.length, Math.max(20, Math.round(36 * dMul)));
+        for (let i = 0; i < nDraw; i++) {
           const b = pts[i];
           const a = Math.atan2(b.vy, b.vx);
           ctx.fillStyle = `hsl(${(i * 9 + t * 22) % 360},85%,68%)`;
@@ -989,39 +1712,49 @@
       }
 
       case "x11_penrose": {
+        // Authentic Golden-Ratio Robinson-Triangle Penrose Aperiodic Tiling (kite & dart / rhomb deflation!)
         clear(ctx, w, h, "#0a0d16");
         const cx = w * 0.5, cy = h * 0.5;
-        const rings = 7;
-        const rot = t * 0.14;
-        ctx.lineWidth = Math.max(1, u / 280);
-        for (let r = 1; r <= rings; r++) {
-          const rad = (r / rings) * u * 0.65;
-          const n = 10;
-          for (let i = 0; i < n; i++) {
-            const a0 = rot + (i / n) * Math.PI * 2 + (r % 2) * (Math.PI / n);
-            const a1 = a0 + (Math.PI / n);
-            const a2 = a0 + (Math.PI * 2 / n);
-            const px0 = cx + Math.cos(a0) * (rad - u * 0.085);
-            const py0 = cy + Math.sin(a0) * (rad - u * 0.085);
-            const px1 = cx + Math.cos(a1) * rad;
-            const py1 = cy + Math.sin(a1) * rad;
-            const px2 = cx + Math.cos(a2) * (rad - u * 0.085);
-            const py2 = cy + Math.sin(a2) * (rad - u * 0.085);
-            const px3 = cx + Math.cos(a1) * (rad - u * 0.16);
-            const py3 = cy + Math.sin(a1) * (rad - u * 0.16);
-            const hue = (r * 36 + i * 18 + t * 30) % 360;
-            ctx.fillStyle = `hsla(${hue},72%,${36 + (r % 2) * 14}%,0.78)`;
-            ctx.strokeStyle = `hsla(${hue},90%,75%,0.65)`;
-            ctx.beginPath(); ctx.moveTo(px0, py0); ctx.lineTo(px1, py1); ctx.lineTo(px2, py2); ctx.lineTo(px3, py3); ctx.closePath();
-            ctx.fill(); ctx.stroke();
+        const rad = Math.hypot(w, h) * 0.56;
+        const rot = t * 0.08;
+        const cr = Math.cos(rot), sr = Math.sin(rot);
+        const baseHue = (t * 14) % 360;
+        const col0 = `hsl(${baseHue | 0},68%,38%)`;
+        const col1 = `hsl(${((baseHue + 52) % 360) | 0},76%,52%)`;
+        ctx.strokeStyle = "#121828";
+        ctx.lineWidth = Math.max(0.8, u / 340);
+        for (let pass = 0; pass < 2; pass++) {
+          ctx.fillStyle = pass === 0 ? col0 : col1;
+          ctx.beginPath();
+          for (let i = 0; i < PENROSE_TRIS.length; i++) {
+            const [kind, A, B, C] = PENROSE_TRIS[i];
+            if (kind !== pass) continue;
+            const ax = cx + (A[0] * cr - A[1] * sr) * rad, ay = cy + (A[0] * sr + A[1] * cr) * rad;
+            const bx = cx + (B[0] * cr - B[1] * sr) * rad, by = cy + (B[0] * sr + B[1] * cr) * rad;
+            const dx = cx + (C[0] * cr - C[1] * sr) * rad, dy = cy + (C[0] * sr + C[1] * cr) * rad;
+            ctx.moveTo(ax, ay);
+            ctx.lineTo(bx, by);
+            ctx.lineTo(dx, dy);
+            ctx.closePath();
           }
+          ctx.fill();
         }
+        ctx.beginPath();
+        for (let i = 0; i < PENROSE_TRIS.length; i++) {
+          const [, A, B, C] = PENROSE_TRIS[i];
+          const ax = cx + (A[0] * cr - A[1] * sr) * rad, ay = cy + (A[0] * sr + A[1] * cr) * rad;
+          const bx = cx + (B[0] * cr - B[1] * sr) * rad, by = cy + (B[0] * sr + B[1] * cr) * rad;
+          const dx = cx + (C[0] * cr - C[1] * sr) * rad, dy = cy + (C[0] * sr + C[1] * cr) * rad;
+          ctx.moveTo(bx, by); ctx.lineTo(ax, ay); ctx.lineTo(dx, dy);
+        }
+        ctx.stroke();
         return true;
       }
 
       case "x11_pyro": {
         clear(ctx, w, h, "#000000");
-        for (let b = 0; b < 5; b++) {
+        const bursts = Math.max(3, Math.round(5 * dMul));
+        for (let b = 0; b < bursts; b++) {
           const life = (t * 0.72 + b * 0.2) % 1;
           const bx = w * (0.18 + hash(Math.floor(t * 0.72 + b * 0.2) * 13 + b * 7) * 0.64);
           const by = h * (0.18 + hash(Math.floor(t * 0.72 + b * 0.2) * 19 + b * 3) * 0.45);
@@ -1040,43 +1773,46 @@
       }
 
       case "x11_rorschach": {
-        clear(ctx, w, h, "#000000");
-        const pts = 220;
-        const hue = (t * 32) % 360;
-        const drift = t * 0.45;
-        let x = 0, y = 0;
-        ctx.fillStyle = `hsl(${hue},85%,62%)`;
-        const dot = Math.max(2, u / 100);
-        for (let i = 0; i < pts; i++) {
-          x += (Math.sin(i * 1.7 + drift) * 0.018 + Math.cos(i * 0.9 - drift * 0.6) * 0.014);
-          y += (Math.cos(i * 1.3 + drift * 0.8) * 0.018 + Math.sin(i * 2.1 + drift * 0.4) * 0.012);
-          const px = w * 0.5 + x * u * 1.9;
-          const py = h * 0.5 + y * u * 1.5;
-          ctx.fillStyle = `hsl(${(hue + i * 0.8) % 360},85%,62%)`;
-          ctx.fillRect(px, py, dot, dot);
-          ctx.fillRect(w - px, py, dot, dot);
-          ctx.fillRect(px, h - py, dot, dot);
-          ctx.fillRect(w - px, h - py, dot, dot);
+        // Authentic XScreenSaver Jamie Zawinski "Rorschach": bilateral 2-fold stippled psychological inkblot on parchment card!
+        clear(ctx, w, h, "#f0eadc");
+        const card = Math.floor(t / 5.0);
+        const phase = (t % 5.0) / 5.0;
+        const grow = Math.min(1, phase * 1.45);
+        const cx = Math.round(w * 0.5);
+        ctx.fillStyle = "#dfd7c4";
+        ctx.fillRect(cx, 0, 1, h);
+
+        const steps = Math.floor(420 * grow);
+        const px = Math.max(2, Math.round(u / 115));
+        let wx = 0.02, wy = 0.48;
+        ctx.fillStyle = (card % 3 === 1) ? "#3b1216" : "#141318";
+        for (let i = 0; i < steps; i++) {
+          const r1 = hash(card * 977 + i * 3.1) - 0.485;
+          const r2 = hash(card * 613 + i * 7.7) - 0.5;
+          wx = Math.max(0, Math.min(0.38, wx + r1 * 0.048));
+          wy = Math.max(0.14, Math.min(0.86, wy + r2 * 0.052));
+          const blob = px * (1 + ((i % 5 === 0) ? 2 : 1));
+          const ox = Math.round(wx * u * 0.92);
+          const oy = Math.round(wy * h);
+          ctx.fillRect(cx + ox, oy, blob, blob);
+          ctx.fillRect(cx - ox - blob, oy, blob, blob);
         }
         return true;
       }
 
       case "x11_coral": {
-        clear(ctx, w, h, "#02050c");
-        const drawBranch = (x, y, ang, len, depth) => {
-          if (depth <= 0 || len < 3) return;
-          const sway = Math.sin(t * 0.8 + depth * 0.9 + x * 0.01) * 0.12;
-          const nx = x + Math.cos(ang + sway) * len;
-          const ny = y + Math.sin(ang + sway) * len;
-          ctx.strokeStyle = `hsl(${(18 + depth * 18) % 360},88%,${42 + depth * 6}%)`;
-          ctx.lineWidth = Math.max(1, depth * u * 0.0042);
-          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke();
-          drawBranch(nx, ny, ang - 0.42, len * 0.72, depth - 1);
-          drawBranch(nx, ny, ang + 0.36, len * 0.74, depth - 1);
-        };
-        drawBranch(w * 0.25, h * 0.95, -Math.PI * 0.5, u * 0.2, 6);
-        drawBranch(w * 0.5, h * 0.95, -Math.PI * 0.52, u * 0.24, 6);
-        drawBranch(w * 0.76, h * 0.95, -Math.PI * 0.48, u * 0.19, 6);
+        // Authentic XScreenSaver Diffusion-Limited Aggregation (DLA) Pixel Coral Reef Growth!
+        clear(ctx, w, h, "#040814");
+        const px = Math.max(2, Math.round(u / 96));
+        ctx.fillStyle = "#261c14";
+        ctx.fillRect(0, Math.round(h * 0.96), w, h);
+        const cyc = (t * 0.14) % 1.18;
+        const maxPts = Math.min(CORAL_DLA.length, Math.floor(Math.min(1, cyc) * CORAL_DLA.length));
+        for (let i = 0; i < maxPts; i++) {
+          const pt = CORAL_DLA[i];
+          ctx.fillStyle = pt.age < 0.25 ? "#8c3b5a" : pt.age < 0.55 ? "#d95b72" : pt.age < 0.82 ? "#ff8c66" : "#ffe6b8";
+          ctx.fillRect(Math.round(pt.x * w), Math.round(pt.y * h), px, px);
+        }
         return true;
       }
 
@@ -1141,111 +1877,78 @@
           }
         }
         oc.putImageData(img, 0, 0);
+        const prevSmooth = ctx.imageSmoothingEnabled;
+        ctx.imageSmoothingEnabled = Boolean(isHD);
         ctx.drawImage(c, 0, 0, w, h);
+        ctx.imageSmoothingEnabled = prevSmooth;
         return true;
       }
 
       case "sgi_gears": {
-        clear(ctx, w, h, "#07080c");
-        const r = u * 0.215;
-        const cx = w * 0.42, cy = h * 0.56;
-        // 3D tilted OpenGL glxgears assembly with shaded extruded teeth
-        ctx.save();
-        ctx.translate(w * 0.5, h * 0.5);
-        ctx.scale(1, 0.92);
-        ctx.translate(-w * 0.5, -h * 0.5);
-        drawGear(ctx, cx, cy - r * 1.48, r * 0.56, r * 0.44, r * 0.16, 10, -t * 1.5 + 0.22, "#2f62e6", "#9ec2ff", "#122668");
-        drawGear(ctx, cx + r * 1.48, cy, r * 0.56, r * 0.44, r * 0.16, 10, -t * 1.5 + 0.31, "#26c43a", "#96ffa4", "#0e5218");
-        drawGear(ctx, cx, cy, r, r * 0.84, r * 0.24, 20, t * 0.75, "#d82626", "#ff9494", "#630d0d");
-        ctx.restore();
+        // Authentic Brian Paul 3D OpenGL glxgears: real 3D tooth quads + GL_FLAT directional face lighting on pure #000
+        clear(ctx, w, h, "#000000");
+        const quads = [];
+        const camRX = -0.32 + Math.sin(t * 0.35) * 0.14;
+        const camRY =  0.48 + Math.cos(t * 0.28) * 0.18;
+        const fov = u * 1.48;
+        const ang = t * 1.25;
+        push3DGearQuads(quads, -0.82,  0.62, 0.38, 1.92, 20, 0.62, ang, [224, 38, 32], camRX, camRY, w, h, fov);
+        push3DGearQuads(quads,  2.04,  0.62, 0.26, 1.08, 10, 0.62, -ang * 2 - 0.16, [38, 212, 52], camRX, camRY, w, h, fov);
+        push3DGearQuads(quads, -0.82, -2.24, 0.26, 1.08, 10, 0.42, -ang * 2 - 0.28, [48, 108, 246], camRX, camRY, w, h, fov);
+        quads.sort((a, b) => b.z - a.z);
+        for (let i = 0; i < quads.length; i++) {
+          const q = quads[i];
+          const p = q.pts;
+          ctx.fillStyle = q.col;
+          ctx.strokeStyle = q.col;
+          ctx.lineWidth = 0.7;
+          ctx.beginPath();
+          ctx.moveTo(p[0].x, p[0].y); ctx.lineTo(p[1].x, p[1].y);
+          ctx.lineTo(p[2].x, p[2].y); ctx.lineTo(p[3].x, p[3].y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
         return true;
       }
 
       case "sgi_atlantis": {
-        const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0, "#056396"); g.addColorStop(0.55, "#022d52"); g.addColorStop(1, "#000e1f");
-        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-        // Dynamic volumetric sunbeams + caustic shimmer
-        for (let i = 0; i < 6; i++) {
-          const rx = w * (0.14 + i * 0.16 + Math.sin(t * 0.45 + i * 1.1) * 0.035);
-          ctx.fillStyle = `rgba(140,228,255,${0.045 + 0.025 * Math.sin(t * 1.3 + i)})`;
-          ctx.beginPath(); ctx.moveTo(rx - 18, 0); ctx.lineTo(rx + 22, 0); ctx.lineTo(rx + 105, h); ctx.lineTo(rx - 60, h); ctx.closePath(); ctx.fill();
+        // Authentic Mark Kilgard SGI IRIS GL / OpenGL Atlantis: solid deep ocean blue + 3D GL_FLAT polygonal whales, shark & dolphins
+        clear(ctx, w, h, "#001a3d");
+        const tris = [];
+        const fov = u * 1.25;
+        const creatures = [
+          { r: 2.6, y:  0.15, spd:  0.42, sc: 1.05, rgb: [72, 118, 168], whale: true,  shark: false, ph: 0.0 },
+          { r: 2.1, y: -0.95, spd: -0.62, sc: 0.68, rgb: [110, 128, 146], whale: false, shark: true,  ph: 2.1 },
+          { r: 1.8, y:  0.85, spd:  0.78, sc: 0.50, rgb: [78, 158, 214], whale: false, shark: false, ph: 1.1 },
+          { r: 1.9, y:  0.55, spd:  0.78, sc: 0.48, rgb: [78, 158, 214], whale: false, shark: false, ph: 1.7 },
+          { r: 2.3, y: -0.35, spd:  0.68, sc: 0.52, rgb: [88, 168, 224], whale: false, shark: false, ph: 3.8 },
+        ];
+        for (let i = 0; i < creatures.length; i++) {
+          const c = creatures[i];
+          const orb = t * c.spd + c.ph;
+          const cx = Math.cos(orb) * c.r;
+          const cz = Math.sin(orb) * c.r * 0.72;
+          const cy = c.y + Math.sin(orb * 2) * 0.28;
+          // Tangent heading along 3D elliptical orbit
+          const dx = -Math.sin(orb) * c.r * Math.sign(c.spd);
+          const dz =  Math.cos(orb) * c.r * 0.72 * Math.sign(c.spd);
+          const yaw = Math.atan2(-dz, dx);
+          const pitch = -Math.cos(orb * 2) * 0.16;
+          push3DCetacean(tris, cx, cy, cz, yaw, pitch, c.sc, t * (c.whale ? 4.2 : 6.8) + i, c.rgb, c.shark, c.whale, w, h, fov);
         }
-        // Rising bubble curtains
-        ctx.fillStyle = "rgba(200,245,255,0.45)";
-        for (let b = 0; b < 22; b++) {
-          const bx = hash(b * 6.3) * w + Math.sin(t * 2.4 + b) * 6;
-          const by = h * (1 - ((t * (0.09 + hash(b) * 0.07) + hash(b * 3.1)) % 1));
-          ctx.beginPath(); ctx.arc(bx, by, Math.max(1.2, u * 0.005 * (0.6 + hash(b))), 0, Math.PI * 2); ctx.fill();
-        }
-        // Counter-shaded whales, dolphins & shark (SGI IRIS GL Atlantis tribute)
-        for (let i = 0; i < 6; i++) {
-          const ph = t * (0.48 + i * 0.055) + i * 1.18;
-          const x = w * (0.5 + 0.44 * Math.sin(ph));
-          const y = h * (0.18 + i * 0.125 + 0.055 * Math.cos(ph * 2));
-          const dir = Math.cos(ph) >= 0 ? 1 : -1;
-          const pitch = -Math.sin(ph * 2) * 0.14 * dir;
-          const isWhale = i === 0;
-          const isShark = i === 2;
-          const sc = u * (isWhale ? 0.115 : isShark ? 0.075 : 0.056);
-          ctx.save(); ctx.translate(x, y); ctx.rotate(pitch); ctx.scale(dir, 1);
-          const bg2 = ctx.createLinearGradient(0, -sc * 0.72, 0, sc * 0.72);
-          if (isWhale) { bg2.addColorStop(0, "#1d324a"); bg2.addColorStop(0.55, "#456c92"); bg2.addColorStop(1, "#bcd8ee"); }
-          else if (isShark) { bg2.addColorStop(0, "#354657"); bg2.addColorStop(0.58, "#64778a"); bg2.addColorStop(1, "#b8c7d6"); }
-          else { bg2.addColorStop(0, "#245f8a"); bg2.addColorStop(0.55, "#5ca8d6"); bg2.addColorStop(1, "#cbe8fa"); }
-          ctx.fillStyle = bg2;
-          const fluke = Math.sin(t * (isWhale ? 4.2 : 7.5) + i) * sc * 0.2;
+        tris.sort((a, b) => b.z - a.z);
+        for (let i = 0; i < tris.length; i++) {
+          const tr = tris[i];
+          const p = tr.pts;
+          ctx.fillStyle = tr.col;
+          ctx.strokeStyle = tr.col;
+          ctx.lineWidth = 0.6;
           ctx.beginPath();
-          if (isWhale) {
-            // Humpback whale: rounded rostrum, arched back, deep throat pleats, broad tail flukes
-            ctx.moveTo(sc * 1.32, sc * 0.04);
-            ctx.quadraticCurveTo(sc * 1.36, -sc * 0.22, sc * 0.85, -sc * 0.34);
-            ctx.quadraticCurveTo(sc * 0.15, -sc * 0.44, -sc * 0.72, -sc * 0.10);
-            ctx.lineTo(-sc * 1.36, -sc * 0.38 + fluke);
-            ctx.lineTo(-sc * 1.08, fluke * 0.35);
-            ctx.lineTo(-sc * 1.36, sc * 0.38 + fluke);
-            ctx.lineTo(-sc * 0.72, sc * 0.11);
-            ctx.quadraticCurveTo(sc * 0.35, sc * 0.48, sc * 1.15, sc * 0.22);
-            ctx.quadraticCurveTo(sc * 1.32, sc * 0.14, sc * 1.32, sc * 0.04);
-          } else if (isShark) {
-            // Reef shark: pointed snout, streamlined fuselage, asymmetric vertical crescent caudal fin
-            ctx.moveTo(sc * 1.44, 0);
-            ctx.quadraticCurveTo(sc * 0.55, -sc * 0.36, -sc * 0.68, -sc * 0.09);
-            ctx.lineTo(-sc * 1.46, -sc * 0.52 + fluke * 0.5);
-            ctx.lineTo(-sc * 1.06, -sc * 0.02);
-            ctx.lineTo(-sc * 1.32, sc * 0.34 + fluke * 0.5);
-            ctx.lineTo(-sc * 0.68, sc * 0.10);
-            ctx.quadraticCurveTo(sc * 0.52, sc * 0.32, sc * 1.44, 0);
-          } else {
-            // Bottlenose dolphin: distinct beak rostrum, melon forehead, sleek flukes
-            ctx.moveTo(sc * 1.46, sc * 0.05);
-            ctx.lineTo(sc * 1.18, -sc * 0.05);
-            ctx.quadraticCurveTo(sc * 0.72, -sc * 0.44, -sc * 0.64, -sc * 0.10);
-            ctx.lineTo(-sc * 1.36, -sc * 0.40 + fluke);
-            ctx.lineTo(-sc * 1.06, fluke * 0.35);
-            ctx.lineTo(-sc * 1.36, sc * 0.40 + fluke);
-            ctx.lineTo(-sc * 0.64, sc * 0.11);
-            ctx.quadraticCurveTo(sc * 0.52, sc * 0.38, sc * 1.46, sc * 0.05);
-          }
-          ctx.closePath(); ctx.fill();
-          // Dorsal & pectoral fins + subtle eye/gill details
-          ctx.fillStyle = isWhale ? "#1a2d42" : isShark ? "#2d3c4b" : "#1f537a";
-          ctx.beginPath();
-          if (isWhale) {
-            ctx.moveTo(-sc * 0.18, -sc * 0.25);
-            ctx.quadraticCurveTo(-sc * 0.34, -sc * 0.46, -sc * 0.46, -sc * 0.18);
-          } else {
-            ctx.moveTo(sc * 0.16, -sc * 0.26);
-            ctx.quadraticCurveTo(-sc * 0.12, -sc * (isShark ? 0.92 : 0.70), -sc * 0.34, -sc * 0.20);
-          }
-          ctx.closePath(); ctx.fill();
-          ctx.beginPath();
-          ctx.moveTo(sc * 0.42, sc * 0.16);
-          ctx.quadraticCurveTo(sc * (isWhale ? -0.05 : 0.10), sc * (isWhale ? 1.02 : 0.58), -sc * (isWhale ? 0.24 : 0.12), sc * 0.18);
-          ctx.closePath(); ctx.fill();
-          ctx.fillStyle = "rgba(10,20,32,0.75)";
-          ctx.beginPath(); ctx.arc(sc * 0.95, -sc * 0.04, Math.max(1.1, sc * 0.035), 0, Math.PI * 2); ctx.fill();
-          ctx.restore();
+          ctx.moveTo(p[0].x, p[0].y); ctx.lineTo(p[1].x, p[1].y); ctx.lineTo(p[2].x, p[2].y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
         }
         return true;
       }
@@ -1280,71 +1983,151 @@
       }
 
       case "next_swirl": {
-        clear(ctx, w, h, "#08080a");
+        // Authentic NeXTSTEP BackSpace.app: 3D Revolving Matte-Black Magnesium NeXT Cube + Display PostScript spline ribbons!
+        clear(ctx, w, h, "#060608");
         const cx = w * 0.5, cy = h * 0.5;
-        ctx.lineWidth = Math.max(1.4, u * 0.012);
-        for (let i = 0; i < 14; i++) {
-          const a = t * 0.9 + (i / 14) * Math.PI * 2;
-          ctx.strokeStyle = `hsla(${(i * 25 + t * 50) % 360},90%,60%,0.75)`;
+        ctx.lineWidth = Math.max(1, u / 260);
+        const badgeCols = ["#33cc66", "#ffcc22", "#ee4422", "#9944cc"];
+        for (let r = 0; r < 4; r++) {
+          ctx.strokeStyle = badgeCols[r];
           ctx.beginPath();
-          for (let s = 0; s <= 24; s++) {
-            const p = s / 24;
-            const rad = p * u * 0.48;
-            const ang = a + p * 3.2 + Math.sin(t + p * 4) * 0.4;
-            const px = cx + Math.cos(ang) * rad, py = cy + Math.sin(ang) * rad;
-            if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          for (let s = 0; s <= 28; s++) {
+            const p = s / 28;
+            const ang = t * 0.75 + r * (Math.PI * 0.5) + p * 3.6;
+            const radX = u * (0.20 + p * 0.28);
+            const radY = u * (0.10 + p * 0.18);
+            const px = cx + Math.cos(ang) * radX;
+            const py = cy + Math.sin(ang) * radY;
+            s === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
           }
           ctx.stroke();
+        }
+        const rx = t * 0.58, ry = t * 0.82;
+        const sc = 1.08;
+        const wv = CUBE_V.map(([vx, vy, vz]) => {
+          const v = rotXY(vx * sc, vy * sc, vz * sc, rx, ry);
+          return { wx: v.x, wy: v.y, wz: v.z, p: proj3(v.x, v.y, v.z, w, h, u * 0.92, 4.6) };
+        });
+        const faces = [];
+        for (let fi = 0; fi < CUBE_F.length; fi++) {
+          const f = CUBE_F[fi];
+          const a = wv[f[0]], b = wv[f[1]], c = wv[f[2]], d = wv[f[3]];
+          if (!a.p || !b.p || !c.p || !d.p) continue;
+          const cross = (b.p.x - a.p.x) * (c.p.y - a.p.y) - (b.p.y - a.p.y) * (c.p.x - a.p.x);
+          if (cross < 0) continue;
+          const ux = b.wx - a.wx, uy = b.wy - a.wy, uz = b.wz - a.wz;
+          const vx2 = c.wx - a.wx, vy2 = c.wy - a.wy, vz2 = c.wz - a.wz;
+          faces.push({
+            fi,
+            z: (a.p.z + b.p.z + c.p.z + d.p.z) * 0.25,
+            col: shadeFlatRGB([74, 78, 84], -(uy * vz2 - uz * vy2), -(uz * vx2 - ux * vz2), -(ux * vy2 - uy * vx2)),
+            pts: [a.p, b.p, c.p, d.p]
+          });
+        }
+        faces.sort((a, b) => b.z - a.z);
+        for (let i = 0; i < faces.length; i++) {
+          const fc = faces[i], p = fc.pts;
+          ctx.fillStyle = fc.col;
+          ctx.strokeStyle = "#9aa0a8";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(p[0].x, p[0].y); ctx.lineTo(p[1].x, p[1].y);
+          ctx.lineTo(p[2].x, p[2].y); ctx.lineTo(p[3].x, p[3].y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          if (fc.fi === 1) {
+            const bx = (p[0].x + p[1].x + p[2].x + p[3].x) * 0.25;
+            const by = (p[0].y + p[1].y + p[2].y + p[3].y) * 0.25;
+            ctx.strokeStyle = "#111111";
+            ctx.lineWidth = Math.max(1.5, u / 180);
+            ctx.beginPath();
+            ctx.moveTo(p[0].x * 0.7 + p[3].x * 0.3, p[0].y * 0.7 + p[3].y * 0.3);
+            ctx.lineTo(p[1].x * 0.7 + p[2].x * 0.3, p[1].y * 0.7 + p[2].y * 0.3);
+            ctx.stroke();
+            const jSz = Math.max(3, Math.round(u * 0.024));
+            ctx.fillStyle = "#33cc66"; ctx.fillRect(bx - jSz, by, jSz, jSz);
+            ctx.fillStyle = "#ffcc22"; ctx.fillRect(bx, by, jSz, jSz);
+            ctx.fillStyle = "#ee4422"; ctx.fillRect(bx - jSz, by + jSz, jSz, jSz);
+            ctx.fillStyle = "#9944cc"; ctx.fillRect(bx, by + jSz, jSz, jSz);
+          }
         }
         return true;
       }
 
       case "beos_teapot": {
-        clear(ctx, w, h, "#1e3a5f");
-        const drawCube = (ox, oy, oz, rx, ry, sc, col) => {
-          const pv = CUBE_V.map(([vx, vy, vz]) => {
-            const r = rotXY(vx * sc, vy * sc, vz * sc, rx, ry);
-            return proj3(r.x + ox, r.y + oy, r.z + oz, w, h, u * 0.85, 5.2);
+        // Authentic BeOS R4/R5 OpenGL 3D Revolving Golden Utah Teapot (GL_FLAT Z-sorted lathed mesh!)
+        clear(ctx, w, h, "#10243e");
+        const rx = 0.36 + Math.sin(t * 0.55) * 0.24;
+        const ry = t * 1.05;
+        const fov = u * 1.18;
+        const baseRGB = [235, 184, 52];
+        const quads = [];
+        for (let i = 0; i < TEAPOT_QUADS.length; i++) {
+          const q = TEAPOT_QUADS[i];
+          const w0 = rotXY(q[0][0], q[0][1], q[0][2], rx, ry);
+          const w1 = rotXY(q[1][0], q[1][1], q[1][2], rx, ry);
+          const w2 = rotXY(q[2][0], q[2][1], q[2][2], rx, ry);
+          const w3 = rotXY(q[3][0], q[3][1], q[3][2], rx, ry);
+          const p0 = proj3(w0.x, w0.y, w0.z, w, h, fov, 4.4);
+          const p1 = proj3(w1.x, w1.y, w1.z, w, h, fov, 4.4);
+          const p2 = proj3(w2.x, w2.y, w2.z, w, h, fov, 4.4);
+          const p3 = proj3(w3.x, w3.y, w3.z, w, h, fov, 4.4);
+          if (!p0 || !p1 || !p2 || !p3) continue;
+          const ux = w1.x - w0.x, uy = w1.y - w0.y, uz = w1.z - w0.z;
+          const vx = w2.x - w0.x, vy = w2.y - w0.y, vz = w2.z - w0.z;
+          let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+          const cross2D = (p1.x - p0.x) * (p2.y - p0.y) - (p1.y - p0.y) * (p2.x - p0.x);
+          if (cross2D > 0) { nx = -nx; ny = -ny; nz = -nz; }
+          quads.push({
+            z: (p0.z + p1.z + p2.z + p3.z) * 0.25,
+            col: shadeFlatRGB(baseRGB, nx, ny, nz),
+            pts: [p0, p1, p2, p3]
           });
-          CUBE_F.forEach((f, fi) => {
-            const p0 = pv[f[0]], p1 = pv[f[1]], p2 = pv[f[2]], p3 = pv[f[3]];
-            if (!p0 || !p1 || !p2 || !p3) return;
-            const cross = (p1.x - p0.x) * (p2.y - p0.y) - (p1.y - p0.y) * (p2.x - p0.x);
-            if (cross < 0) return;
-            ctx.fillStyle = col[fi % col.length];
-            ctx.strokeStyle = "#111"; ctx.lineWidth = 1;
-            ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y); ctx.closePath();
-            ctx.fill(); ctx.stroke();
-          });
-        };
-        drawCube(-1.1, Math.sin(t * 1.4) * 0.4, 0.3, t * 0.9, t * 0.65, 0.72, ["#3366cc","#ffdd33","#cc3333"]);
-        drawCube(1.05, Math.cos(t * 1.2) * 0.45, -0.2, -t * 0.75, t * 1.0, 0.68, ["#ffdd33","#3366cc","#eeeeee"]);
+        }
+        quads.sort((a, b) => b.z - a.z);
+        for (let i = 0; i < quads.length; i++) {
+          const q = quads[i], p = q.pts;
+          ctx.fillStyle = q.col;
+          ctx.strokeStyle = q.col;
+          ctx.lineWidth = 0.65;
+          ctx.beginPath();
+          ctx.moveTo(p[0].x, p[0].y); ctx.lineTo(p[1].x, p[1].y);
+          ctx.lineTo(p[2].x, p[2].y); ctx.lineTo(p[3].x, p[3].y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
         return true;
       }
 
       // ==================== COMMODORE 64 / AMIGA / ATARI ST ====================
       case "c64_10print": {
-        // Authentic C64 light blue border + dark blue interior
+        // Authentic C64 40x25 PETSCII CHR$(205)/CHR$(206) 8x8 bitmap character grid inside VIC-II border
         clear(ctx, w, h, C64[14]);
         const pad = Math.max(8, Math.round(u * 0.06));
+        const px = Math.max(1, Math.round((h - pad * 2) / 200));
+        const cell = 8 * px;
+        const cols = Math.max(8, Math.floor((w - pad * 2) / cell));
+        const rows = Math.max(6, Math.floor((h - pad * 2) / cell));
+        const ox = Math.floor((w - cols * cell) * 0.5);
+        const oy = Math.floor((h - rows * cell) * 0.5);
         ctx.fillStyle = C64[6];
-        ctx.fillRect(pad, pad, w - pad * 2, h - pad * 2);
-        const cell = Math.max(8, Math.round(u / 18));
-        const cols = Math.floor((w - pad * 2) / cell);
-        const rows = Math.floor((h - pad * 2) / cell);
-        const scroll = Math.floor(t * 3);
-        ctx.strokeStyle = C64[14];
-        ctx.lineWidth = Math.max(1.5, cell * 0.22);
-        ctx.beginPath();
+        ctx.fillRect(ox, oy, cols * cell, rows * cell);
+        const scroll = Math.floor(t * 4);
+        ctx.fillStyle = C64[14];
         for (let r = 0; r < rows; r++) {
           for (let c = 0; c < cols; c++) {
             const bit = hash(c * 17.3 + (r + scroll) * 41.7) > 0.5;
-            const x = pad + c * cell, y = pad + r * cell;
-            if (bit) { ctx.moveTo(x, y); ctx.lineTo(x + cell, y + cell); }
-            else { ctx.moveTo(x + cell, y); ctx.lineTo(x, y + cell); }
+            const x0 = ox + c * cell, y0 = oy + r * cell;
+            // Exact 8x8 2px-thick Commodore 64 PETSCII diagonal character ROM bitmap!
+            for (let k = 0; k < 8; k++) {
+              const gx = bit ? k : (7 - k);
+              ctx.fillRect(x0 + gx * px, y0 + k * px, px * (gx < 7 ? 2 : 1), px);
+              if (gx > 0 && !bit) ctx.fillRect(x0 + (gx - 1) * px, y0 + k * px, px, px);
+            }
           }
         }
-        ctx.stroke();
         return true;
       }
 
@@ -1411,47 +2194,70 @@
       }
 
       case "c64_sprites": {
-        clear(ctx, w, h, C64[0]);
+        clear(ctx, w, h, C64[6]);
+        // Authentic VIC-II raster interrupt zone bars + multiplexed 24x21 hardware sprites!
+        const px = Math.max(1, Math.round(u / 200));
+        for (let z = 0; z < 4; z++) {
+          ctx.fillStyle = C64[14];
+          ctx.fillRect(0, Math.round(h * (0.22 + z * 0.2)), w, px);
+        }
+        const sprs = getC64Sprites();
+        const hw = window.StarfieldVintageHW;
         for (let i = 0; i < 24; i++) {
-          const x = snap(w * (0.5 + 0.44 * Math.sin(t * (0.9 + (i % 5) * 0.1) + i * 0.42)));
-          const y = snap(h * (0.12 + 0.76 * (i / 24) + Math.cos(t * 2.2 + i * 0.5) * 0.06));
-          const r = Math.max(4, Math.round(u * 0.036));
-          ctx.fillStyle = C64[1 + (i % 15)];
-          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = "#fff";
-          ctx.fillRect(Math.round(x - r * 0.4), Math.round(y - r * 0.4), Math.max(2, Math.round(r * 0.35)), Math.max(2, Math.round(r * 0.35)));
+          const x = Math.round(w * (0.5 + 0.42 * Math.sin(t * (0.9 + (i % 5) * 0.1) + i * 0.42)));
+          const y = Math.round(h * (0.10 + 0.80 * (i / 24) + Math.cos(t * 2.2 + i * 0.5) * 0.05));
+          if (sprs && hw) {
+            hw.drawSprite(ctx, sprs[i % sprs.length], x, y, px, false);
+          } else {
+            ctx.fillStyle = C64[1 + (i % 15)];
+            ctx.fillRect(x - 6, y - 6, 12, 12);
+          }
         }
         return true;
       }
 
       case "amiga_guru": {
+        // Authentic Amiga Kickstart Top-of-Screen Guru Meditation Alert (fits 100% inside 320..352px width!)
         clear(ctx, w, h, "#000000");
-        const flash = Math.floor(t * 1.8) % 2 === 0;
-        const pad = Math.max(8, Math.round(u * 0.05));
-        const bw = Math.max(3, Math.round(u * 0.022));
+        const flash = Math.floor(t * 1.4) % 2 === 0;
+        const px = Math.max(1, Math.floor(w / 320));
+        const pad = 4 * px;
+        const boxY = 4 * px;
+        const boxH = Math.max(36 * px, Math.round(h * 0.22));
         if (flash) {
-          ctx.strokeStyle = "#ff1818";
-          ctx.lineWidth = bw;
-          ctx.strokeRect(pad, Math.round(h * 0.18), w - pad * 2, Math.round(h * 0.36));
+          ctx.fillStyle = "#ff0000";
+          ctx.fillRect(pad, boxY, w - pad * 2, px * 3);
+          ctx.fillRect(pad, boxY + boxH - px * 3, w - pad * 2, px * 3);
+          ctx.fillRect(pad, boxY, px * 3, boxH);
+          ctx.fillRect(w - pad - px * 3, boxY, px * 3, boxH);
         }
-        const fs = Math.max(8, Math.round(w / 46));
+        const line1 = w < 368
+          ? "Software Failure. Press left mouse."
+          : "Software Failure.  Press left mouse button to continue.";
+        const line2 = "Guru Meditation #80000004.0000AAC0";
+        const fs = Math.max(8, Math.floor((w - pad * 4) / Math.max(36, line1.length)));
         if (isHD) ctx.font = `bold ${fs}px monospace`;
-        drawRomOrFont(ctx, "Software Failure.   Press left mouse button to continue.", w * 0.5, h * 0.31, fs, "#ff1818", "center", isHD);
-        drawRomOrFont(ctx, "Guru Meditation #80000004.0000AAC0", w * 0.5, h * 0.42, fs, "#ff1818", "center", isHD);
+        drawRomOrFont(ctx, line1, Math.round(w * 0.5), Math.round(boxY + boxH * 0.36), fs, "#ff0000", "center", isHD);
+        drawRomOrFont(ctx, line2, Math.round(w * 0.5), Math.round(boxY + boxH * 0.68), fs, "#ff0000", "center", isHD);
         return true;
       }
 
       case "amiga_vectorballs": {
-        clear(ctx, w, h, "#060914");
-        // Subtle Amiga horizon copper beam
-        ctx.fillStyle = "rgba(35,85,180,0.16)";
-        ctx.fillRect(0, h * 0.72, w, h * 0.28);
+        clear(ctx, w, h, "#000011");
+        // Authentic Amiga Copper horizon bars (stepped 12-bit OCS scanlines, zero CSS alpha blur)
+        const hzY = Math.round(h * 0.72);
+        const copper = ["#111133", "#112255", "#223377", "#335599", "#223366", "#111133"];
+        const bh = Math.max(2, Math.ceil((h - hzY) / copper.length));
+        for (let c = 0; c < copper.length; c++) {
+          ctx.fillStyle = copper[c];
+          ctx.fillRect(0, hzY + c * bh, w, bh);
+        }
         const balls = [];
         const morph = 0.5 + 0.5 * Math.sin(t * 0.65);
+        let idx = 0;
         for (let x = -1; x <= 1; x++) {
           for (let y = -1; y <= 1; y++) {
             for (let z = -1; z <= 1; z++) {
-              // Skip core center and center of each face for open sculpted lattice / sphere morph
               if (x === 0 && y === 0 && z === 0) continue;
               const l = Math.hypot(x, y, z) || 1;
               const sx = (x / l) * 1.48, sy = (y / l) * 1.48, sz = (z / l) * 1.48;
@@ -1460,17 +2266,25 @@
               const bz = z * (1 - morph) + sz * morph;
               const r = rotXY(bx, by, bz, t * 0.85, t * 1.15);
               const p = proj3(r.x, r.y, r.z, w, h, u * 0.85, 4.4);
-              if (p) balls.push(p);
+              if (p) balls.push({ p, cIdx: (Math.abs(x) + Math.abs(y) + Math.abs(z) + (idx++)) & 3 });
             }
           }
         }
-        balls.sort((a, b) => b.z - a.z);
-        const spr = getBallSprite();
+        balls.sort((a, b) => b.p.z - a.p.z);
+        const bobs = getAmigaBobSprites();
+        const prev = ctx.imageSmoothingEnabled;
+        ctx.imageSmoothingEnabled = false;
         for (let i = 0; i < balls.length; i++) {
-          const p = balls[i];
-          const r = Math.max(3, p.s * 0.24);
-          ctx.drawImage(spr, p.x - r, p.y - r, r * 2, r * 2);
+          const { p, cIdx } = balls[i];
+          const sz = Math.max(8, Math.round(p.s * 0.46));
+          if (bobs && bobs[cIdx]?.canvas) {
+            ctx.drawImage(bobs[cIdx].canvas, Math.round(p.x - sz * 0.5), Math.round(p.y - sz * 0.5), sz, sz);
+          } else {
+            ctx.fillStyle = "#55aaff";
+            ctx.fillRect(Math.round(p.x - sz * 0.5), Math.round(p.y - sz * 0.5), sz, sz);
+          }
         }
+        ctx.imageSmoothingEnabled = prev;
         return true;
       }
 
@@ -1513,17 +2327,21 @@
       }
 
       case "amiga_bobs": {
-        clear(ctx, w, h, "#02030a");
-        const n = 36;
+        clear(ctx, w, h, "#000000");
+        const bobs = getAmigaBobSprites();
+        const hw = window.StarfieldVintageHW;
+        const px = Math.max(1, Math.round(u / 200));
+        const n = Math.max(24, Math.round(44 * dMul));
         for (let i = 0; i < n; i++) {
-          const a = t * 1.6 + i * 0.22;
-          const x = w * 0.5 + Math.sin(a * 1.15) * w * 0.36;
-          const y = h * 0.5 + Math.sin(a * 1.85 + 0.5) * h * 0.36;
-          const r = Math.max(4, u * 0.055);
-          ctx.fillStyle = `hsla(${(i * 12 + t * 50) % 360},90%,60%,0.85)`;
-          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = "rgba(255,255,255,0.45)";
-          ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.32, 0, Math.PI * 2); ctx.fill();
+          const a = t * 1.7 + i * 0.16;
+          const x = Math.round(w * 0.5 + Math.sin(a * 1.15) * w * 0.36);
+          const y = Math.round(h * 0.5 + Math.sin(a * 1.85 + 0.5) * h * 0.36);
+          if (bobs && hw) {
+            hw.drawSprite(ctx, bobs[i & 3], x, y, px, false);
+          } else {
+            ctx.fillStyle = "#3388ff";
+            ctx.fillRect(x - 6, y - 6, 12, 12);
+          }
         }
         return true;
       }
@@ -1554,7 +2372,10 @@
           buf32[i] = ST_PAL32[v];
         }
         oc.putImageData(img, 0, 0);
+        const prevSmooth = ctx.imageSmoothingEnabled;
+        ctx.imageSmoothingEnabled = Boolean(isHD);
         ctx.drawImage(c, 0, 0, w, h);
+        ctx.imageSmoothingEnabled = prevSmooth;
         return true;
       }
 
@@ -1625,15 +2446,61 @@
       }
 
       case "zx_attrclash": {
+        // Authentic Sinclair ZX Spectrum 32x24 8x8 ULA Attribute Clash:
+        // Moving 1-bit pixel sprites overwrite the entire 8x8 attribute block's INK & PAPER colors!
         const cols = 32, rows = 24;
         const cw = w / cols, ch = h / rows;
+        const movers = [
+          { x: 16 + Math.sin(t * 1.35) * 11, y: 12 + Math.cos(t * 1.85) * 8, r: 3.6, ink: 6, paper: 1 },
+          { x: 16 + Math.cos(t * 1.65 + 1.2) * 12, y: 12 + Math.sin(t * 1.15) * 8.5, r: 3.4, ink: 5, paper: 2 },
+          { x: 16 + Math.sin(t * 0.95 + 2.5) * 10, y: 12 + Math.sin(t * 2.1) * 7.5, r: 3.2, ink: 4, paper: 3 }
+        ];
+        const pxW = cw / 8, pxH = ch / 8;
         for (let r = 0; r < rows; r++) {
+          const isGround = r >= 20;
           for (let c = 0; c < cols; c++) {
-            const v = Math.floor((Math.sin(c * 0.3 + t * 2) + Math.cos(r * 0.35 - t * 1.7)) * 3 + 4) & 7;
-            ctx.fillStyle = ZX[v];
-            ctx.fillRect(c * cw, r * ch, cw + 1, ch + 1);
-            ctx.fillStyle = ZX[(v + 3) & 7];
-            ctx.fillRect(c * cw + cw * 0.25, r * ch + ch * 0.25, cw * 0.5, ch * 0.5);
+            let ink = isGround ? 4 : (((c + r) & 1) ? 7 : 5);
+            let paper = isGround ? ((c & 1) ? 0 : 1) : 0;
+            for (let m = 0; m < movers.length; m++) {
+              const mv = movers[m];
+              const dx = (c + 0.5) - mv.x, dy = (r + 0.5) - mv.y;
+              if (dx * dx + dy * dy <= (mv.r + 0.75) * (mv.r + 0.75)) {
+                ink = mv.ink;
+                paper = mv.paper;
+              }
+            }
+            const x0 = Math.floor(c * cw), y0 = Math.floor(r * ch);
+            const cellW = Math.ceil((c + 1) * cw) - x0, cellH = Math.ceil((r + 1) * ch) - y0;
+            ctx.fillStyle = ZX[paper];
+            ctx.fillRect(x0, y0, cellW, cellH);
+
+            ctx.fillStyle = ZX[ink];
+            if (isGround) {
+              ctx.fillRect(x0, y0, cellW, Math.max(1, Math.round(pxH * 2)));
+              if ((c + r) & 1) ctx.fillRect(x0 + Math.round(pxW * 2), y0 + Math.round(pxH * 4), Math.round(pxW * 4), Math.max(1, Math.round(pxH * 2)));
+            } else if (((c * 7 + r * 13) % 11) === 0) {
+              ctx.fillRect(x0 + Math.round(pxW * 3), y0 + Math.round(pxH * 3), Math.max(1, Math.round(pxW * 2)), Math.max(1, Math.round(pxH * 2)));
+            }
+            for (let m = 0; m < movers.length; m++) {
+              const mv = movers[m];
+              const dx = (c + 0.5) - mv.x, dy = (r + 0.5) - mv.y;
+              if (dx * dx + dy * dy > (mv.r + 0.9) * (mv.r + 0.9)) continue;
+              for (let py = 0; py < 8; py += 2) {
+                for (let px = 0; px < 8; px += 2) {
+                  const gx = c + (px + 1) / 8 - mv.x;
+                  const gy = r + (py + 1) / 8 - mv.y;
+                  const d2 = gx * gx + gy * gy;
+                  if (d2 <= mv.r * mv.r && (((px >> 1) + (py >> 1)) & 1 || d2 > (mv.r - 1.1) * (mv.r - 1.1))) {
+                    ctx.fillRect(
+                      Math.round(c * cw + px * pxW),
+                      Math.round(r * ch + py * pxH),
+                      Math.max(1, Math.ceil(pxW * 2)),
+                      Math.max(1, Math.ceil(pxH * 2))
+                    );
+                  }
+                }
+              }
+            }
           }
         }
         return true;
@@ -1700,21 +2567,68 @@
       }
 
       case "bbc_teletext": {
+        // Authentic BBC Micro SAA5050 40x25 Mode 7 Teletext (CEEFAX P100) with live clock, 2x3 sixel banner & Fastext bar!
         clear(ctx, w, h, "#000000");
         const cols = 40, rows = 25;
         const cw = w / cols, ch = h / rows;
-        ctx.fillStyle = BBC[4]; ctx.fillRect(0, 0, w, Math.round(ch * 2));
-        const fs = Math.max(8, Math.round(ch * 1.1));
+        const fs = Math.max(8, Math.floor(Math.min(cw * 1.1, ch * 0.92)));
         if (isHD) ctx.font = `bold ${fs}px monospace`;
-        drawRomOrFont(ctx, "P100 CEEFAX 100  BBC MICRO MODE 7", cw, ch, fs, BBC[3], "left", isHD);
-        for (let r = 3; r < rows - 2; r++) {
-          for (let c = 1; c < cols - 1; c++) {
-            const wave = Math.sin(c * 0.25 + t * 2.2) + Math.cos(r * 0.35 - t * 1.8);
-            if (wave > 0.2) {
-              ctx.fillStyle = BBC[1 + ((Math.floor(wave * 3 + t * 2) % 6 + 6) % 6)];
-              ctx.fillRect(Math.round(c * cw), Math.round(r * ch), Math.ceil(cw - 1), Math.ceil(ch - 1));
-            }
-          }
+
+        const pageNum = 100 + (Math.floor(t / 7) % 4);
+        const clk = clockText || "19:54:32";
+        drawRomOrFont(ctx, `P${pageNum} CEEFAX 1 ${pageNum}`, Math.round(cw), Math.round(ch * 0.7), fs, BBC[7], "left", isHD);
+        drawRomOrFont(ctx, clk, Math.round(w - cw), Math.round(ch * 0.7), fs, BBC[3], "right", isHD);
+
+        ctx.fillStyle = BBC[4];
+        ctx.fillRect(Math.round(cw * 0.5), Math.round(ch * 1.3), Math.round(w - cw), Math.round(ch * 3.4));
+        const sxW = Math.max(2, Math.floor(cw * 0.46)), sxH = Math.max(2, Math.floor(ch * 0.30));
+        const banner = "BBC CEEFAX";
+        const bSc = Math.max(1, Math.min(Math.floor((w * 0.62) / (banner.length * 8)), Math.round(ch * 2.1 / 8)));
+        if (window.StarfieldVintageHW) {
+          window.StarfieldVintageHW.drawBitmapText(ctx, banner, Math.round(cw * 1.8), Math.round(ch * 2.1), bSc, BBC[3], "left");
+        } else {
+          drawRomOrFont(ctx, banner, Math.round(cw * 1.8), Math.round(ch * 3.0), fs * 1.8, BBC[3], "left", true);
+        }
+        for (let s = 0; s < 6; s++) {
+          const lit = ((Math.floor(t * 3) + s) % 6);
+          ctx.fillStyle = lit < 2 ? BBC[6] : lit < 4 ? BBC[2] : BBC[3];
+          ctx.fillRect(Math.round(w - cw * 8.2 + s * (sxW * 2 + 2)), Math.round(ch * 2.0), sxW * 2, sxH * 5);
+        }
+
+        ctx.fillStyle = BBC[3];
+        ctx.fillRect(Math.round(cw), Math.round(ch * 5.2), Math.round(w - cw * 2), Math.max(2, sxH));
+
+        const pages = [
+          [BBC[6], "BBC MICRO SETS 2MHZ 6502 MARK", "102"],
+          [BBC[7], "HOME MICROS TOP UK GAME CHARTS", "104"],
+          [BBC[2], "FINANCE: FTSE 100 & STERLING", "200"],
+          [BBC[3], "WEATHER: SUNNY ACROSS SOUTH", "400"],
+          [BBC[6], "SCIENCE: TELETEXT SATELLITE", "152"],
+          [BBC[7], "SPORT: GRAND PRIX QUALIFYING", "300"],
+          [BBC[5], "TV: BBC1 / BBC2 EVENING GUIDE", "600"]
+        ];
+        const rot = Math.floor(t / 7) % pages.length;
+        for (let i = 0; i < 6; i++) {
+          const item = pages[(i + rot) % pages.length];
+          const ry = Math.round(ch * (7.0 + i * 2.4));
+          drawRomOrFont(ctx, item[1], Math.round(cw * 1.2), ry, fs, item[0], "left", isHD);
+          drawRomOrFont(ctx, item[2], Math.round(w - cw * 1.2), ry, fs, BBC[3], "right", isHD);
+        }
+
+        ctx.fillStyle = BBC[6];
+        ctx.fillRect(Math.round(cw), Math.round(ch * 21.8), Math.round(w - cw * 2), Math.max(1, sxH));
+        const fastext = [
+          ["NEWS", BBC[1], BBC[7]],
+          ["SPORT", BBC[2], BBC[0]],
+          ["WEATHER", BBC[3], BBC[0]],
+          ["INDEX", BBC[6], BBC[0]]
+        ];
+        const fw = (w - cw * 2) / 4;
+        for (let f = 0; f < 4; f++) {
+          const fx = Math.round(cw + f * fw);
+          ctx.fillStyle = fastext[f][1];
+          ctx.fillRect(fx, Math.round(ch * 22.7), Math.floor(fw - 2), Math.round(ch * 1.6));
+          drawRomOrFont(ctx, fastext[f][0], Math.round(fx + fw * 0.5), Math.round(ch * 23.5), fs, fastext[f][2], "center", isHD);
         }
         return true;
       }
@@ -1760,34 +2674,44 @@
           }
         }
         oc.putImageData(img, 0, 0);
+        const prevSmooth = ctx.imageSmoothingEnabled;
+        ctx.imageSmoothingEnabled = Boolean(isHD);
         ctx.drawImage(c, 0, 0, w, h);
+        ctx.imageSmoothingEnabled = prevSmooth;
         return true;
       }
 
       case "x68k_cybergrid": {
-        const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0, "#110022"); g.addColorStop(0.55, "#420545"); g.addColorStop(1, "#090018");
-        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-        // Retro sliced sun
-        const sr = u * 0.22, sx = w * 0.5, sy = h * 0.44;
-        const sg = ctx.createLinearGradient(sx, sy - sr, sx, sy + sr);
-        sg.addColorStop(0, "#ffee55"); sg.addColorStop(1, "#ff2277");
-        ctx.save(); ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.clip();
-        ctx.fillStyle = sg; ctx.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
-        ctx.fillStyle = "#2b0332";
-        for (let i = 0; i < 6; i++) ctx.fillRect(sx - sr, sy + i * sr * 0.16, sr * 2, sr * 0.045);
-        ctx.restore();
-        // Perspective scrolling neon floor
-        const hz = h * 0.56;
-        ctx.strokeStyle = "#ff44dd"; ctx.lineWidth = Math.max(1, u / 260);
+        // Sharp X68000 stepped raster bands + sliced pixel outrun sun (zero CSS linear gradients)
+        const skyBands = ["#100020","#1b0030","#280240","#380448","#4a064e","#5c0850"];
+        const hz = Math.round(h * 0.56);
+        const bh = Math.ceil(hz / skyBands.length);
+        for (let i = 0; i < skyBands.length; i++) {
+          ctx.fillStyle = skyBands[i];
+          ctx.fillRect(0, i * bh, w, bh);
+        }
+        ctx.fillStyle = "#080016";
+        ctx.fillRect(0, hz, w, h - hz);
+        const sr = Math.round(u * 0.22), sx = Math.round(w * 0.5), sy = Math.round(h * 0.44);
+        const sunCols = ["#ffee44","#ffcc33","#ff9933","#ff6655","#ff3377","#dd1177"];
+        const px = Math.max(1, Math.round(u / 240));
+        for (let dy = -sr; dy <= sr; dy += px) {
+          if (dy > 0 && ((dy / (px * 4)) | 0) % 2 === 1) continue;
+          const span = Math.round(Math.sqrt(Math.max(0, sr * sr - dy * dy)));
+          const ci = Math.min(5, Math.max(0, Math.floor(((dy + sr) / (2 * sr)) * 6)));
+          ctx.fillStyle = sunCols[ci];
+          ctx.fillRect(sx - span, sy + dy, span * 2, px);
+        }
+        ctx.strokeStyle = "#ff44dd"; ctx.lineWidth = px;
         for (let i = -8; i <= 8; i++) {
-          ctx.beginPath(); ctx.moveTo(w * 0.5 + i * w * 0.04, hz); ctx.lineTo(w * 0.5 + i * w * 0.22, h); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(Math.round(w * 0.5 + i * w * 0.04), hz); ctx.lineTo(Math.round(w * 0.5 + i * w * 0.22), h); ctx.stroke();
         }
         ctx.strokeStyle = "#44ffff";
         for (let r = 0; r < 10; r++) {
           const p = ((r / 10) + t * 0.65) % 1;
-          const y = hz + p * p * (h - hz);
-          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+          const y = Math.round(hz + p * p * (h - hz));
+          ctx.fillStyle = "#44ffff";
+          ctx.fillRect(0, y, w, px);
         }
         return true;
       }
@@ -1851,52 +2775,148 @@
       }
 
       case "pc98_kanji": {
-        clear(ctx, w, h, "#050a05");
-        const cols = 20;
-        const cw = w / cols;
-        const fs = Math.max(8, Math.round(cw * 0.72));
-        if (isHD) ctx.font = `bold ${fs}px monospace`;
-        const tokens = ["PC98","NEC","640","400","RAM","DOS","VRAM","GDC","FM","OPN"];
-        for (let i = 0; i < cols; i++) {
-          const yHead = ((t * (3 + hash(i) * 5) + hash(i * 4.9) * 20) % 24) - 4;
-          for (let k = 0; k < 6; k++) {
-            const y = (Math.floor(yHead) - k) * cw * 0.9;
-            if (y < 0 || y > h) continue;
-            const col = k === 0 ? "#ffe066" : `rgb(${Math.round(255 * (1 - k / 6.5))},${Math.round(176 * (1 - k / 6.5))},24)`;
-            drawRomOrFont(ctx, tokens[(i + k + Math.floor(t * 2)) % tokens.length], i * cw + cw * 0.5, y, fs, col, "center", isHD);
+        // Authentic NEC PC-9801 uPD7220 GDC Half-Width Katakana & Kanji Matrix Rain (8x8 pixel glyphs!)
+        clear(ctx, w, h, "#020802");
+        const px = Math.max(1, Math.round(u / 200));
+        const cell = 10 * px;
+        const cols = Math.max(12, Math.floor(w / cell));
+        const rows = Math.max(10, Math.floor(h / cell));
+        // 16 authentic 8x8 JIS half-width Katakana bitmaps (ｱ ｲ ｳ ｴ ｵ ｶ ｷ ｸ ｹ ｺ ｻ ｼ ｽ ｾ ｿ ﾀ)
+        const KANA = [
+          [0xfe,0x04,0x08,0x10,0x10,0x10,0x20,0x00], [0x04,0x0c,0x1c,0x34,0x64,0x04,0x04,0x00],
+          [0x10,0x10,0x7e,0x42,0x02,0x04,0x18,0x00], [0x00,0x7e,0x10,0x10,0x10,0x10,0xff,0x00],
+          [0x08,0x7e,0x08,0x18,0x28,0x48,0x18,0x00], [0x20,0xfe,0x22,0x22,0x42,0x42,0x8c,0x00],
+          [0x10,0x7c,0x10,0xfe,0x10,0x08,0x08,0x00], [0x18,0x24,0x42,0x04,0x08,0x10,0x60,0x00],
+          [0x40,0x7e,0x48,0x88,0x08,0x10,0x60,0x00], [0x00,0x7e,0x02,0x02,0x02,0x02,0x7e,0x00],
+          [0x48,0xfe,0x48,0x48,0x48,0x08,0x30,0x00], [0x62,0x02,0x64,0x04,0x08,0x10,0x60,0x00],
+          [0x00,0x7c,0x04,0x08,0x18,0x24,0xc2,0x00], [0x20,0xfe,0x22,0x24,0x20,0x20,0x1e,0x00],
+          [0x42,0x22,0x04,0x04,0x08,0x10,0x60,0x00], [0x3c,0x44,0x54,0x08,0x10,0x20,0xc0,0x00],
+        ];
+        for (let c = 0; c < cols; c++) {
+          const yHead = ((t * (4 + hash(c) * 6) + hash(c * 4.9) * 24) % (rows + 10)) - 2;
+          const x0 = Math.round(c * (w / cols) + px);
+          for (let k = 0; k < 9; k++) {
+            const rIdx = Math.floor(yHead) - k;
+            if (rIdx < 0 || rIdx >= rows) continue;
+            const y0 = rIdx * cell;
+            const glyph = KANA[(c * 7 + rIdx * 3 + (k === 0 ? (t * 10) | 0 : 0)) & 15];
+            ctx.fillStyle = k === 0 ? "#ffffaa" : k < 3 ? "#55ff66" : k < 6 ? "#11aa33" : "#084418";
+            for (let gy = 0; gy < 7; gy++) {
+              const bits = glyph[gy];
+              if (!bits) continue;
+              for (let gx = 0; gx < 8; gx++) {
+                if (bits & (128 >> gx)) ctx.fillRect(x0 + gx * px, y0 + gy * px, px, px);
+              }
+            }
           }
         }
         return true;
       }
 
       case "msx_sprites": {
-        clear(ctx, w, h, "#060b24");
-        for (let r = 0; r < 6; r++) {
-          for (let i = 0; i < 16; i++) {
-            const x = ((i / 16) + t * 0.08 * (r % 2 ? -1 : 1) + 2) % 1 * w;
-            const y = h * (0.18 + r * 0.13) + Math.sin(t * 3 + i * 0.55 + r) * h * 0.05;
-            ctx.fillStyle = ["#ff4444","#ffaa22","#ffff44","#44ff66","#44ddff","#cc66ff"][r];
-            ctx.fillRect(x - 4, y - 4, Math.max(6, u * 0.032), Math.max(6, u * 0.032));
+        // Authentic MSX2 Yamaha V9938 16x16 Hardware Sprites (Konami Vic Viper, TwinBee Bell & Alien Wave!)
+        clear(ctx, w, h, "#000000");
+        const px = Math.max(1, Math.round(u / 212));
+        for (let i = 0; i < 42; i++) {
+          const sx = Math.round(((hash(i * 3.7) - t * (0.14 + (i % 3) * 0.09)) % 1 + 1) % 1 * w);
+          const sy = Math.round(hash(i * 9.1) * h);
+          ctx.fillStyle = i % 3 === 0 ? "#ffffff" : "#5455ed";
+          ctx.fillRect(sx, sy, px, px);
+        }
+        const hw = window.StarfieldVintageHW;
+        if (!draw._msxSpr && hw && hw.compileSprite) {
+          const VIPER = [
+            ".......BB.......",
+            "......BWWB......",
+            "....BBWWWWBB....",
+            "..BBWWCCCCWWBB..",
+            ".BWWWWCCCCWWWWB.",
+            "BWWWWWWWWWWWWWWB",
+            "RRWWWWBBBBWWWWRR",
+            "OOOO..BBBB..OOOO",
+            "......B..B......"
+          ];
+          const ALIEN = [
+            "...GGGG..GGGG...",
+            "..GGGGGGGGGGGG..",
+            ".GGGWWGGGGWWGGG.",
+            "GGGGKKGGGGKKGGGG",
+            "GGGGGGGGGGGGGGGG",
+            ".GG.GGGGGGGG.GG.",
+            "GG..GG....GG..GG",
+            "...GG......GG..."
+          ];
+          const BELL = [
+            ".....YYYYYY.....",
+            "...YYYYWWYYYY...",
+            "..YYYWWYYYYYYY..",
+            "..YYYYYYYYYYYY..",
+            ".YYYYYYYYYYYYYY.",
+            ".YYYYYYYYYYYYYY.",
+            "WWWWWWWWWWWWWWWW",
+            "......OOOO......"
+          ];
+          draw._msxSpr = [
+            hw.compileSprite(VIPER, { B: "#5455ed", W: "#ffffff", C: "#42ebf5", R: "#fc5554", O: "#e6ce80" }),
+            hw.compileSprite(ALIEN, { G: "#5edc78", W: "#ffffff", K: "#000000" }),
+            hw.compileSprite(ALIEN, { G: "#c95bba", W: "#ffffff", K: "#000000" }),
+            hw.compileSprite(BELL,  { Y: "#e6ce80", W: "#ffffff", O: "#fc5554" }),
+          ];
+        }
+        const msx = draw._msxSpr;
+        if (msx && hw) {
+          // Player Vic Viper + 2 glowing Option orbs on left
+          const py = Math.round(h * (0.5 + 0.28 * Math.sin(t * 1.9)));
+          const px0 = Math.round(w * 0.18);
+          hw.drawSprite(ctx, msx[0], px0, py, px * 2, false);
+          for (let k = 1; k <= 2; k++) {
+            const oy = Math.round(h * (0.5 + 0.28 * Math.sin(t * 1.9 - k * 0.45)));
+            ctx.fillStyle = "#ff7978";
+            ctx.fillRect(px0 - k * px * 14 - px * 4, oy - px * 2, px * 7, px * 5);
+            ctx.fillStyle = "#e6ce80";
+            ctx.fillRect(px0 - k * px * 14 - px * 2, oy - px, px * 3, px * 3);
+          }
+          // Twin laser bolts
+          ctx.fillStyle = "#42ebf5";
+          for (let b = 0; b < 3; b++) {
+            const lx = Math.round(px0 + px * 18 + ((t * 2.4 + b * 0.33) % 1) * (w * 0.75));
+            ctx.fillRect(lx, py - px, px * 10, px * 2);
+          }
+          // Sine-wave alien formation + TwinBee powerup bells
+          for (let r = 0; r < 4; r++) {
+            for (let i = 0; i < 6; i++) {
+              const x = Math.round(((i / 6 + 0.32 - t * 0.11 * (r % 2 ? 0.8 : 1.1)) % 1 + 1) % 1 * (w * 0.68) + w * 0.30);
+              const y = Math.round(h * (0.18 + r * 0.21) + Math.sin(t * 3.2 + i * 0.7 + r) * h * 0.06);
+              const spr = (i === 5 && r % 2 === 0) ? msx[3] : msx[1 + (r & 1)];
+              hw.drawSprite(ctx, spr, x, y, px, false);
+            }
           }
         }
         return true;
       }
 
       case "msx_city": {
-        const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0, "#050618"); g.addColorStop(0.75, "#1a1f4d"); g.addColorStop(1, "#090a1c");
-        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-        const scroll = t * 48;
+        // MSX2 V9938 16-color stepped night sky bands (zero CSS linear gradients)
+        const bands = ["#000000", "#000033", "#222266", "#5455ed"];
+        const bh = Math.ceil((h * 0.78) / bands.length);
+        for (let b = 0; b < bands.length; b++) {
+          ctx.fillStyle = bands[b];
+          ctx.fillRect(0, b * bh, w, bh);
+        }
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, Math.round(h * 0.78), w, h);
+        const px = Math.max(1, Math.round(u / 212));
+        const scroll = Math.round(t * 48);
         const bw = Math.max(18, Math.round(w / 14));
         for (let i = -1; i < 16; i++) {
           const idx = Math.floor(scroll / bw) + i;
-          const x = i * bw - (scroll % bw);
-          const bh = h * (0.18 + hash(idx * 5.7) * 0.36);
-          ctx.fillStyle = "#080b1f"; ctx.fillRect(x, h - bh, bw - 2, bh);
-          ctx.fillStyle = "#ffdd55";
-          for (let wy = h - bh + 6; wy < h - 6; wy += 9) {
-            if (hash(idx * 17 + wy) > 0.35) ctx.fillRect(x + 4, wy, 4, 4);
-            if (hash(idx * 23 + wy) > 0.45) ctx.fillRect(x + bw - 10, wy, 4, 4);
+          const x = Math.round(i * bw - (scroll % bw));
+          const bldH = Math.round(h * (0.18 + hash(idx * 5.7) * 0.36));
+          ctx.fillStyle = "#000000"; ctx.fillRect(x, h - bldH, bw - px * 2, bldH);
+          ctx.fillStyle = "#e6ce80";
+          for (let wy = h - bldH + px * 4; wy < h - px * 4; wy += px * 6) {
+            if (hash(idx * 17 + wy) > 0.35) ctx.fillRect(x + px * 3, wy, px * 3, px * 3);
+            if (hash(idx * 23 + wy) > 0.45) ctx.fillRect(x + bw - px * 8, wy, px * 3, px * 3);
           }
         }
         return true;
@@ -1942,5 +2962,5 @@
     return false;
   }
 
-  window.StarfieldThirdParty = { LIST, draw };
+  window.StarfieldThirdParty = { LIST, draw, getADSprites };
 })();

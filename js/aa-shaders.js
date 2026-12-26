@@ -17,14 +17,15 @@
 
   const MODES = [
     { id: "none", label: "Off (Nearest)", shader: false },
+    { id: "crt", label: "CRT Scanlines (Trinitron)", shader: true, linear: false },
     { id: "bilinear", label: "Bilinear", shader: false },
     { id: "sharp_bilinear", label: "Sharp Bilinear", shader: true, linear: true },
-    { id: "bicubic", label: "Bicubic (Catmull-Rom)", shader: true, linear: false },
-    { id: "quincunx", label: "Quincunx (5-tap)", shader: true, linear: true },
-    { id: "fxaa", label: "FXAA 3.11", shader: true, linear: true },
     { id: "scale2x", label: "Scale2x (EPX)", shader: true, linear: false },
     { id: "hq2x", label: "HQ2x (HD)", shader: true, linear: false },
     { id: "xbr", label: "xBR (HD)", shader: true, linear: false },
+    { id: "fxaa", label: "FXAA 3.11", shader: true, linear: false },
+    { id: "bicubic", label: "Bicubic (Catmull-Rom)", shader: true, linear: false },
+    { id: "quincunx", label: "Quincunx (5-tap)", shader: true, linear: true },
     { id: "ssaa", label: "SSAA 2x (HD)", shader: true, linear: true },
   ];
 
@@ -54,6 +55,35 @@
   `;
 
   const FRAG_SHADERS = {
+    // Authentic single-pass CRT Trinitron / Shadow-Mask Scanline shader (sharp horizontal beam + Gaussian scanline profile + RGB aperture triad).
+    crt: FRAG_HEADER + `
+      void main() {
+        vec2 tc = vUv * uSrcSize;
+        vec2 fl = floor(tc);
+        vec2 fr = fract(tc);
+        // Sharp horizontal Gaussian beam interpolation (zero vertical bleed across scanlines)
+        float fx = smoothstep(0.18, 0.82, fr.x);
+        vec2 uv0 = (fl + vec2(0.5, 0.5)) * uTexel;
+        vec2 uv1 = (fl + vec2(1.5, 0.5)) * uTexel;
+        vec2 minUv = uTexel * 0.5, maxUv = 1.0 - uTexel * 0.5;
+        vec3 col = mix(
+          texture2D(uTex, clamp(uv0, minUv, maxUv)).rgb,
+          texture2D(uTex, clamp(uv1, minUv, maxUv)).rgb,
+          fx
+        );
+        // Beam-bloomed CRT scanline gap (bright pixels widen the electron beam!)
+        float lum = dot(col, vec3(0.299, 0.587, 0.114));
+        float scan = sin(fr.y * 3.14159265);
+        float beam = mix(0.62 + 0.38 * scan, 0.86 + 0.18 * scan, lum);
+        // Subtle 3-pixel Trinitron aperture grille phosphor triad
+        float triad = mod(floor(vUv.x * uDstSize.x), 3.0);
+        vec3 mask = triad < 1.0 ? vec3(1.06, 0.96, 0.96)
+                  : triad < 2.0 ? vec3(0.96, 1.05, 0.96)
+                  : vec3(0.96, 0.96, 1.06);
+        gl_FragColor = vec4(clamp(col * beam * mask * 1.06, 0.0, 1.0), 1.0);
+      }
+    `,
+
     // RetroArch sharp-bilinear: preserves flat pixel interiors while linearly interpolating only the 1-screen-pixel boundary.
     sharp_bilinear: FRAG_HEADER + `
       void main() {
@@ -172,14 +202,14 @@
       }
     `,
 
-    // Authentic AdvMAME Scale2x / EPX corner expansion algorithm.
+    // Authentic AdvMAME Scale2x / EPX corner expansion algorithm (exact palette-preserving pixel replacement).
     //   B
     // D E F
     //   H
     scale2x: FRAG_HEADER + `
       bool eqColor(vec3 a, vec3 b) {
         vec3 d = abs(a - b);
-        return (d.r + d.g + d.b) < 0.14;
+        return (d.r + d.g + d.b) < 0.035;
       }
       void main() {
         vec2 tc = vUv * uSrcSize;
@@ -195,11 +225,11 @@
         vec3 outC = E;
         if (!eqColor(B, H) && !eqColor(D, F)) {
           if (f.y < 0.5) {
-            if (f.x < 0.5 && eqColor(D, B)) outC = mix(E, D, 0.85);
-            else if (f.x >= 0.5 && eqColor(B, F)) outC = mix(E, F, 0.85);
+            if (f.x < 0.5 && eqColor(D, B)) outC = D;
+            else if (f.x >= 0.5 && eqColor(B, F)) outC = F;
           } else {
-            if (f.x < 0.5 && eqColor(D, H)) outC = mix(E, D, 0.85);
-            else if (f.x >= 0.5 && eqColor(H, F)) outC = mix(E, F, 0.85);
+            if (f.x < 0.5 && eqColor(D, H)) outC = D;
+            else if (f.x >= 0.5 && eqColor(H, F)) outC = F;
           }
         }
         gl_FragColor = vec4(outC, 1.0);
@@ -270,7 +300,7 @@
       }
     `,
 
-    // Fast single-pass Hyllian-style 2xBR directional edge-interpolation shader.
+    // Fast single-pass Hyllian-style 2xBR directional edge-interpolation shader (exact 4-quadrant symmetry, 13 taps).
     xbr: FRAG_HEADER + `
       float df(vec3 a, vec3 b) {
         vec3 d = abs(a - b);
@@ -284,51 +314,26 @@
         vec2 fp = fract(tc);
         vec2 base = (floor(tc) + 0.5) * uTexel;
 
-        vec3 A1 = texture2D(uTex, base + vec2(-1.0, -2.0) * uTexel).rgb;
-        vec3 B1 = texture2D(uTex, base + vec2( 0.0, -2.0) * uTexel).rgb;
-        vec3 C1 = texture2D(uTex, base + vec2( 1.0, -2.0) * uTexel).rgb;
+        float sx = fp.x >= 0.5 ? 1.0 : -1.0;
+        float sy = fp.y >= 0.5 ? 1.0 : -1.0;
+        vec2 dx = vec2(sx * uTexel.x, 0.0);
+        vec2 dy = vec2(0.0, sy * uTexel.y);
 
-        vec3 A  = texture2D(uTex, base + vec2(-1.0, -1.0) * uTexel).rgb;
-        vec3 B  = texture2D(uTex, base + vec2( 0.0, -1.0) * uTexel).rgb;
-        vec3 C  = texture2D(uTex, base + vec2( 1.0, -1.0) * uTexel).rgb;
+        // Symmetric local 3x3 + 4 outer 2-ring taps oriented directly to active quadrant (13 taps total!)
+        vec3 pe  = texture2D(uTex, base).rgb;
+        vec3 pf  = texture2D(uTex, base + dx).rgb;
+        vec3 pd  = texture2D(uTex, base - dx).rgb;
+        vec3 ph  = texture2D(uTex, base + dy).rgb;
+        vec3 pb  = texture2D(uTex, base - dy).rgb;
+        vec3 pi  = texture2D(uTex, base + dx + dy).rgb;
+        vec3 pc  = texture2D(uTex, base + dx - dy).rgb;
+        vec3 pg  = texture2D(uTex, base - dx + dy).rgb;
+        vec3 pf4 = texture2D(uTex, base + dx * 2.0).rgb;
+        vec3 pi4 = texture2D(uTex, base + dx * 2.0 + dy).rgb;
+        vec3 ph5 = texture2D(uTex, base + dy * 2.0).rgb;
+        vec3 pi5 = texture2D(uTex, base + dx + dy * 2.0).rgb;
 
-        vec3 D  = texture2D(uTex, base + vec2(-1.0,  0.0) * uTexel).rgb;
-        vec3 E  = texture2D(uTex, base).rgb;
-        vec3 F  = texture2D(uTex, base + vec2( 1.0,  0.0) * uTexel).rgb;
-
-        vec3 G  = texture2D(uTex, base + vec2(-1.0,  1.0) * uTexel).rgb;
-        vec3 H  = texture2D(uTex, base + vec2( 0.0,  1.0) * uTexel).rgb;
-        vec3 I  = texture2D(uTex, base + vec2( 1.0,  1.0) * uTexel).rgb;
-
-        vec3 F4 = texture2D(uTex, base + vec2( 2.0,  0.0) * uTexel).rgb;
-        vec3 I4 = texture2D(uTex, base + vec2( 2.0,  1.0) * uTexel).rgb;
-        vec3 H5 = texture2D(uTex, base + vec2( 0.0,  2.0) * uTexel).rgb;
-        vec3 I5 = texture2D(uTex, base + vec2( 1.0,  2.0) * uTexel).rgb;
-
-        // Fold quadrant into bottom-right corner using fp symmetry
-        vec3 pe = E, pf = F, ph = H, pb = B, pd = D, pc = C, pg = G, pi = I;
-        vec3 pi4 = I4, pi5 = I5, pf4 = F4, ph5 = H5;
-        vec2 f = fp;
-        if (f.x < 0.5 && f.y >= 0.5) {
-          // Bottom-left quadrant -> rotate
-          f = vec2(1.0 - f.x, f.y);
-          pf = D; pd = F; pc = A; pi = G; pi4 = texture2D(uTex, base + vec2(-2.0, 1.0) * uTexel).rgb;
-          pf4 = texture2D(uTex, base + vec2(-2.0, 0.0) * uTexel).rgb;
-          pi5 = texture2D(uTex, base + vec2(-1.0, 2.0) * uTexel).rgb;
-        } else if (f.x >= 0.5 && f.y < 0.5) {
-          // Top-right quadrant
-          f = vec2(f.x, 1.0 - f.y);
-          ph = B; pb = H; pg = A; pi = C;
-          pi5 = C1; ph5 = B1;
-          pi4 = texture2D(uTex, base + vec2(2.0, -1.0) * uTexel).rgb;
-        } else if (f.x < 0.5 && f.y < 0.5) {
-          // Top-left quadrant
-          f = vec2(1.0 - f.x, 1.0 - f.y);
-          pf = D; pd = F; ph = B; pb = H; pg = C; pc = G; pi = A;
-          pi5 = A1; ph5 = B1;
-          pf4 = texture2D(uTex, base + vec2(-2.0, 0.0) * uTexel).rgb;
-          pi4 = texture2D(uTex, base + vec2(-2.0, -1.0) * uTexel).rgb;
-        }
+        vec2 f = vec2(fp.x >= 0.5 ? fp.x : 1.0 - fp.x, fp.y >= 0.5 ? fp.y : 1.0 - fp.y);
 
         // Compute directional edge weights (diagonal perpendicular vs parallel)
         float eWeight = df(pe, pc) + df(pe, pg) + df(pi, ph5) + df(pi, pf4) + 4.0 * df(ph, pf);
@@ -336,9 +341,7 @@
 
         vec3 outC = pe;
         if (eWeight < iWeight && df(pe, ph) > 2.0 && df(pe, pf) > 2.0) {
-          // Select closer neighbor color for edge blend
           vec3 px = df(pe, pf) <= df(pe, ph) ? pf : ph;
-          // Anti-aliased diagonal threshold across active quadrant (fp mapped to [0.5..1.0])
           vec2 q = f - vec2(0.5);
           float diag = q.x + q.y - 0.5;
           float aaWidth = clamp((uSrcSize.x / max(uDstSize.x, 1.0)) * 1.1, 0.06, 0.25);

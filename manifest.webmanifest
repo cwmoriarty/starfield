@@ -1,13 +1,18 @@
 {
-  "name": "Starfield — Classic CRT Screensavers",
+  "name": "Starfield - Vintage Screen Savers",
   "short_name": "Starfield",
-  "description": "59 classic CRT and Windows 95 OpenGL 3D screensavers in the browser.",
+  "description": "150 vintage screensavers and demoscene productions across 6 playable 1990s selector interfaces.",
   "start_url": "/",
   "display": "fullscreen",
   "orientation": "any",
   "background_color": "#000000",
   "theme_color": "#000000",
   "icons": [
+    {
+      "src": "assets/icon-32.png",
+      "sizes": "32x32",
+      "type": "image/png"
+    },
     {
       "src": "assets/icon-256.png",
       "sizes": "256x256",
