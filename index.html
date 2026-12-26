@@ -18,18 +18,6 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body data-ui="win95">
-  <!-- Compact Era Selector / KVM Switcher (switches across all 6 vintage selector pages) -->
-  <nav id="ui-switcher" class="ui-switcher" aria-label="Selector interface">
-    <button type="button" id="btn-ui-prev" class="ui-step-btn" aria-label="Previous interface">&#9664;</button>
-    <button type="button" class="ui-tab" data-ui-target="win95" aria-pressed="true">Win95</button>
-    <button type="button" class="ui-tab" data-ui-target="afterdark" aria-pressed="false">After Dark</button>
-    <button type="button" class="ui-tab" data-ui-target="mame" aria-pressed="false">MAME</button>
-    <button type="button" class="ui-tab" data-ui-target="dos" aria-pressed="false">MS-DOS</button>
-    <button type="button" class="ui-tab" data-ui-target="motif" aria-pressed="false">X11 / SGI</button>
-    <button type="button" class="ui-tab" data-ui-target="amiga" aria-pressed="false">Amiga</button>
-    <button type="button" id="btn-ui-next" class="ui-step-btn" aria-label="Next interface">&#9654;</button>
-  </nav>
-
   <!-- Shared Scrollable Listbox (reparented via moveBefore across After Dark, MAME, DOS, Motif, Amiga) -->
   <div hidden>
     <div id="saver-listbox" class="saver-listbox" role="listbox" tabindex="0" aria-label="Screen savers"></div>
@@ -143,10 +131,6 @@
         <span class="task-icon" aria-hidden="true"></span>
         <span>Display Properties</span>
       </button>
-      <div class="tray" aria-label="System clock">
-        <span class="tray-speaker" aria-hidden="true"></span>
-        <span id="tray-clock">12:00 AM</span>
-      </div>
     </footer>
   </div>
 
@@ -235,6 +219,9 @@
         </div>
       </div>
     </div>
+    <footer class="era-taskbar mame-taskbar" aria-hidden="true">
+      <span>M.A.M.E. v0.36 · 147 MODULES</span>
+    </footer>
   </div>
 
   <!-- ===================================================================== -->
@@ -273,8 +260,6 @@
         <button type="button" class="dos-fkey" data-action="settings"><span>2</span>Setup</button>
         <button type="button" class="dos-fkey" data-action="preview"><span>3</span>RunFull</button>
         <button type="button" class="dos-fkey" data-action="toggle-render"><span>4</span>Orig/HD</button>
-        <button type="button" class="dos-fkey" data-action="prev-ui"><span>5</span>PrevUI</button>
-        <button type="button" class="dos-fkey" data-action="next-ui"><span>6</span>NextUI</button>
       </footer>
     </div>
   </div>
@@ -316,6 +301,9 @@
         </div>
       </div>
     </div>
+    <footer class="era-taskbar motif-taskbar" aria-hidden="true">
+      <span>4Dwm · indy.sgi</span>
+    </footer>
   </div>
 
   <!-- ===================================================================== -->
@@ -356,6 +344,9 @@
         </div>
       </div>
     </div>
+    <footer class="era-taskbar amiga-taskbar" aria-hidden="true">
+      <span>Workbench 3.0 · Garshneblanker</span>
+    </footer>
   </div>
 
   <!-- Nested Classic Win95 Screen Saver Settings Dialog -->
@@ -464,6 +455,59 @@
       </div>
     </div>
   </dialog>
+
+  <!-- Taskbar System Tray: Scrollable Selector Near Clock -->
+  <div id="ui-tray" class="ui-tray" role="region" aria-label="Taskbar tray">
+    <button
+      type="button"
+      id="ui-trigger"
+      class="ui-trigger"
+      aria-haspopup="menu"
+      aria-expanded="false"
+      aria-label="Selector interface"
+      title="Click or scroll to switch interface"
+      commandfor="ui-menu"
+      command="toggle-popover"
+    >
+      <span class="ui-trigger-icon" aria-hidden="true"></span>
+      <span id="ui-trigger-label" class="ui-trigger-label">Win95</span>
+      <span class="ui-trigger-arrow" aria-hidden="true"></span>
+    </button>
+    <div id="ui-menu" popover="auto" class="ui-menu">
+      <div id="ui-menu-group" class="ui-menu-scroll" focusgroup="menu nomemory" aria-labelledby="ui-trigger">
+        <div role="group" aria-label="Selector interface">
+          <button type="button" role="menuitemradio" class="ui-menu-item" data-ui-target="win95" data-ui-short="Win95" aria-checked="true">
+            <span class="ui-item-name">Windows 95</span>
+            <span class="hint" aria-hidden="true">1995</span>
+          </button>
+          <button type="button" role="menuitemradio" class="ui-menu-item" data-ui-target="afterdark" data-ui-short="After Dark" aria-checked="false">
+            <span class="ui-item-name">After Dark 3.0</span>
+            <span class="hint" aria-hidden="true">1994</span>
+          </button>
+          <button type="button" role="menuitemradio" class="ui-menu-item" data-ui-target="mame" data-ui-short="MAME" aria-checked="false">
+            <span class="ui-item-name">M.A.M.E. v0.36</span>
+            <span class="hint" aria-hidden="true">1998</span>
+          </button>
+          <button type="button" role="menuitemradio" class="ui-menu-item" data-ui-target="dos" data-ui-short="MS-DOS" aria-checked="false">
+            <span class="ui-item-name">MS-DOS 6.22</span>
+            <span class="hint" aria-hidden="true">1992</span>
+          </button>
+          <button type="button" role="menuitemradio" class="ui-menu-item" data-ui-target="motif" data-ui-short="X11 / SGI" aria-checked="false">
+            <span class="ui-item-name">X11 / SGI Motif</span>
+            <span class="hint" aria-hidden="true">1996</span>
+          </button>
+          <button type="button" role="menuitemradio" class="ui-menu-item" data-ui-target="amiga" data-ui-short="Amiga" aria-checked="false">
+            <span class="ui-item-name">Amiga Workbench</span>
+            <span class="hint" aria-hidden="true">1993</span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="tray" aria-label="System clock">
+      <span class="tray-speaker" aria-hidden="true"></span>
+      <span id="tray-clock">12:00 AM</span>
+    </div>
+  </div>
 
   <!-- Authentic Full-Screen Pitch-Black Screen Saver Preview (Up/Down cycles savers; mouse/Esc exits) -->
   <div id="preview-stage" class="preview-stage" hidden>

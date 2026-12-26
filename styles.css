@@ -17,6 +17,16 @@
   font-display: block;
 }
 
+@font-face {
+  /* Authentic IBM PS/2 & PC AT VGA 8x16 CP437 BIOS ROM font (QBASIC.EXE / EDIT.EXE)
+   * From VileR's Ultimate Oldschool PC Font Pack (int10h.org, CC BY-SA 4.0) */
+  font-family: "IBM VGA 8x16";
+  src: url("fonts/ibm_vga_8x16.woff") format("woff");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
 :root {
   --w95-desktop: #008080;
   --w95-face: #c0c0c0;
@@ -28,6 +38,7 @@
   --w95-text: #000000;
   --w95-muted: #404040;
   --w95-font: "Pixelated MS Sans Serif", "MS Sans Serif", Arial, sans-serif;
+  --dos-font: "IBM VGA 8x16", ui-monospace, "Courier New", monospace;
 }
 
 *, *::before, *::after {
@@ -953,63 +964,194 @@ canvas.pixelated {
   height: 100%;
 }
 
-/* Compact Era Selector / KVM Switcher */
-.ui-switcher {
+/* Taskbar System Tray: Scrollable Interface Selector + Clock */
+.ui-tray {
   position: fixed;
-  top: 8px;
-  right: 10px;
-  z-index: 40;
+  right: 3px;
+  bottom: 3px;
+  height: 22px;
+  z-index: 45;
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 2px;
-  background: var(--w95-face);
-  border-top: 1px solid var(--w95-hi);
-  border-left: 1px solid var(--w95-hi);
-  border-right: 1px solid var(--w95-dark);
-  border-bottom: 1px solid var(--w95-dark);
-  box-shadow: inset -1px -1px 0 var(--w95-shadow), 2px 2px 0 rgba(0, 0, 0, 0.35);
+  gap: 4px;
 }
 
-body[data-ui="afterdark"] .ui-switcher,
-body[data-ui="dos"] .ui-switcher,
-body[data-ui="amiga"] .ui-switcher {
-  top: 26px;
+body:not([data-ui="win95"]) .tray-speaker {
+  display: none;
 }
 
-.ui-tab,
-.ui-step-btn {
+.ui-trigger {
+  position: relative;
+  height: 22px;
+  min-width: 112px;
+  padding: 0 20px 0 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-family: var(--w95-font);
   font-size: 11px;
+  font-weight: 400;
   line-height: 1;
-  min-height: 22px;
-  padding: 3px 7px;
   color: #000000;
-  background: var(--w95-face);
-  border-top: 1px solid var(--w95-hi);
-  border-left: 1px solid var(--w95-hi);
-  border-right: 1px solid var(--w95-dark);
-  border-bottom: 1px solid var(--w95-dark);
+  background: #ffffff;
+  border-top: 1px solid var(--w95-shadow);
+  border-left: 1px solid var(--w95-shadow);
+  border-right: 1px solid var(--w95-hi);
+  border-bottom: 1px solid var(--w95-hi);
+  box-shadow: inset 1px 1px 0 var(--w95-dark), inset -1px -1px 0 var(--w95-light);
   cursor: pointer;
 }
 
-.ui-step-btn {
-  min-width: 22px;
-  padding: 3px 5px;
+.ui-trigger-icon {
+  width: 13px;
+  height: 12px;
+  flex-shrink: 0;
+  background-repeat: no-repeat;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='12' shape-rendering='crispEdges'%3E%3Crect x='1' y='1' width='11' height='8' fill='%23d4d0c8' stroke='%23000' stroke-width='1'/%3E%3Crect x='2' y='2' width='9' height='6' fill='%23008080'/%3E%3Crect x='4' y='9' width='5' height='2' fill='%23808080'/%3E%3Crect x='2' y='11' width='9' height='1' fill='%23000'/%3E%3C/svg%3E");
 }
 
-.ui-tab[aria-pressed="true"] {
-  background: var(--w95-navy);
-  color: #ffffff;
-  font-weight: 700;
-  border-top: 1px solid var(--w95-dark);
-  border-left: 1px solid var(--w95-dark);
+.ui-trigger-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ui-trigger-arrow {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+  width: 15px;
+  background-color: var(--w95-face);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='4' shape-rendering='crispEdges'%3E%3Cpath fill='%23000' d='M3 0h1v1H3zM2 1h3v1H2zM1 2h5v1H1zM0 3h7v1H0z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  border-top: 1px solid var(--w95-light);
+  border-left: 1px solid var(--w95-light);
+  border-right: 1px solid var(--w95-dark);
+  border-bottom: 1px solid var(--w95-dark);
+  box-shadow: inset 1px 1px 0 var(--w95-hi), inset -1px -1px 0 var(--w95-shadow);
+}
+
+.ui-trigger[aria-expanded="true"] .ui-trigger-arrow {
+  border-top-color: var(--w95-dark);
+  border-left-color: var(--w95-dark);
+  border-right-color: var(--w95-hi);
+  border-bottom-color: var(--w95-hi);
+  box-shadow: inset 1px 1px 0 var(--w95-shadow);
+}
+
+.ui-menu {
+  padding: 2px;
+  border-top: 1px solid var(--w95-light);
+  border-left: 1px solid var(--w95-light);
+  border-right: 1px solid var(--w95-dark);
+  border-bottom: 1px solid var(--w95-dark);
+  background: var(--w95-face);
+  color: #000000;
+  box-shadow:
+    inset 1px 1px 0 var(--w95-hi),
+    inset -1px -1px 0 var(--w95-shadow),
+    2px 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+@supports (position-area: block-start) {
+  .ui-menu {
+    inset: auto;
+    margin: 0 0 4px 0;
+    position-area: block-start span-inline-start;
+    position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+  }
+}
+
+@supports not (position-area: block-start) {
+  .ui-menu {
+    position: fixed;
+    inset: auto 68px 32px auto;
+    margin: 0;
+  }
+}
+
+.ui-menu-scroll {
+  --menu-icon-size: 13px;
+  width: 186px;
+  max-height: 112px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  background: #ffffff;
+  border-top: 1px solid var(--w95-shadow);
+  border-left: 1px solid var(--w95-shadow);
   border-right: 1px solid var(--w95-hi);
   border-bottom: 1px solid var(--w95-hi);
+  scrollbar-width: thin;
+  scrollbar-color: var(--w95-face) #dfdfdf;
 }
 
-.ui-tab:focus-visible,
-.ui-step-btn:focus-visible,
+.ui-menu-scroll > [role="group"] > button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  height: 25px;
+  padding: 0 7px 0 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--w95-font);
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ui-menu-scroll button::before {
+  content: "";
+  flex: none;
+  inline-size: var(--menu-icon-size);
+  text-align: center;
+  font-weight: 700;
+}
+
+.ui-menu-scroll button[aria-checked="true"]::before {
+  content: "✓" / "";
+}
+
+.ui-menu-scroll button[aria-checked="true"] .ui-item-name {
+  font-weight: 700;
+}
+
+.ui-menu-scroll .hint {
+  margin-inline-start: auto;
+  font-size: 10px;
+  opacity: 0.68;
+}
+
+.ui-menu-scroll button:hover,
+.ui-menu-scroll button:focus {
+  outline: none;
+  background: var(--w95-navy);
+  color: #ffffff;
+}
+
+.ui-menu-scroll button:hover .hint,
+.ui-menu-scroll button:focus .hint {
+  opacity: 0.92;
+}
+
+.era-taskbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 28px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  font-size: 11px;
+}
+
+.ui-trigger:focus-visible,
 .saver-listbox:focus-visible,
 .mac7-btn:focus-visible,
 .mame-btn:focus-visible,
@@ -1056,7 +1198,7 @@ body[data-ui="amiga"] .ui-switcher {
 
 .saver-option .row-dos {
   display: none;
-  font-family: "Courier New", Courier, monospace;
+  font-family: var(--dos-font);
   flex-shrink: 0;
 }
 
@@ -1317,7 +1459,7 @@ body[data-ui="amiga"] .ui-switcher {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 38px 14px 14px;
+  padding: 14px 14px 40px;
   background: radial-gradient(circle at 50% 35%, #182338, #080b12 80%);
   color: #e2eaf8;
 }
@@ -1489,15 +1631,19 @@ body[data-ui="amiga"] .ui-switcher {
 }
 
 /* =========================================================================
- * 4. MS-DOS NORTON COMMANDER / VGA MENU (CP437 80x25, 1992)
+ * 4. MS-DOS QBASIC / EDIT.EXE / VGA MENU (CP437 8x16 80x25, 1991-1993)
  * ========================================================================= */
 .shell-dos {
   position: fixed;
   inset: 0;
   background: #0000aa;
-  color: #55ffff;
-  font-family: "Courier New", Courier, monospace;
-  font-size: 12px;
+  color: #aaaaaa;
+  font-family: var(--dos-font);
+  font-size: 16px;
+  font-weight: 400;
+  font-synthesis: none;
+  font-size-adjust: from-font;
+  line-height: 1.15;
   display: flex;
   flex-direction: column;
 }
@@ -1510,10 +1656,10 @@ body[data-ui="amiga"] .ui-switcher {
 }
 
 .dos-topbar {
-  height: 22px;
-  background: #00aaaa;
+  height: 24px;
+  background: #aaaaaa;
   color: #000000;
-  font-weight: 700;
+  font-weight: 400;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1526,13 +1672,13 @@ body[data-ui="amiga"] .ui-switcher {
   display: grid;
   grid-template-columns: 1.08fr 1fr;
   gap: 8px;
-  padding: 14px 10px 8px;
+  padding: 16px 10px 8px;
 }
 
 .dos-box {
   position: relative;
-  border: 3px double #55ffff;
-  padding: 10px 6px 6px;
+  border: 3px double #aaaaaa;
+  padding: 12px 6px 6px;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -1540,13 +1686,14 @@ body[data-ui="amiga"] .ui-switcher {
 
 .dos-box-title {
   position: absolute;
-  top: -9px;
+  top: -11px;
   left: 50%;
   transform: translateX(-50%);
-  background: #00aaaa;
+  background: #aaaaaa;
   color: #000000;
-  font-weight: 700;
-  padding: 0 6px;
+  font-weight: 400;
+  line-height: 18px;
+  padding: 0 8px;
   white-space: nowrap;
 }
 
@@ -1555,82 +1702,100 @@ body[data-ui="amiga"] .ui-switcher {
   gap: 12px;
   padding: 2px 6px 4px;
   color: #ffff55;
-  font-weight: 700;
-  border-bottom: 1px solid #55ffff;
+  font-weight: 400;
+  border-bottom: 1px solid #aaaaaa;
 }
 
 .dos-list-wrap .saver-group-hdr {
   color: #ffff55;
   background: #000080;
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+  opacity: 1;
 }
 
 .dos-list-wrap .saver-option {
-  color: #55ffff;
-  font-family: "Courier New", Courier, monospace;
+  color: #aaaaaa;
+  font-family: var(--dos-font);
+  font-size: 16px;
+  font-weight: 400;
+  padding: 2px 6px;
 }
 
 .dos-list-wrap .saver-option .row-dos {
   display: inline-block;
-  width: 106px;
+  width: 13ch;
   color: #ffffff;
 }
 
-.dos-list-wrap .saver-option[aria-selected="true"] {
-  background: #00aaaa;
-  color: #000000;
-  font-weight: 700;
+.dos-list-wrap .saver-option .row-code {
+  font-size: 16px;
+  opacity: 0.9;
+  color: #55ffff;
 }
 
-.dos-list-wrap .saver-option[aria-selected="true"] .row-dos {
+.dos-list-wrap .saver-option[aria-selected="true"] {
+  background: #aaaaaa;
+  color: #000000;
+  font-weight: 400;
+}
+
+.dos-list-wrap .saver-option[aria-selected="true"] .row-dos,
+.dos-list-wrap .saver-option[aria-selected="true"] .row-code {
   color: #000000;
 }
 
 .dos-vga-frame {
   flex: 1;
   min-height: 170px;
-  border: 2px solid #55ffff;
+  border: 2px solid #aaaaaa;
   background: #000000;
   display: flex;
   margin-bottom: 8px;
 }
 
 .dos-status {
-  border-top: 1px solid #55ffff;
+  border-top: 1px solid #aaaaaa;
   padding-top: 6px;
-  color: #ffffff;
+  color: #aaaaaa;
   display: grid;
   gap: 2px;
 }
 
 .dos-status span {
-  color: #ffff55;
+  color: #ffffff;
 }
 
 .dos-fkey-bar {
-  height: 24px;
-  background: #000000;
+  height: 28px;
+  background: #00aaaa;
+  color: #000000;
+  border-top: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   padding: 0 8px;
 }
 
 .dos-fkey {
-  font-family: "Courier New", Courier, monospace;
-  font-size: 12px;
-  font-weight: 700;
-  background: #00aaaa;
+  font-family: var(--dos-font);
+  font-size: 16px;
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: 1;
+  background: transparent;
   color: #000000;
   border: 0;
-  padding: 2px 8px 2px 0;
+  padding: 2px 6px 2px 0;
   cursor: pointer;
 }
 
 .dos-fkey span {
-  background: #000000;
+  background: transparent;
   color: #ffffff;
-  padding: 2px 4px;
-  margin-right: 4px;
+  padding: 0 2px;
+  margin-right: 2px;
 }
 
 /* =========================================================================
@@ -1642,7 +1807,7 @@ body[data-ui="amiga"] .ui-switcher {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 38px 14px 14px;
+  padding: 14px 14px 40px;
   background-color: #46546b;
   background-image: radial-gradient(#5c6d87 1px, transparent 1px);
   background-size: 6px 6px;
@@ -1810,7 +1975,7 @@ body[data-ui="amiga"] .ui-switcher {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 28px 14px 14px;
+  padding: 28px 14px 40px;
   font-family: "Courier New", Courier, monospace;
   font-size: 12px;
 }
@@ -2003,40 +2168,62 @@ body[data-ui="amiga"] .ui-switcher {
   .amiga-body {
     grid-template-columns: 1fr;
   }
-  .ui-switcher {
-    right: 6px;
-    left: 6px;
-    justify-content: center;
-    flex-wrap: wrap;
-  }
 }
 
 
 /* =========================================================================
- * PER-ERA COHESIVE THEMING FOR UI SWITCHER & SETTINGS / ABOUT MODALS
+ * PER-ERA COHESIVE THEMING FOR TASKBAR TRAY SELECTOR & MODALS
  * ========================================================================= */
 
-/* Macintosh System 7 / After Dark */
-body[data-ui="afterdark"] .ui-switcher {
-  top: 0;
-  right: 84px;
+/* Macintosh System 7.5 Control Strip & After Dark */
+body[data-ui="afterdark"] .shell-mac7 {
+  padding-bottom: 38px;
+}
+body[data-ui="afterdark"] .ui-tray {
+  right: 0;
+  bottom: 0;
+  height: 26px;
+  padding: 2px 6px 2px 12px;
+  background:
+    radial-gradient(#555 1px, transparent 1px) 4px 4px / 3px 4px repeat-y,
+    #cccccc;
+  border-top: 1px solid #000000;
+  border-left: 1px solid #000000;
+  border-top-left-radius: 5px;
+  box-shadow: inset 1px 1px 0 #ffffff;
+}
+body[data-ui="afterdark"] .ui-trigger {
   height: 20px;
-  padding: 0 4px;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-  gap: 1px;
-}
-body[data-ui="afterdark"] .ui-tab,
-body[data-ui="afterdark"] .ui-step-btn {
-  min-height: 18px;
-  padding: 1px 6px;
-  background: transparent;
-  border: 0;
+  background: #ffffff;
+  border: 1px solid #000000;
+  box-shadow: 1px 1px 0 #000000;
   font-weight: 700;
-  color: #000000;
 }
-body[data-ui="afterdark"] .ui-tab[aria-pressed="true"] {
+body[data-ui="afterdark"] .ui-trigger-arrow {
+  background-color: #dedede;
+  border: 0;
+  border-left: 1px solid #000000;
+  box-shadow: none;
+}
+body[data-ui="afterdark"] .tray {
+  height: 20px;
+  border: 0;
+  border-left: 1px solid #888888;
+  padding: 0 6px 0 8px;
+  font-weight: 700;
+}
+body[data-ui="afterdark"] .ui-menu {
+  background: #ffffff;
+  border: 1px solid #000000;
+  box-shadow: 2px 2px 0 #000000;
+  padding: 0;
+}
+body[data-ui="afterdark"] .ui-menu-scroll {
+  border: 0;
+  scrollbar-color: #999999 #ededed;
+}
+body[data-ui="afterdark"] .ui-menu-scroll button:hover,
+body[data-ui="afterdark"] .ui-menu-scroll button:focus {
   background: #000000;
   color: #ffffff;
 }
@@ -2086,21 +2273,47 @@ body[data-ui="afterdark"] .win95-modal .win95-btn {
 }
 
 /* MAME Arcade Cabinet */
-body[data-ui="mame"] .ui-switcher {
+.mame-taskbar {
+  background: #101725;
+  color: #8fa9d4;
+  border-top: 1px solid #354b73;
+  font-family: "Courier New", Courier, monospace;
+  font-weight: 700;
+}
+body[data-ui="mame"] .ui-trigger {
+  background: #0b1220;
+  color: #ffd23f;
+  border: 1px solid #44608f;
+  box-shadow: none;
+  font-weight: 700;
+}
+body[data-ui="mame"] .ui-trigger-arrow {
+  background-color: #233352;
+  border: 0;
+  border-left: 1px solid #44608f;
+  box-shadow: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='4' shape-rendering='crispEdges'%3E%3Cpath fill='%23ffd23f' d='M3 0h1v1H3zM2 1h3v1H2zM1 2h5v1H1zM0 3h7v1H0z'/%3E%3C/svg%3E");
+}
+body[data-ui="mame"] .tray {
+  background: #0b1220;
+  color: #cde0ff;
+  border: 1px solid #354b73;
+}
+body[data-ui="mame"] .ui-menu {
   background: #141c2b;
-  border: 1px solid #3f5882;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+  color: #e6efff;
+  border: 1px solid #4f70a8;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.75);
 }
-body[data-ui="mame"] .ui-tab,
-body[data-ui="mame"] .ui-step-btn {
-  background: #1b273d;
-  color: #b8cef0;
-  border: 1px solid #34486b;
+body[data-ui="mame"] .ui-menu-scroll {
+  background: #0b1220;
+  border-color: #2b3d5e;
+  scrollbar-color: #354b73 #0b1220;
 }
-body[data-ui="mame"] .ui-tab[aria-pressed="true"] {
+body[data-ui="mame"] .ui-menu-scroll button:hover,
+body[data-ui="mame"] .ui-menu-scroll button:focus {
   background: #0f4ea8;
   color: #ffd23f;
-  border-color: #6ea0e8;
 }
 body[data-ui="mame"] .win95-modal .win95-window {
   background: #141c2b;
@@ -2154,96 +2367,197 @@ body[data-ui="mame"] .win95-modal .win95-cap-btn {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='7' shape-rendering='crispEdges'%3E%3Cpath fill='%23e6efff' d='M0 0h2v1H0zM6 0h2v1H6zM1 1h2v1H1zM5 1h2v1H5zM2 2h4v1H2zM3 3h2v1H3zM2 4h4v1H2zM1 5h2v1H1zM5 5h2v1H5zM0 6h2v1H0zM6 6h2v1H6z'/%3E%3C/svg%3E");
 }
 
-/* MS-DOS 80x25 Text UI */
-body[data-ui="dos"] .ui-switcher {
-  top: 1px;
-  right: 92px;
-  height: 20px;
-  padding: 0 4px;
-  background: transparent;
-  border: 0;
+/* MS-DOS 80x25 QBasic / EDIT.EXE Text UI */
+body[data-ui="dos"] .ui-trigger {
+  background: #0000aa;
+  color: #ffffff;
+  border: 1px solid #000000;
   box-shadow: none;
-  gap: 2px;
+  font-family: var(--dos-font);
+  font-size: 16px;
+  font-weight: 400;
+  font-synthesis: none;
+  font-size-adjust: from-font;
+  min-width: 128px;
 }
-body[data-ui="dos"] .ui-tab,
-body[data-ui="dos"] .ui-step-btn {
-  min-height: 18px;
-  padding: 1px 6px;
-  font-family: "Courier New", Courier, monospace;
-  font-weight: 700;
-  background: #000080;
-  color: #55ffff;
+body[data-ui="dos"] .ui-trigger-arrow {
+  background-color: #aaaaaa;
   border: 0;
+  border-left: 1px solid #000000;
+  box-shadow: none;
 }
-body[data-ui="dos"] .ui-tab[aria-pressed="true"] {
-  background: #000000;
+body[data-ui="dos"] .tray {
+  background: #0000aa;
   color: #ffff55;
+  border: 1px solid #000000;
+  font-family: var(--dos-font);
+  font-size: 16px;
+  font-weight: 400;
+  font-synthesis: none;
+}
+body[data-ui="dos"] .ui-menu {
+  background: #aaaaaa;
+  color: #000000;
+  border: 3px double #000000;
+  box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.8);
+}
+body[data-ui="dos"] .ui-menu-scroll {
+  width: 224px;
+  max-height: 116px;
+  background: #0000aa;
+  color: #ffffff;
+  border: 1px solid #000000;
+  scrollbar-color: #aaaaaa #000055;
+}
+body[data-ui="dos"] .ui-menu-scroll > [role="group"] > button {
+  height: 26px;
+  font-family: var(--dos-font);
+  font-size: 16px;
+  font-weight: 400;
+  font-synthesis: none;
+}
+body[data-ui="dos"] .ui-menu-scroll button[aria-checked="true"] .ui-item-name {
+  font-weight: 400;
+  color: #ffff55;
+}
+body[data-ui="dos"] .ui-menu-scroll .hint {
+  font-size: 16px;
+  color: #55ffff;
+  opacity: 1;
+}
+body[data-ui="dos"] .ui-menu-scroll button:hover,
+body[data-ui="dos"] .ui-menu-scroll button:focus {
+  background: #aaaaaa;
+  color: #000000;
+}
+body[data-ui="dos"] .ui-menu-scroll button:hover .ui-item-name,
+body[data-ui="dos"] .ui-menu-scroll button:focus .ui-item-name,
+body[data-ui="dos"] .ui-menu-scroll button:hover .hint,
+body[data-ui="dos"] .ui-menu-scroll button:focus .hint {
+  color: #000000;
 }
 body[data-ui="dos"] .win95-modal .win95-window {
-  background: #00aaaa;
+  width: min(444px, calc(100vw - 24px));
+  background: #aaaaaa;
   color: #000000;
-  border: 3px double #ffffff;
+  border: 3px double #000000;
   box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.75);
-  font-family: "Courier New", Courier, monospace;
+  font-family: var(--dos-font);
+  font-size: 16px;
+  font-weight: 400;
+  font-synthesis: none;
+  font-size-adjust: from-font;
 }
 body[data-ui="dos"] .win95-modal .win95-titlebar {
+  height: 24px;
   background: #000000;
-  color: #ffff55;
+  color: #ffffff;
+}
+body[data-ui="dos"] .win95-modal .win95-title,
+body[data-ui="dos"] .win95-modal .sub-field,
+body[data-ui="dos"] .win95-modal .slider-wrap,
+body[data-ui="dos"] .win95-modal .win95-check,
+body[data-ui="dos"] .win95-modal .about-meta {
+  font-family: var(--dos-font);
+  font-size: 16px;
+  font-weight: 400;
+}
+body[data-ui="dos"] .win95-modal .sub-field {
+  grid-template-columns: 124px 1fr;
 }
 body[data-ui="dos"] .win95-modal .win95-group {
   border: 1px solid #000000;
 }
 body[data-ui="dos"] .win95-modal .win95-group legend {
-  background: #00aaaa;
+  background: #aaaaaa;
   color: #000000;
-  font-weight: 700;
+  font-family: var(--dos-font);
+  font-size: 16px;
+  font-weight: 400;
 }
 body[data-ui="dos"] .win95-modal .win95-btn {
-  background: #008000;
-  color: #ffff55;
-  border: 0;
-  box-shadow: 3px 3px 0 #000000;
-  font-family: "Courier New", Courier, monospace;
-  font-weight: 700;
+  min-height: 26px;
+  background: #aaaaaa;
+  color: #000000;
+  border: 1px solid #000000;
+  box-shadow: 4px 4px 0 #000000;
+  font-family: var(--dos-font);
+  font-size: 16px;
+  font-weight: 400;
+}
+body[data-ui="dos"] .win95-modal .win95-btn-default {
+  background: #ffffff;
 }
 body[data-ui="dos"] .win95-modal .win95-select-wrap {
-  background: #000080;
+  height: 24px;
+  background: #0000aa;
   border: 1px solid #000000;
   box-shadow: none;
 }
 body[data-ui="dos"] .win95-modal .win95-select-wrap::after {
-  background-color: #008080;
+  background-color: #00aaaa;
   border: 0;
   border-left: 1px solid #000000;
   box-shadow: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='4' shape-rendering='crispEdges'%3E%3Cpath fill='%23ffff55' d='M0 0h7v1H0zM1 1h5v1H1zM2 2h3v1H2zM3 3h1v1H3z'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='4' shape-rendering='crispEdges'%3E%3Cpath fill='%23000000' d='M0 0h7v1H0zM1 1h5v1H1zM2 2h3v1H2zM3 3h1v1H3z'/%3E%3C/svg%3E");
 }
 body[data-ui="dos"] .win95-modal .win95-select,
 body[data-ui="dos"] .win95-modal .win95-select option {
-  background: #000080;
+  background: #0000aa;
   color: #ffff55;
-  font-family: "Courier New", Courier, monospace;
-  font-weight: 700;
+  font-family: var(--dos-font);
+  font-size: 16px;
+  line-height: 22px;
+  padding-right: 20px;
+  font-weight: 400;
+  font-synthesis: none;
 }
 
 /* Unix X11 / SGI Motif */
-body[data-ui="motif"] .ui-switcher {
+.motif-taskbar {
   background: #9fa4b8;
+  color: #1c202b;
+  font-weight: 700;
   border-top: 2px solid #dcdfec;
-  border-left: 2px solid #dcdfec;
-  border-right: 2px solid #494d5c;
-  border-bottom: 2px solid #494d5c;
 }
-body[data-ui="motif"] .ui-tab,
-body[data-ui="motif"] .ui-step-btn {
-  background: #aeb3c7;
+body[data-ui="motif"] .ui-trigger {
+  background: #c8ccd9;
+  border-top: 1px solid #494d5c;
+  border-left: 1px solid #494d5c;
+  border-right: 1px solid #e4e7f2;
+  border-bottom: 1px solid #e4e7f2;
+  box-shadow: none;
+}
+body[data-ui="motif"] .ui-trigger-arrow {
+  background-color: #aeb3c7;
   border-top: 1px solid #e4e7f2;
   border-left: 1px solid #e4e7f2;
   border-right: 1px solid #494d5c;
   border-bottom: 1px solid #494d5c;
+  box-shadow: none;
 }
-body[data-ui="motif"] .ui-tab[aria-pressed="true"] {
-  background: #6b789c;
+body[data-ui="motif"] .tray {
+  background: #9fa4b8;
+  border-top: 1px solid #494d5c;
+  border-left: 1px solid #494d5c;
+  border-right: 1px solid #e4e7f2;
+  border-bottom: 1px solid #e4e7f2;
+}
+body[data-ui="motif"] .ui-menu {
+  background: #aeb3c7;
+  border-top: 2px solid #e4e7f2;
+  border-left: 2px solid #e4e7f2;
+  border-right: 2px solid #494d5c;
+  border-bottom: 2px solid #494d5c;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45);
+}
+body[data-ui="motif"] .ui-menu-scroll {
+  background: #d3d7e4;
+  scrollbar-color: #8f95ab #b8bdd0;
+}
+body[data-ui="motif"] .ui-menu-scroll button:hover,
+body[data-ui="motif"] .ui-menu-scroll button:focus {
+  background: #5b688c;
   color: #ffffff;
 }
 body[data-ui="motif"] .win95-modal .win95-window,
@@ -2262,25 +2576,59 @@ body[data-ui="motif"] .win95-modal .win95-btn {
 }
 
 /* Amiga Workbench 3.0 Intuition */
-body[data-ui="amiga"] .ui-switcher {
+.amiga-taskbar {
+  background: #959595;
+  color: #000000;
+  font-family: "Courier New", Courier, monospace;
+  font-weight: 700;
+  border-top: 2px solid #ffffff;
+}
+body[data-ui="amiga"] .ui-trigger {
+  background: #b0b0b0;
+  font-family: "Courier New", Courier, monospace;
+  font-weight: 700;
+  border-top: 1px solid #000000;
+  border-left: 1px solid #000000;
+  border-right: 1px solid #ffffff;
+  border-bottom: 1px solid #ffffff;
+  box-shadow: none;
+}
+body[data-ui="amiga"] .ui-trigger-arrow {
+  background-color: #959595;
+  border-top: 1px solid #ffffff;
+  border-left: 1px solid #ffffff;
+  border-right: 1px solid #000000;
+  border-bottom: 1px solid #000000;
+  box-shadow: none;
+}
+body[data-ui="amiga"] .tray {
+  background: #959595;
+  font-family: "Courier New", Courier, monospace;
+  font-weight: 700;
+  border-top: 1px solid #000000;
+  border-left: 1px solid #000000;
+  border-right: 1px solid #ffffff;
+  border-bottom: 1px solid #ffffff;
+}
+body[data-ui="amiga"] .ui-menu {
   background: #959595;
   border-top: 2px solid #ffffff;
   border-left: 2px solid #ffffff;
   border-right: 2px solid #000000;
   border-bottom: 2px solid #000000;
-  box-shadow: none;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.5);
 }
-body[data-ui="amiga"] .ui-tab,
-body[data-ui="amiga"] .ui-step-btn {
+body[data-ui="amiga"] .ui-menu-scroll {
+  background: #b5b5b5;
+  border-color: #000000;
+  scrollbar-color: #3b67a2 #959595;
+}
+body[data-ui="amiga"] .ui-menu-scroll > [role="group"] > button {
   font-family: "Courier New", Courier, monospace;
   font-weight: 700;
-  background: #959595;
-  border-top: 1px solid #ffffff;
-  border-left: 1px solid #ffffff;
-  border-right: 1px solid #000000;
-  border-bottom: 1px solid #000000;
 }
-body[data-ui="amiga"] .ui-tab[aria-pressed="true"] {
+body[data-ui="amiga"] .ui-menu-scroll button:hover,
+body[data-ui="amiga"] .ui-menu-scroll button:focus {
   background: #3b67a2;
   color: #ffffff;
 }

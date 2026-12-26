@@ -207,8 +207,10 @@
   const btnAboutClose = document.getElementById("btn-about-close");
 
   const saverListbox = document.getElementById("saver-listbox");
-  const btnUIPrev = document.getElementById("btn-ui-prev");
-  const btnUINext = document.getElementById("btn-ui-next");
+  const uiTrigger = document.getElementById("ui-trigger");
+  const uiTriggerLabel = document.getElementById("ui-trigger-label");
+  const uiMenu = document.getElementById("ui-menu");
+  const uiMenuGroup = document.getElementById("ui-menu-group");
   const uiTabs = Array.from(document.querySelectorAll("[data-ui-target]"));
   const clockSpans = Array.from(document.querySelectorAll("[data-clock]"));
   const metaTitleEls = Array.from(document.querySelectorAll("[data-meta-title]"));
@@ -708,7 +710,11 @@
       if (shell) shell.hidden = t !== nextTheme;
     }
     for (const btn of uiTabs) {
-      btn.setAttribute("aria-pressed", btn.dataset.uiTarget === nextTheme ? "true" : "false");
+      const active = btn.dataset.uiTarget === nextTheme;
+      btn.setAttribute("aria-checked", active ? "true" : "false");
+      if (active && uiTriggerLabel) {
+        uiTriggerLabel.textContent = btn.dataset.uiShort || btn.textContent.trim();
+      }
     }
 
     const previewSlot = document.getElementById(`slot-${nextTheme}`);
@@ -1160,6 +1166,7 @@
 
   function enterPreview() {
     if (inPreview) return;
+    if (uiMenu && uiMenu.matches(":popover-open")) uiMenu.hidePopover?.();
     inPreview = true;
     previewEnteredAt = performance.now();
     previewMouseInit = false;
@@ -1208,9 +1215,29 @@
   }
 
   window.addEventListener("keydown", (e) => {
+    const uiMenuOpen = Boolean(uiMenu && uiMenu.matches(":popover-open"));
     const modalOpen = settingsDialog.open || aboutDialog.open;
     const active = document.activeElement;
     const inTextField = active === optWait;
+
+    if (uiMenuOpen) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        uiTrigger?.focus();
+        uiMenu.hidePopover?.();
+      } else if (e.key === "Tab") {
+        uiMenu.hidePopover?.();
+      }
+      return;
+    }
+
+    if (active === uiTrigger && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      e.preventDefault();
+      enterUIMenuFromKeyboard = true;
+      uiTrigger.click();
+      return;
+    }
 
     // Global Up / Down / PageUp / PageDown scrolling through all 147 screensavers (works in all 6 UIs AND in full-screen Preview!)
     if (!modalOpen && !inTextField && !e.altKey && !e.ctrlKey && !e.metaKey) {
@@ -1309,11 +1336,111 @@
     });
   }
 
-  for (const btn of uiTabs) {
-    btn.addEventListener("click", () => applyUITheme(btn.dataset.uiTarget, true));
+  // Taskbar Tray UI Selector: Invoker fallback, focusgroup fallback, wheel scrolling & popover sync
+  let enterUIMenuFromKeyboard = false;
+  let pointerOnUITrigger = false;
+
+  if (uiTrigger && !("commandForElement" in HTMLButtonElement.prototype)) {
+    uiTrigger.setAttribute("popovertarget", "ui-menu");
   }
-  if (btnUIPrev) btnUIPrev.addEventListener("click", () => stepUITheme(-1));
-  if (btnUINext) btnUINext.addEventListener("click", () => stepUITheme(1));
+
+  if (uiMenuGroup && !("focusGroup" in HTMLElement.prototype)) {
+    uiMenuGroup.setAttribute("role", "menu");
+    uiMenuGroup.addEventListener("keydown", (event) => {
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+      const items = uiTabs.filter((item) => !item.disabled);
+      const current = items.indexOf(document.activeElement);
+      const base = current >= 0 ? current : Math.max(0, items.findIndex((b) => b.getAttribute("aria-checked") === "true"));
+      const next = event.key === "Home" ? 0
+        : event.key === "End" ? items.length - 1
+        : (base + (event.key === "ArrowUp" ? -1 : 1) + items.length) % items.length;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      items[next].focus({ preventScroll: true });
+      items[next].scrollIntoView({ block: "nearest" });
+    }, true);
+  }
+
+  if (uiMenuGroup) {
+    uiMenuGroup.addEventListener("focusin", (e) => {
+      if (e.target && e.target.classList?.contains("ui-menu-item")) {
+        e.target.scrollIntoView({ block: "nearest" });
+      }
+    });
+    uiMenuGroup.addEventListener("pointermove", (e) => {
+      const item = e.target.closest(".ui-menu-item");
+      if (item && document.activeElement !== item) {
+        item.focus({ preventScroll: true });
+      }
+    });
+  }
+
+  if (uiTrigger && uiMenu) {
+    uiTrigger.addEventListener("pointerdown", () => { pointerOnUITrigger = true; });
+    uiTrigger.addEventListener("click", () => {
+      if (!pointerOnUITrigger) enterUIMenuFromKeyboard = true;
+      pointerOnUITrigger = false;
+    });
+
+    uiMenu.addEventListener("toggle", (e) => {
+      const open = e.newState === "open";
+      uiTrigger.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) {
+        if (!CSS.supports("position-area", "block-start")) {
+          const r = uiTrigger.getBoundingClientRect();
+          uiMenu.style.right = `${Math.max(4, window.innerWidth - r.right)}px`;
+          uiMenu.style.bottom = `${Math.max(30, window.innerHeight - r.top + 4)}px`;
+        }
+        const checked = uiTabs.find((b) => b.getAttribute("aria-checked") === "true") || uiTabs[0];
+        if (checked) {
+          requestAnimationFrame(() => {
+            checked.scrollIntoView({ block: "nearest" });
+            if (enterUIMenuFromKeyboard) {
+              enterUIMenuFromKeyboard = false;
+              checked.focus({ preventScroll: true });
+            }
+          });
+        }
+      } else {
+        enterUIMenuFromKeyboard = false;
+      }
+    });
+
+    // Direct mouse-wheel / trackpad scrolling over the taskbar tray selector button
+    let wheelAccum = 0;
+    let lastWheelAt = 0;
+    uiTrigger.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const now = performance.now();
+      if (now - lastWheelAt > 260 || (e.deltaY * wheelAccum < 0)) wheelAccum = 0;
+      lastWheelAt = now;
+      wheelAccum += e.deltaY;
+      if (Math.abs(wheelAccum) >= 24 || e.deltaMode === 1) {
+        const step = wheelAccum > 0 ? 1 : -1;
+        wheelAccum = 0;
+        stepUITheme(step);
+      }
+    }, { passive: false });
+  }
+
+  document.addEventListener("focusin", (e) => {
+    if (uiMenu && uiMenu.matches(":popover-open") && !uiMenu.contains(e.target) && e.target !== uiTrigger) {
+      uiMenu.hidePopover?.();
+    }
+  });
+
+  for (const btn of uiTabs) {
+    let viaPointer = false;
+    btn.addEventListener("pointerdown", () => { viaPointer = true; });
+    btn.addEventListener("click", () => {
+      applyUITheme(btn.dataset.uiTarget, true);
+      if (uiMenu && uiMenu.matches(":popover-open")) {
+        if (!viaPointer) uiTrigger?.focus();
+        uiMenu.hidePopover?.();
+      }
+      viaPointer = false;
+    });
+  }
 
   document.addEventListener("click", (e) => {
     const actBtn = e.target.closest("[data-action]");
