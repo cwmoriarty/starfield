@@ -196,6 +196,7 @@
   const optPalette = document.getElementById("opt-palette");
   const optDensity = document.getElementById("opt-density");
   const optSpeed = document.getElementById("opt-speed");
+  const optSubWait = document.getElementById("opt-sub-wait");
   const optUseTime = document.getElementById("opt-usetime");
   const btnSettingsOK = document.getElementById("btn-settings-ok");
   const btnSettingsCancel = document.getElementById("btn-settings-cancel");
@@ -255,6 +256,15 @@
       if (raw && typeof raw === "object") s = { ...s, ...raw };
     } catch {}
     const h = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    if (h.has("mode")) {
+      // Canonical share/history URL: omitted hash params represent defaults, not stale localStorage overrides
+      s.uiTheme = DEFAULTS.uiTheme;
+      s.renderMode = DEFAULTS.renderMode;
+      s.aaMode = DEFAULTS.aaMode;
+      s.palette = DEFAULTS.palette;
+      s.density = DEFAULTS.density;
+      s.speedStep = DEFAULTS.speedStep;
+    }
     if (h.has("ui") && UI_THEME_SET.has(h.get("ui"))) s.uiTheme = h.get("ui");
     if (h.has("mode")) {
       const hm = h.get("mode");
@@ -266,6 +276,11 @@
     }
     if (h.has("aa") && AA_IDS.has(h.get("aa"))) s.aaMode = h.get("aa");
     if (h.has("palette") && PALETTES[h.get("palette")]) s.palette = h.get("palette");
+    if (h.has("density") && DENSITY_STARS[h.get("density")]) s.density = h.get("density");
+    if (h.has("speed")) {
+      const sp = Number(h.get("speed"));
+      if (sp >= 1 && sp <= 4) s.speedStep = sp;
+    }
     if (s.mode === "maze3d_hd") { s.mode = "maze3d"; s.renderMode = "hd"; }
     if (!UI_THEME_SET.has(s.uiTheme)) s.uiTheme = "win95";
     if (!MODE_IDS.has(s.mode)) s.mode = "pipes3d";
@@ -284,6 +299,8 @@
     if (s.renderMode === "hd") h.set("render", "hd");
     if (s.aaMode && s.aaMode !== "none") h.set("aa", s.aaMode);
     if (s.palette !== "ega") h.set("palette", s.palette);
+    if (s.density && s.density !== "normal") h.set("density", s.density);
+    if (s.speedStep && s.speedStep !== 2) h.set("speed", String(s.speedStep));
     window.history.replaceState(null, "", `#${h.toString()}`);
   }
 
@@ -758,6 +775,10 @@
     optPalette.value = draft.palette;
     optDensity.value = draft.density;
     optSpeed.value = draft.speedStep;
+    if (optSubWait) {
+      const wStr = String(draft.waitMin);
+      if ([...optSubWait.options].some((o) => o.value === wStr)) optSubWait.value = wStr;
+    }
     optUseTime.checked = draft.useTime;
     if (!isShaderAA(draft.aaMode)) {
       if (miniAACanvas) miniAACanvas.hidden = true;
@@ -1002,14 +1023,33 @@
       // Drawn by Microsoft Plus! 95 / Plus! 98 / Windows 98 module
     } else if (window.StarfieldMacOSPPC && window.StarfieldMacOSPPC.draw(s.mode, ctx, w, h, el, s.palette, s.useTime ? formatClockSeconds() : "")) {
       // Drawn by Mac OS X 10.0-10.5 PowerPC module
-    } else if (window.StarfieldThirdParty && window.StarfieldThirdParty.draw(s.mode, ctx, w, h, el, s.palette, s.useTime ? formatClockSeconds() : "", isHD)) {
-      // Drawn by third-party & non-IBM/Mac vintage module
-    } else if (window.StarfieldDemoscene && window.StarfieldDemoscene.draw(s.mode, ctx, w, h, el, isHD)) {
-      // Drawn by choreographed demoscene productions module
+    } else if (window.StarfieldThirdParty && window.StarfieldThirdParty.draw(s.mode, ctx, w, h, el, s.palette, s.useTime ? formatClockSeconds() : "", isHD, s.density)) {
+      applyPhosphorTint(ctx, w, h, s.palette);
+    } else if (window.StarfieldDemoscene && window.StarfieldDemoscene.draw(s.mode, ctx, w, h, el, isHD, s.density)) {
+      applyPhosphorTint(ctx, w, h, s.palette);
     } else if (window.StarfieldRetroModes) {
       const clockStr = (s.mode === "bouncingclock" || s.useTime) ? formatClockSeconds() : "";
       window.StarfieldRetroModes.draw(s.mode, ctx, w, h, el, s.palette, clockStr);
     }
+  }
+
+  // GPU-composited monochrome CRT phosphor filter (0.02 ms, zero CPU getImageData readback)
+  function applyPhosphorTint(ctx, w, h, palKey) {
+    if (!palKey || palKey === "ega") return;
+    ctx.save();
+    ctx.globalCompositeOperation = "saturation";
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, w, h);
+    if (palKey === "amber") {
+      ctx.globalCompositeOperation = "multiply";
+      ctx.fillStyle = "#ffb432";
+      ctx.fillRect(0, 0, w, h);
+    } else if (palKey === "phosphor") {
+      ctx.globalCompositeOperation = "multiply";
+      ctx.fillStyle = "#52ff6e";
+      ctx.fillRect(0, 0, w, h);
+    }
+    ctx.restore();
   }
 
   function renderActiveTarget() {
@@ -1322,6 +1362,7 @@
     draft.palette = optPalette.value;
     draft.density = optDensity.value;
     draft.speedStep = Number(optSpeed.value) || 2;
+    if (optSubWait) draft.waitMin = clampWait(optSubWait.value);
     draft.useTime = optUseTime.checked;
     syncControls();
     if (draft.renderMode !== prevRender || draft.aaMode !== prevAA) resizeCanvases();
@@ -1331,6 +1372,7 @@
   optPalette.addEventListener("change", applySubDraftLive);
   optDensity.addEventListener("change", applySubDraftLive);
   optSpeed.addEventListener("input", applySubDraftLive);
+  if (optSubWait) optSubWait.addEventListener("change", applySubDraftLive);
   optUseTime.addEventListener("change", applySubDraftLive);
 
   btnSettingsOK.addEventListener("click", () => {

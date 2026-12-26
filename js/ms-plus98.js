@@ -585,28 +585,51 @@
     ctx.beginPath(); ctx.arc(px, py, Math.max(3, R * 0.04), 0, Math.PI * 2); ctx.fill();
   }
 
-  // 13. Windows 98: Flying Windows 98 (authentic win98.scr perspective flying 4-pane flags!)
+  // 13. Windows 98: Flying Windows 98 (authentic waving 4-pane Windows flag + trailing pixel blocks!)
   function drawFlyingWin98(ctx, w, h, t, pk) {
     ctx.fillStyle = "#000000"; ctx.fillRect(0, 0, w, h);
     const cx = w * 0.5, cy = h * 0.5;
     const panes = [[242, 68, 36], [64, 198, 72], [38, 128, 245], [250, 206, 44]];
     for (let i = 0; i < WIN98_FLAGS.length; i++) {
       const fl = WIN98_FLAGS[i];
-      const z = Math.max(0.06, 1 - ((fl.z0 + t * 0.28) % 1));
+      const z = Math.max(0.06, 1 - ((fl.z0 + t * 0.26) % 1));
       const p = 1 / z;
       const sx = cx + fl.x * w * 0.48 * p;
       const sy = cy + fl.y * h * 0.48 * p;
-      const sz = Math.max(4, Math.min(w, h) * 0.032 * p);
-      if (sx + sz < 0 || sx - sz > w || sy + sz < 0 || sy - sz > h) continue;
-      const half = sz * 0.44, gap = Math.max(1, sz * 0.12);
-      const alpha = Math.min(1, (1 - z) * 2.2);
-      const col = fl.tint === 0 ? null : panes[(fl.tint - 1) % 4];
+      const sz = Math.max(5, Math.min(w, h) * 0.035 * p);
+      if (sx + sz * 1.4 < 0 || sx - sz * 1.6 > w || sy + sz < 0 || sy - sz > h) continue;
+      const half = sz * 0.42, gap = Math.max(1, sz * 0.09);
+      const alpha = Math.min(1, (1 - z) * 2.3);
+      const monoCol = fl.tint === 0 ? null : panes[(fl.tint - 1) % 4];
+      const wave0 = Math.sin(t * 5.2 + i) * sz * 0.1;
+      const wave1 = Math.sin(t * 5.2 + i + 1.1) * sz * 0.1;
+
+      // Waving 4-pane Windows flag body (2x2 curved S-wave panes with dark muntin frame)
       for (let q = 0; q < 4; q++) {
-        const qx = sx + (q & 1 ? gap * 0.5 : -half - gap * 0.5);
-        const qy = sy + (q >= 2 ? gap * 0.5 : -half - gap * 0.5) + Math.sin(t * 4 + i + (q & 1)) * (sz * 0.06);
-        const c = col || panes[q];
+        const isRight = (q & 1) === 1;
+        const isBot = q >= 2;
+        const x0 = sx + (isRight ? gap * 0.5 : -half - gap * 0.5);
+        const yBase = sy + (isBot ? gap * 0.5 : -half - gap * 0.5);
+        const yL = yBase + (isRight ? wave0 : -wave0);
+        const yR = yBase + (isRight ? wave1 : wave0);
+        const c = monoCol || panes[q];
         ctx.fillStyle = rgba(pk, c[0], c[1], c[2], alpha);
-        ctx.fillRect(qx, qy, half, half);
+        ctx.beginPath();
+        ctx.moveTo(x0, yL);
+        ctx.quadraticCurveTo(x0 + half * 0.5, (yL + yR) * 0.5 - sz * 0.05, x0 + half, yR);
+        ctx.lineTo(x0 + half, yR + half);
+        ctx.quadraticCurveTo(x0 + half * 0.5, (yL + yR) * 0.5 + half - sz * 0.05, x0, yL + half);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Iconic Wingdings 0xFF trailing detached pixel blocks streaming behind left edge!
+      const blk = Math.max(1.2, sz * 0.13);
+      for (let b = 0; b < 5; b++) {
+        const bx = sx - half - gap - (1 + (b >> 1) * 1.35) * blk;
+        const by = sy + ((b % 3) - 1) * half * 0.62 + ((b & 1) ? blk * 0.5 : -blk * 0.4) - wave0 * 0.8;
+        const bc = monoCol || panes[b & 3];
+        ctx.fillStyle = rgba(pk, bc[0], bc[1], bc[2], alpha * (0.92 - b * 0.11));
+        ctx.fillRect(bx, by, blk, blk);
       }
     }
   }

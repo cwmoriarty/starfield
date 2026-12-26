@@ -344,106 +344,185 @@
   })();
 
   // ---- Individual Drawers ----
-  let toasterGrad = null;
+  let toasterGrad = null, toasterSideGrad = null;
   function getToasterGrad(ctx) {
-    if (toasterGrad) return toasterGrad;
-    const g = ctx.createLinearGradient(-20, -10, 20, 14);
-    g.addColorStop(0, "#ffffff");
-    g.addColorStop(0.35, "#b8bec4");
-    g.addColorStop(0.7, "#646c74");
-    g.addColorStop(1, "#dce2e8");
-    toasterGrad = g;
-    return g;
+    if (!toasterGrad) {
+      const g = ctx.createLinearGradient(-18, -14, 22, 14);
+      g.addColorStop(0, "#ffffff");
+      g.addColorStop(0.24, "#d2d8de");
+      g.addColorStop(0.45, "#68707a");
+      g.addColorStop(0.62, "#ffffff");
+      g.addColorStop(0.85, "#8d96a0");
+      g.addColorStop(1, "#dce2e8");
+      toasterGrad = g;
+    }
+    return toasterGrad;
+  }
+  function getToasterSideGrad(ctx) {
+    if (!toasterSideGrad) {
+      const g = ctx.createLinearGradient(-22, -12, -6, 12);
+      g.addColorStop(0, "#eef2f6");
+      g.addColorStop(0.5, "#9aa2ac");
+      g.addColorStop(1, "#4e555e");
+      toasterSideGrad = g;
+    }
+    return toasterSideGrad;
+  }
+
+  function drawFeatheredWing(ctx, dir, flap, shade) {
+    // Articulated 3-feather After Dark angel wing (dir = -1 front-left, +1 back-right)
+    ctx.save();
+    ctx.scale(dir, 1);
+    ctx.rotate(-0.26 - flap * 0.78);
+    const spread = 0.16 + Math.max(0, flap) * 0.12;
+    for (let f = 2; f >= 0; f--) {
+      ctx.save();
+      ctx.rotate(f * spread);
+      const len = 36 - f * 5;
+      const wid = 9 - f * 1.1;
+      ctx.fillStyle = f === 0 ? shade : (f === 1 ? "#efefef" : "#dcdcdc");
+      ctx.strokeStyle = "#202024";
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(-len * 0.45, -wid * 1.8, -len, -wid * 0.35);
+      ctx.quadraticCurveTo(-len * 0.65, wid * 0.85, -3, wid * 0.55);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   function drawToaster(ctx, x, y, s, flap) {
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(s, s);
-    // Back wing
-    ctx.fillStyle = "#e8e8e8";
-    ctx.strokeStyle = "#333";
-    ctx.lineWidth = 1.5;
+    // Back feathered wing
     ctx.save();
-    ctx.translate(5, -10);
-    ctx.rotate(-0.4 + flap * 0.85);
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(18, -24, 34, -8);
-    ctx.quadraticCurveTo(22, -2, 6, 4);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    ctx.translate(7, -11);
+    drawFeatheredWing(ctx, -1, -flap * 0.92, "#eaeaea");
     ctx.restore();
-    // Chrome body
+
+    // 3/4 Isometric Sunbeam Radiant Chrome Body
+    ctx.strokeStyle = "#1c1e22";
+    ctx.lineWidth = 1.4;
+    // Main curved chrome shell
     ctx.fillStyle = getToasterGrad(ctx);
     ctx.beginPath();
-    ctx.moveTo(-20, 10);
-    ctx.lineTo(-18, -10);
-    ctx.quadraticCurveTo(-16, -15, -10, -15);
-    ctx.lineTo(10, -15);
-    ctx.quadraticCurveTo(18, -15, 20, -8);
-    ctx.lineTo(22, 12);
+    ctx.moveTo(-21, 10);
+    ctx.lineTo(-20, -7);
+    ctx.quadraticCurveTo(-19, -15, -10, -16);
+    ctx.lineTo(13, -15);
+    ctx.quadraticCurveTo(22, -14, 23, -5);
+    ctx.lineTo(24, 11);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    // Crisp dark toast slots clearly visible on top edge
-    ctx.fillStyle = "#2b1909";
-    ctx.fillRect(-10, -14, 17, 2.5);
-    ctx.fillRect(-8, -10.5, 16, 2.2);
-    // Lever knob
-    ctx.fillStyle = "#181818";
-    ctx.fillRect(-24, -1, 6, 4);
-    // Front wing (mounted lower so slots stay visible)
-    ctx.fillStyle = "#f8f8f8";
-    ctx.save();
-    ctx.translate(-9, -1);
-    ctx.rotate(-0.22 - flap * 0.88);
+
+    // Front-left end-cap face (isometric 3D depth)
+    ctx.fillStyle = getToasterSideGrad(ctx);
     ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(-22, -24, -38, -5);
-    ctx.quadraticCurveTo(-22, 0, -4, 6);
+    ctx.moveTo(-21, 10);
+    ctx.lineTo(-20, -7);
+    ctx.quadraticCurveTo(-19, -14, -12, -14);
+    ctx.quadraticCurveTo(-6, -13, -5, -5);
+    ctx.lineTo(-5, 12);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+
+    // Bright chrome specular reflection band across side dome
+    ctx.fillStyle = "rgba(255,255,255,0.68)";
+    ctx.beginPath();
+    ctx.moveTo(-2, -13);
+    ctx.lineTo(5, -13);
+    ctx.lineTo(1, 10);
+    ctx.lineTo(-4, 10);
+    ctx.closePath();
+    ctx.fill();
+
+    // Dark Bakelite crumb-tray base rim
+    ctx.fillStyle = "#1c1e22";
+    ctx.beginPath();
+    ctx.moveTo(-22, 10);
+    ctx.lineTo(-5, 12.5);
+    ctx.lineTo(25, 11);
+    ctx.lineTo(24, 13.8);
+    ctx.lineTo(-5, 15.2);
+    ctx.lineTo(-22, 12.6);
+    ctx.closePath();
+    ctx.fill();
+
+    // Vertical carriage slot + black Bakelite lever knob on front end-cap
+    ctx.fillStyle = "#141416";
+    ctx.fillRect(-14, -7, 2.2, 14);
+    ctx.fillRect(-25, 0, 11, 3.6);
+
+    // Two parallel dark bread-carriage slots on top dome with subtle warm coil glow
+    ctx.fillStyle = "#241308";
+    ctx.beginPath();
+    ctx.moveTo(-8, -14.2); ctx.lineTo(14, -13.4); ctx.lineTo(13, -11.4); ctx.lineTo(-9, -12.2); ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-5, -10.8); ctx.lineTo(17, -10.0); ctx.lineTo(16, -8.0); ctx.lineTo(-6, -8.8); ctx.closePath(); ctx.fill();
+
+    // Front feathered wing (mounted at mid-rib so top slots & chrome dome shine clearly)
+    ctx.save();
+    ctx.translate(4, 0);
+    drawFeatheredWing(ctx, 1, flap, "#ffffff");
     ctx.restore();
     ctx.restore();
   }
 
-  function drawToastSlice(ctx, x, y, s, rot) {
+  const TOAST_TONES = [
+    { crust: "#8a5220", rim: "#683b12", crumb: "#eac47e" }, // Light golden
+    { crust: "#754116", rim: "#522b0c", crumb: "#cfa058" }, // Classic medium
+    { crust: "#4a2810", rim: "#2c1607", crumb: "#8f6334" }, // Dark roast
+  ];
+
+  function drawToastSlice(ctx, x, y, s, rot, toneIdx) {
+    const tone = TOAST_TONES[(toneIdx | 0) % 3];
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rot);
     ctx.scale(s, s);
-    ctx.fillStyle = "#9c6228";
+    // 3D lower crust thickness
+    ctx.fillStyle = tone.rim;
+    ctx.strokeStyle = "#1c1208";
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(-12, 11); ctx.lineTo(-11, -5);
-    ctx.quadraticCurveTo(-14, -13, 0, -13);
-    ctx.quadraticCurveTo(14, -13, 11, -5);
-    ctx.lineTo(12, 11); ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = "#e0b36a";
+    ctx.moveTo(-12, 13); ctx.lineTo(-11, -3);
+    ctx.quadraticCurveTo(-14, -11, 0, -11);
+    ctx.quadraticCurveTo(14, -11, 11, -3);
+    ctx.lineTo(12, 13); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    // Top crust
+    ctx.fillStyle = tone.crust;
     ctx.beginPath();
-    ctx.moveTo(-9, 9); ctx.lineTo(-8, -4);
-    ctx.quadraticCurveTo(-10, -10, 0, -10);
-    ctx.quadraticCurveTo(10, -10, 8, -4);
-    ctx.lineTo(9, 9); ctx.closePath();
+    ctx.moveTo(-12, 10); ctx.lineTo(-11, -6);
+    ctx.quadraticCurveTo(-14, -14, 0, -14);
+    ctx.quadraticCurveTo(14, -14, 11, -6);
+    ctx.lineTo(12, 10); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    // Toasted crumb face
+    ctx.fillStyle = tone.crumb;
+    ctx.beginPath();
+    ctx.moveTo(-9.2, 8); ctx.lineTo(-8.4, -5);
+    ctx.quadraticCurveTo(-10.5, -11, 0, -11);
+    ctx.quadraticCurveTo(10.5, -11, 8.4, -5);
+    ctx.lineTo(9.2, 8); ctx.closePath();
     ctx.fill();
     ctx.restore();
   }
 
-  function drawGear(ctx, cx, cy, rOuter, rInner, rHole, teeth, angle, color, hi) {
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(angle);
-    ctx.fillStyle = color;
-    ctx.strokeStyle = hi;
-    ctx.lineWidth = Math.max(1, rOuter * 0.03);
+  function buildGearPath(ctx, rOuter, rInner, rHole, teeth) {
     ctx.beginPath();
     const step = (Math.PI * 2) / teeth;
     for (let i = 0; i < teeth; i++) {
       const a0 = i * step;
-      ctx.lineTo(Math.cos(a0) * rInner, Math.sin(a0) * rInner);
+      const p0x = Math.cos(a0) * rInner, p0y = Math.sin(a0) * rInner;
+      if (i === 0) ctx.moveTo(p0x, p0y); else ctx.lineTo(p0x, p0y);
       ctx.lineTo(Math.cos(a0 + step * 0.16) * rOuter, Math.sin(a0 + step * 0.16) * rOuter);
       ctx.lineTo(Math.cos(a0 + step * 0.44) * rOuter, Math.sin(a0 + step * 0.44) * rOuter);
       ctx.lineTo(Math.cos(a0 + step * 0.6) * rInner, Math.sin(a0 + step * 0.6) * rInner);
@@ -451,33 +530,72 @@
     ctx.closePath();
     ctx.moveTo(rHole, 0);
     ctx.arc(0, 0, rHole, 0, Math.PI * 2, true);
+  }
+
+  function drawGear(ctx, cx, cy, rOuter, rInner, rHole, teeth, angle, color, hi, dark) {
+    const dx = rOuter * 0.085, dy = rOuter * 0.1;
+    // 1. Extruded 3D rear gear body + shaded tooth flanks (authentic OpenGL glxgears 3D look!)
+    ctx.save();
+    ctx.translate(cx + dx, cy + dy);
+    ctx.rotate(angle);
+    ctx.fillStyle = dark || "#222";
+    buildGearPath(ctx, rOuter, rInner, rHole, teeth);
+    ctx.fill("evenodd");
+    ctx.restore();
+
+    // 2. Connecting 3D tooth side walls
+    const step = (Math.PI * 2) / teeth;
+    ctx.fillStyle = dark || "#222";
+    for (let i = 0; i < teeth; i++) {
+      const a1 = angle + i * step + step * 0.16;
+      const a2 = angle + i * step + step * 0.44;
+      const x1 = cx + Math.cos(a1) * rOuter, y1 = cy + Math.sin(a1) * rOuter;
+      const x2 = cx + Math.cos(a2) * rOuter, y2 = cy + Math.sin(a2) * rOuter;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+      ctx.lineTo(x2 + dx, y2 + dy); ctx.lineTo(x1 + dx, y1 + dy);
+      ctx.closePath(); ctx.fill();
+    }
+
+    // 3. Lit front gear face with specular bevel highlight
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    const fg = ctx.createLinearGradient(-rOuter, -rOuter, rOuter, rOuter);
+    fg.addColorStop(0, hi);
+    fg.addColorStop(0.45, color);
+    fg.addColorStop(1, dark || color);
+    ctx.fillStyle = fg;
+    ctx.strokeStyle = hi;
+    ctx.lineWidth = Math.max(1, rOuter * 0.022);
+    buildGearPath(ctx, rOuter, rInner, rHole, teeth);
     ctx.fill("evenodd");
     ctx.stroke();
     ctx.restore();
   }
 
-  function draw(mode, ctx, w, h, elapsed, palKey, clockText, isHD) {
+  function draw(mode, ctx, w, h, elapsed, palKey, clockText, isHD, density) {
     const t = elapsed / 0.22; // real seconds at Normal speed
     const u = Math.min(w, h);
     const snap = isHD ? (v) => v : (v) => Math.round(v);
+    const dMul = density === "low" ? 0.65 : density === "high" ? 1.5 : 1.0;
 
     switch (mode) {
       // ==================== AFTER DARK & 3RD PARTY ====================
       case "ad_toasters": {
         clear(ctx, w, h, "#000000");
-        const count = 11;
+        const count = Math.max(6, Math.round(12 * dMul));
         for (let i = 0; i < count; i++) {
-          const spd = 0.09 + hash(i * 5.7) * 0.08;
+          const spd = 0.085 + hash(i * 5.7) * 0.075;
           const p = (t * spd + hash(i * 11.3)) % 1.4 - 0.2;
           const lane = (hash(i * 3.9) * 1.15 - 0.08);
           const x = snap(w * (1.15 - p * 1.05));
           const y = snap(h * (lane + (p - 0.5) * 0.55));
-          const sc = (u / 340) * (0.68 + hash(i * 9.1) * 0.48);
-          if (i % 3 === 0) {
-            const rot = isHD ? (-0.3 + Math.sin(t * 2 + i) * 0.15) : (-0.28 + ((Math.floor(t * 4 + i) % 3) - 1) * 0.08);
-            drawToastSlice(ctx, x, y, sc, rot);
+          const sc = (u / 330) * (0.68 + hash(i * 9.1) * 0.46);
+          if (i % 3 === 1) {
+            const rot = isHD ? (-0.26 + Math.sin(t * 2 + i) * 0.12) : (-0.26 + ((Math.floor(t * 4 + i) % 3) - 1) * 0.07);
+            drawToastSlice(ctx, x, y, sc, rot, i);
           } else {
-            // Authentic After Dark discrete 6-step sprite cel wing flap in Original mode!
             const flap = isHD
               ? Math.sin(t * 7.5 + i * 1.9)
               : TOASTER_WING_CELS[(Math.floor(t * 9.5 + i * 2) % 6 + 6) % 6];
@@ -1028,49 +1146,105 @@
       }
 
       case "sgi_gears": {
-        clear(ctx, w, h, "#0a0a0c");
-        const r = u * 0.21;
+        clear(ctx, w, h, "#07080c");
+        const r = u * 0.215;
         const cx = w * 0.42, cy = h * 0.56;
-        // Red gear (20 teeth)
-        drawGear(ctx, cx, cy, r, r * 0.84, r * 0.24, 20, t * 0.75, "#d82828", "#ff8888");
-        // Green gear (10 teeth, meshed right)
-        drawGear(ctx, cx + r * 1.48, cy, r * 0.56, r * 0.44, r * 0.16, 10, -t * 1.5 + 0.31, "#28c83c", "#88ff99");
-        // Blue gear (10 teeth, meshed above)
-        drawGear(ctx, cx, cy - r * 1.48, r * 0.56, r * 0.44, r * 0.16, 10, -t * 1.5 + 0.22, "#3264e8", "#99bbff");
+        // 3D tilted OpenGL glxgears assembly with shaded extruded teeth
+        ctx.save();
+        ctx.translate(w * 0.5, h * 0.5);
+        ctx.scale(1, 0.92);
+        ctx.translate(-w * 0.5, -h * 0.5);
+        drawGear(ctx, cx, cy - r * 1.48, r * 0.56, r * 0.44, r * 0.16, 10, -t * 1.5 + 0.22, "#2f62e6", "#9ec2ff", "#122668");
+        drawGear(ctx, cx + r * 1.48, cy, r * 0.56, r * 0.44, r * 0.16, 10, -t * 1.5 + 0.31, "#26c43a", "#96ffa4", "#0e5218");
+        drawGear(ctx, cx, cy, r, r * 0.84, r * 0.24, 20, t * 0.75, "#d82626", "#ff9494", "#630d0d");
+        ctx.restore();
         return true;
       }
 
       case "sgi_atlantis": {
         const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0, "#004e7c"); g.addColorStop(1, "#001428");
+        g.addColorStop(0, "#056396"); g.addColorStop(0.55, "#022d52"); g.addColorStop(1, "#000e1f");
         ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-        // Subtle sunbeams from surface
-        ctx.fillStyle = "rgba(120,210,255,0.07)";
-        for (let i = 0; i < 4; i++) {
-          const rx = w * (0.2 + i * 0.22 + Math.sin(t * 0.5 + i) * 0.04);
-          ctx.beginPath(); ctx.moveTo(rx - 20, 0); ctx.lineTo(rx + 20, 0); ctx.lineTo(rx + 85, h); ctx.lineTo(rx - 50, h); ctx.closePath(); ctx.fill();
+        // Dynamic volumetric sunbeams + caustic shimmer
+        for (let i = 0; i < 6; i++) {
+          const rx = w * (0.14 + i * 0.16 + Math.sin(t * 0.45 + i * 1.1) * 0.035);
+          ctx.fillStyle = `rgba(140,228,255,${0.045 + 0.025 * Math.sin(t * 1.3 + i)})`;
+          ctx.beginPath(); ctx.moveTo(rx - 18, 0); ctx.lineTo(rx + 22, 0); ctx.lineTo(rx + 105, h); ctx.lineTo(rx - 60, h); ctx.closePath(); ctx.fill();
         }
-        // Swimming dolphins / shark silhouettes (SGI Atlantis style)
-        for (let i = 0; i < 5; i++) {
-          const ph = t * (0.55 + i * 0.06) + i * 1.3;
+        // Rising bubble curtains
+        ctx.fillStyle = "rgba(200,245,255,0.45)";
+        for (let b = 0; b < 22; b++) {
+          const bx = hash(b * 6.3) * w + Math.sin(t * 2.4 + b) * 6;
+          const by = h * (1 - ((t * (0.09 + hash(b) * 0.07) + hash(b * 3.1)) % 1));
+          ctx.beginPath(); ctx.arc(bx, by, Math.max(1.2, u * 0.005 * (0.6 + hash(b))), 0, Math.PI * 2); ctx.fill();
+        }
+        // Counter-shaded whales, dolphins & shark (SGI IRIS GL Atlantis tribute)
+        for (let i = 0; i < 6; i++) {
+          const ph = t * (0.48 + i * 0.055) + i * 1.18;
           const x = w * (0.5 + 0.44 * Math.sin(ph));
-          const y = h * (0.22 + i * 0.14 + 0.06 * Math.cos(ph * 2));
+          const y = h * (0.18 + i * 0.125 + 0.055 * Math.cos(ph * 2));
           const dir = Math.cos(ph) >= 0 ? 1 : -1;
-          const sc = u * (0.055 + (i === 0 ? 0.035 : 0));
-          ctx.save(); ctx.translate(x, y); ctx.scale(dir, 1);
-          ctx.fillStyle = i === 0 ? "#4a5d6e" : "#5e9ec7";
-          ctx.strokeStyle = "#b8e4ff"; ctx.lineWidth = 1;
+          const pitch = -Math.sin(ph * 2) * 0.14 * dir;
+          const isWhale = i === 0;
+          const isShark = i === 2;
+          const sc = u * (isWhale ? 0.115 : isShark ? 0.075 : 0.056);
+          ctx.save(); ctx.translate(x, y); ctx.rotate(pitch); ctx.scale(dir, 1);
+          const bg2 = ctx.createLinearGradient(0, -sc * 0.72, 0, sc * 0.72);
+          if (isWhale) { bg2.addColorStop(0, "#1d324a"); bg2.addColorStop(0.55, "#456c92"); bg2.addColorStop(1, "#bcd8ee"); }
+          else if (isShark) { bg2.addColorStop(0, "#354657"); bg2.addColorStop(0.58, "#64778a"); bg2.addColorStop(1, "#b8c7d6"); }
+          else { bg2.addColorStop(0, "#245f8a"); bg2.addColorStop(0.55, "#5ca8d6"); bg2.addColorStop(1, "#cbe8fa"); }
+          ctx.fillStyle = bg2;
+          const fluke = Math.sin(t * (isWhale ? 4.2 : 7.5) + i) * sc * 0.2;
           ctx.beginPath();
-          ctx.moveTo(sc * 1.35, 0);
-          ctx.quadraticCurveTo(sc * 0.5, -sc * 0.45, -sc * 0.6, -sc * 0.12);
-          ctx.lineTo(-sc * 1.35, -sc * 0.42 + Math.sin(t * 7 + i) * sc * 0.18);
-          ctx.lineTo(-sc * 1.05, 0);
-          ctx.lineTo(-sc * 1.35, sc * 0.42 + Math.sin(t * 7 + i) * sc * 0.18);
-          ctx.lineTo(-sc * 0.6, sc * 0.14);
-          ctx.quadraticCurveTo(sc * 0.5, sc * 0.4, sc * 1.35, 0);
-          ctx.closePath(); ctx.fill(); ctx.stroke();
-          // Dorsal fin
-          ctx.beginPath(); ctx.moveTo(sc * 0.1, -sc * 0.28); ctx.lineTo(-sc * 0.25, -sc * 0.72); ctx.lineTo(-sc * 0.4, -sc * 0.18); ctx.closePath(); ctx.fill();
+          if (isWhale) {
+            // Humpback whale: rounded rostrum, arched back, deep throat pleats, broad tail flukes
+            ctx.moveTo(sc * 1.32, sc * 0.04);
+            ctx.quadraticCurveTo(sc * 1.36, -sc * 0.22, sc * 0.85, -sc * 0.34);
+            ctx.quadraticCurveTo(sc * 0.15, -sc * 0.44, -sc * 0.72, -sc * 0.10);
+            ctx.lineTo(-sc * 1.36, -sc * 0.38 + fluke);
+            ctx.lineTo(-sc * 1.08, fluke * 0.35);
+            ctx.lineTo(-sc * 1.36, sc * 0.38 + fluke);
+            ctx.lineTo(-sc * 0.72, sc * 0.11);
+            ctx.quadraticCurveTo(sc * 0.35, sc * 0.48, sc * 1.15, sc * 0.22);
+            ctx.quadraticCurveTo(sc * 1.32, sc * 0.14, sc * 1.32, sc * 0.04);
+          } else if (isShark) {
+            // Reef shark: pointed snout, streamlined fuselage, asymmetric vertical crescent caudal fin
+            ctx.moveTo(sc * 1.44, 0);
+            ctx.quadraticCurveTo(sc * 0.55, -sc * 0.36, -sc * 0.68, -sc * 0.09);
+            ctx.lineTo(-sc * 1.46, -sc * 0.52 + fluke * 0.5);
+            ctx.lineTo(-sc * 1.06, -sc * 0.02);
+            ctx.lineTo(-sc * 1.32, sc * 0.34 + fluke * 0.5);
+            ctx.lineTo(-sc * 0.68, sc * 0.10);
+            ctx.quadraticCurveTo(sc * 0.52, sc * 0.32, sc * 1.44, 0);
+          } else {
+            // Bottlenose dolphin: distinct beak rostrum, melon forehead, sleek flukes
+            ctx.moveTo(sc * 1.46, sc * 0.05);
+            ctx.lineTo(sc * 1.18, -sc * 0.05);
+            ctx.quadraticCurveTo(sc * 0.72, -sc * 0.44, -sc * 0.64, -sc * 0.10);
+            ctx.lineTo(-sc * 1.36, -sc * 0.40 + fluke);
+            ctx.lineTo(-sc * 1.06, fluke * 0.35);
+            ctx.lineTo(-sc * 1.36, sc * 0.40 + fluke);
+            ctx.lineTo(-sc * 0.64, sc * 0.11);
+            ctx.quadraticCurveTo(sc * 0.52, sc * 0.38, sc * 1.46, sc * 0.05);
+          }
+          ctx.closePath(); ctx.fill();
+          // Dorsal & pectoral fins + subtle eye/gill details
+          ctx.fillStyle = isWhale ? "#1a2d42" : isShark ? "#2d3c4b" : "#1f537a";
+          ctx.beginPath();
+          if (isWhale) {
+            ctx.moveTo(-sc * 0.18, -sc * 0.25);
+            ctx.quadraticCurveTo(-sc * 0.34, -sc * 0.46, -sc * 0.46, -sc * 0.18);
+          } else {
+            ctx.moveTo(sc * 0.16, -sc * 0.26);
+            ctx.quadraticCurveTo(-sc * 0.12, -sc * (isShark ? 0.92 : 0.70), -sc * 0.34, -sc * 0.20);
+          }
+          ctx.closePath(); ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(sc * 0.42, sc * 0.16);
+          ctx.quadraticCurveTo(sc * (isWhale ? -0.05 : 0.10), sc * (isWhale ? 1.02 : 0.58), -sc * (isWhale ? 0.24 : 0.12), sc * 0.18);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "rgba(10,20,32,0.75)";
+          ctx.beginPath(); ctx.arc(sc * 0.95, -sc * 0.04, Math.max(1.1, sc * 0.035), 0, Math.PI * 2); ctx.fill();
           ctx.restore();
         }
         return true;

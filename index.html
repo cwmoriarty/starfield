@@ -413,6 +413,19 @@
 
         <fieldset class="win95-group">
           <legend>Options</legend>
+          <div class="sub-field">
+            <label for="opt-sub-wait">Idle wait:</label>
+            <div class="win95-select-wrap">
+              <select id="opt-sub-wait" class="win95-select">
+                <option value="1">1 minute</option>
+                <option value="5">5 minutes</option>
+                <option value="10">10 minutes</option>
+                <option value="15" selected>15 minutes</option>
+                <option value="30">30 minutes</option>
+                <option value="60">60 minutes</option>
+              </select>
+            </div>
+          </div>
           <label class="win95-check">
             <input type="checkbox" id="opt-usetime">
             <span>Use current time in 3D Text / Marquee</span>
