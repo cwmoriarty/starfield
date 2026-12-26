@@ -1,7 +1,7 @@
 /* Starfield — Period-correct Windows 95 Display Properties (desk.cpl) controller
  * Only authentic 1995 behavior:
  *   - Miniature live preview inside the beige CRT monitor mockup
- *   - Screen Saver dropdown (59 savers), Settings... dialog, Preview button, Wait minutes
+ *   - Screen Saver dropdown (74 savers), Settings... dialog, Preview button, Wait minutes
  *   - Full-screen Preview hides cursor immediately; ANY mouse move, click, or keypress exits Preview
  *   - Idle Wait timer automatically launches Preview just like Windows 95
  */
@@ -22,7 +22,12 @@
     label: m.label
   }));
 
-  const ALL_MODES = CORE_MODES.concat(EXTRA_MODES);
+  const MACOS_PPC_MODES = (window.StarfieldMacOSPPC?.LIST || []).map((m) => ({
+    id: m.id,
+    label: m.label
+  }));
+
+  const ALL_MODES = CORE_MODES.concat(EXTRA_MODES, MACOS_PPC_MODES);
   const MODE_IDS = new Set(ALL_MODES.map((m) => m.id));
 
   const PALETTES = {
@@ -440,6 +445,8 @@
       }
     } else if (window.StarfieldClassicsHD && window.StarfieldClassicsHD.draw(s.mode, ctx, w, h, elapsed, s.palette)) {
       // Drawn by high-fidelity module
+    } else if (window.StarfieldMacOSPPC && window.StarfieldMacOSPPC.draw(s.mode, ctx, w, h, elapsed, s.palette, s.useTime ? formatClockSeconds() : "")) {
+      // Drawn by Mac OS X 10.0-10.5 PowerPC module
     } else if (window.StarfieldRetroModes) {
       const clockStr = (s.mode === "bouncingclock" || s.useTime) ? formatClockSeconds() : "";
       window.StarfieldRetroModes.draw(s.mode, ctx, w, h, elapsed, s.palette, clockStr);
