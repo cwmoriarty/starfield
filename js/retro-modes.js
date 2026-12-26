@@ -530,6 +530,13 @@
   antCanvas.height = ANT_H * 3;
   const antCtx = antCanvas.getContext("2d");
   const antImg = antCtx.createImageData(ANT_W * 3, ANT_H * 3);
+  const antBuf32 = new Uint32Array(antImg.data.buffer);
+  const IS_LE_R = new Uint8Array(new Uint32Array([0x11223344]).buffer)[0] === 0x44;
+  function pack32R(r, g, b) {
+    return IS_LE_R ? ((0xff000000 | (b << 16) | (g << 8) | r) >>> 0) : (((r << 24) | (g << 16) | (b << 8) | 0xff) >>> 0);
+  }
+  const FOG_RED64 = Array.from({ length: 65 }, (_, i) => { const f = i / 64; return `rgb(${Math.round(235 * f)},${Math.round(45 * f)},${Math.round(75 * f)})`; });
+  const FOG_WHT64 = Array.from({ length: 65 }, (_, i) => { const f = i / 64; return `rgb(${Math.round(235 * f)},${Math.round(238 * f)},${Math.round(248 * f)})`; });
   const antSim = {
     tick: -1,
     grid: new Uint8Array(ANT_W * ANT_H),
@@ -947,23 +954,32 @@
       }
 
       case "spirograph": {
-        // High-precision 720-segment multi-gear hypotrochoid Spirograph
-        const sc = minS * 0.25;
+        // High-precision 720-segment multi-gear hypotrochoid Spirograph (incremental phasor recurrence: zero inner-loop sin/cos!)
+        const sc = minS * 0.25 * 1.45;
+        const ratios = [2 / 7, 3 / 11, 5 / 13];
+        const loops = [2, 3, 5];
         for (let l = 0; l < 3; l++) {
-          const R = 1.0;
-          const kRatio = [2 / 7, 3 / 11, 5 / 13][l];
-          const dPen = 0.52 + 0.24 * Math.sin(realSec * 0.35 + l * 1.9);
-          ctx.beginPath();
-          const N = 720;
+          const kRatio = ratios[l];
+          const rk = 1.0 - kRatio;
+          const dPen = (0.52 + 0.24 * Math.sin(realSec * 0.35 + l * 1.9)) * kRatio;
+          const innerMul = rk / kRatio;
           const rot = realSec * (0.28 - l * 0.11);
+          const cr = Math.cos(rot), sr = Math.sin(rot);
+          const N = 720;
+          const du = (Math.PI * 2 * loops[l]) / N;
+          const dv = innerMul * du;
+          const cdu = Math.cos(du), sdu = Math.sin(du);
+          const cdv = Math.cos(dv), sdv = Math.sin(dv);
+          let cu = 1, su = 0, cv = 1, sv = 0;
+          ctx.beginPath();
           for (let i = 0; i <= N; i++) {
-            const u = (i / N) * Math.PI * 2 * (l === 0 ? 2 : l === 1 ? 3 : 5);
-            const x0 = (R - kRatio) * Math.cos(u) + dPen * kRatio * Math.cos(((R - kRatio) / kRatio) * u);
-            const y0 = (R - kRatio) * Math.sin(u) - dPen * kRatio * Math.sin(((R - kRatio) / kRatio) * u);
-            const xr = x0 * Math.cos(rot) - y0 * Math.sin(rot);
-            const yr = x0 * Math.sin(rot) + y0 * Math.cos(rot);
-            const px = cx + xr * sc * 1.45, py = cy + yr * sc * 1.45;
+            const x0 = rk * cu + dPen * cv;
+            const y0 = rk * su - dPen * sv;
+            const px = cx + (x0 * cr - y0 * sr) * sc;
+            const py = cy + (x0 * sr + y0 * cr) * sc;
             i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+            const ncu = cu * cdu - su * sdu; su = cu * sdu + su * cdu; cu = ncu;
+            const ncv = cv * cdv - sv * sdv; sv = cv * sdv + sv * cdv; cv = ncv;
           }
           ctx.strokeStyle = hueColor(palKey, realSec * 18 + l * 120, 62, 0.88);
           ctx.lineWidth = w < 320 ? 1.0 : 1.5;
@@ -1125,16 +1141,14 @@
           const firstCol = Math.floor((-cx) / tileScreenW - swayX) - 1;
           const lastCol = Math.ceil(cx / tileScreenW - swayX) + 1;
 
+          const redCol = palKey === "ega" ? FOG_RED64[(fog * 64) | 0] : shaded(palKey, 0, fog);
+          const whtCol = palKey === "ega" ? FOG_WHT64[(fog * 64) | 0] : shaded(palKey, 4, fog * 0.25);
           for (let col = firstCol; col <= lastCol; col++) {
             const sx0 = cx + (col + swayX) * tileScreenW;
             const sx1 = sx0 + tileScreenW + 0.6;
             if (sx1 < 0 || sx0 > w) continue;
             const light = ((zRow + col) & 1) === 0;
-            ctx.fillStyle = palKey === "ega"
-              ? (light
-                  ? `rgb(${Math.round(235*fog)},${Math.round(45*fog)},${Math.round(75*fog)})`
-                  : `rgb(${Math.round(235*fog)},${Math.round(238*fog)},${Math.round(248*fog)})`)
-              : shaded(palKey, light ? 0 : 4, fog * (light ? 1.0 : 0.25));
+            ctx.fillStyle = light ? redCol : whtCol;
             ctx.fillRect(sx0, y0, sx1 - sx0, y1 - y0 + 0.7);
           }
         }
@@ -1396,22 +1410,37 @@
       }
 
       case "harmonograph": {
-        // High-resolution 900-step damped rotary-table Harmonograph guilloché
-        const amp = minS * 0.42;
+        // High-resolution 900-step damped rotary-table Harmonograph (phasor recurrence + exponential decay multiplier)
+        const amp = minS * 0.42 * 0.5;
         const p1 = realSec * 0.85, p2 = realSec * 0.61;
-        const N = 900;
-        const band = 300;
+        const N = 900, band = 300, du = 0.052;
+        const dec = Math.exp(-du * 0.024);
+        const ca = Math.cos(du * 2.008), sa = Math.sin(du * 2.008);
+        const cb = Math.cos(du * 3.0),   sb = Math.sin(du * 3.0);
+        const cc = Math.cos(du * 3.012), sc2 = Math.sin(du * 3.012);
+        const cd = Math.cos(du * 2.0),   sd = Math.sin(du * 2.0);
+        let c1 = Math.cos(p1), s1 = Math.sin(p1);
+        let c2 = Math.cos(p2), s2 = Math.sin(p2);
+        let c3 = Math.cos(p2 * 0.7), s3 = Math.sin(p2 * 0.7);
+        let c4 = Math.cos(-p1 * 0.4), s4 = Math.sin(-p1 * 0.4);
+        let d = 1;
         ctx.lineWidth = w < 320 ? 0.9 : 1.3;
+        let lastX = cx + (s1 + s2) * amp;
+        let lastY = cy + (s3 + c4) * amp;
         for (let b = 0; b < N; b += band) {
           const end = Math.min(N, b + band);
           ctx.strokeStyle = hueColor(palKey, 190 + (b / N) * 110 + realSec * 16, 65, 0.82 - (b / N) * 0.25);
           ctx.beginPath();
-          for (let i = b; i <= end; i++) {
-            const u = i * 0.052;
-            const d = Math.exp(-u * 0.024);
-            const x = cx + (Math.sin(u * 2.008 + p1) + Math.sin(u * 3.0 + p2)) * 0.5 * d * amp;
-            const y = cy + (Math.sin(u * 3.012 + p2 * 0.7) + Math.cos(u * 2.0 - p1 * 0.4)) * 0.5 * d * amp;
-            i === b ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          ctx.moveTo(lastX, lastY);
+          for (let i = b + 1; i <= end; i++) {
+            const n1 = c1 * ca - s1 * sa; s1 = c1 * sa + s1 * ca; c1 = n1;
+            const n2 = c2 * cb - s2 * sb; s2 = c2 * sb + s2 * cb; c2 = n2;
+            const n3 = c3 * cc - s3 * sc2; s3 = c3 * sc2 + s3 * cc; c3 = n3;
+            const n4 = c4 * cd - s4 * sd; s4 = c4 * sd + s4 * cd; c4 = n4;
+            d *= dec;
+            lastX = cx + (s1 + s2) * d * amp;
+            lastY = cy + (s3 + c4) * d * amp;
+            ctx.lineTo(lastX, lastY);
           }
           ctx.stroke();
         }
@@ -1749,33 +1778,31 @@
           antSim.tick = target;
         }
 
-        const d = antImg.data;
-        d.fill(0);
-        const cellRGB = palKey === "ega" ? [82, 230, 245] : (ACCENTS[palKey] || ACCENTS.ega)[0];
         const BW = ANT_W * 3;
+        const black32 = pack32R(0, 0, 0);
+        const cellRGB = palKey === "ega" ? [82, 230, 245] : (ACCENTS[palKey] || ACCENTS.ega)[0];
+        const cell32 = pack32R(cellRGB[0], cellRGB[1], cellRGB[2]);
+        const antRGB = palKey === "ega" ? [255, 58, 48] : (ACCENTS[palKey] || ACCENTS.ega)[2];
+        const ant32 = pack32R(antRGB[0], antRGB[1], antRGB[2]);
+        antBuf32.fill(black32);
+        const grid = antSim.grid;
         for (let y = 0; y < ANT_H; y++) {
+          const gRow = y * ANT_W, yBase = y * 3;
+          const r0 = yBase * BW, r1 = (yBase + 1) * BW;
           for (let x = 0; x < ANT_W; x++) {
-            if (antSim.grid[y * ANT_W + x]) {
-              for (let py = 0; py < 2; py++) {
-                const row = ((y * 3 + py) * BW + x * 3) * 4;
-                for (let px = 0; px < 2; px++) {
-                  const p = row + px * 4;
-                  d[p] = cellRGB[0]; d[p + 1] = cellRGB[1]; d[p + 2] = cellRGB[2]; d[p + 3] = 255;
-                }
-              }
+            if (grid[gRow + x]) {
+              const xb = x * 3;
+              antBuf32[r0 + xb] = cell32; antBuf32[r0 + xb + 1] = cell32;
+              antBuf32[r1 + xb] = cell32; antBuf32[r1 + xb + 1] = cell32;
             }
           }
         }
         // Bright red/amber Ant cursor (3x3)
-        const antRGB = palKey === "ega" ? [255, 58, 48] : (ACCENTS[palKey] || ACCENTS.ega)[2];
+        const ax = antSim.x * 3, ay = antSim.y * 3;
         for (let py = 0; py < 3; py++) {
-          const row = ((antSim.y * 3 + py) * BW + antSim.x * 3) * 4;
-          for (let px = 0; px < 3; px++) {
-            const p = row + px * 4;
-            d[p] = antRGB[0]; d[p + 1] = antRGB[1]; d[p + 2] = antRGB[2]; d[p + 3] = 255;
-          }
+          const row = (ay + py) * BW + ax;
+          antBuf32[row] = ant32; antBuf32[row + 1] = ant32; antBuf32[row + 2] = ant32;
         }
-        for (let p = 3; p < d.length; p += 4) d[p] = 255;
         antCtx.putImageData(antImg, 0, 0);
         ctx.save();
         ctx.imageSmoothingEnabled = false;

@@ -183,6 +183,31 @@
     uniform float uMono;
     uniform float uChrome;
     uniform float uAlpha;
+    uniform float uDither;
+
+    float bayer4(vec2 p) {
+      vec2 m = floor(mod(p, 4.0));
+      int x = int(m.x);
+      int y = int(m.y);
+      int idx = y * 4 + x;
+      if (idx == 0) return 0.0 / 16.0;
+      if (idx == 1) return 8.0 / 16.0;
+      if (idx == 2) return 2.0 / 16.0;
+      if (idx == 3) return 10.0 / 16.0;
+      if (idx == 4) return 12.0 / 16.0;
+      if (idx == 5) return 4.0 / 16.0;
+      if (idx == 6) return 14.0 / 16.0;
+      if (idx == 7) return 6.0 / 16.0;
+      if (idx == 8) return 3.0 / 16.0;
+      if (idx == 9) return 11.0 / 16.0;
+      if (idx == 10) return 1.0 / 16.0;
+      if (idx == 11) return 9.0 / 16.0;
+      if (idx == 12) return 15.0 / 16.0;
+      if (idx == 13) return 7.0 / 16.0;
+      if (idx == 14) return 13.0 / 16.0;
+      return 5.0 / 16.0;
+    }
+
     void main() {
       vec4 texel = vec4(1.0);
       if (uUseTex > 0.5) {
@@ -228,7 +253,29 @@
         float fog = exp(-d * d * uFogDensity * uFogDensity);
         lit = mix(uFogColor, lit, clamp(fog, 0.0, 1.0));
       }
+      if (uDither > 0.5) {
+        // Authentic 1995 Windows 95 SVGA High-Color / 256-Color OpenGL 1.1 GL_DITHER ordered Bayer quantization
+        float dth = (bayer4(gl_FragCoord.xy) - 0.46875) / 24.0;
+        lit = floor(clamp(lit + dth, 0.0, 1.0) * 24.0 + 0.5) / 24.0;
+      }
       gl_FragColor = vec4(lit, uAlpha * texel.a);
+    }
+  `;
+
+  const BLIT_VS = `
+    attribute vec2 aPos;
+    varying vec2 vUV;
+    void main() {
+      vUV = aPos * 0.5 + 0.5;
+      gl_Position = vec4(aPos, 0.0, 1.0);
+    }
+  `;
+  const BLIT_FS = `
+    precision mediump float;
+    varying vec2 vUV;
+    uniform sampler2D uTex;
+    void main() {
+      gl_FragColor = texture2D(uTex, vUV);
     }
   `;
 
@@ -1361,8 +1408,25 @@
         uUseTex: getU("uUseTex"), uTex: getU("uTex"), uUnlitTex: getU("uUnlitTex"),
         uFogDensity: getU("uFogDensity"), uFogColor: getU("uFogColor"),
         uPalTint: getU("uPalTint"), uMono: getU("uMono"),
-        uChrome: getU("uChrome"), uAlpha: getU("uAlpha")
+        uChrome: getU("uChrome"), uAlpha: getU("uAlpha"), uDither: getU("uDither")
       };
+
+      // Offscreen non-MSAA software-style FBO for crisp aliased polygon edges in Original Win95 mode
+      this.blitProg = gl.createProgram();
+      gl.attachShader(this.blitProg, compileShader(gl, gl.VERTEX_SHADER, BLIT_VS));
+      gl.attachShader(this.blitProg, compileShader(gl, gl.FRAGMENT_SHADER, BLIT_FS));
+      gl.linkProgram(this.blitProg);
+      this.blitAPos = gl.getAttribLocation(this.blitProg, "aPos");
+      this.blitUTex = gl.getUniformLocation(this.blitProg, "uTex");
+      this.blitVBO = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.blitVBO);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      this.retroFBO = null;
+      this.retroTex = null;
+      this.retroDepth = null;
+      this.retroW = 0;
+      this.retroH = 0;
+      gl.useProgram(this.prog);
 
       this.cyl = makeMesh(gl, buildCylinder(20, 0.17, 0.88, false));
       this.flange = makeMesh(gl, buildCylinder(20, 0.25, 0.14, true));
@@ -1420,17 +1484,62 @@
       this.aspect = this.canvas.width / this.canvas.height;
     }
 
+    ensureRetroFBO(w, h) {
+      const gl = this.gl;
+      if (this.retroFBO && this.retroW === w && this.retroH === h) return true;
+      if (this.retroFBO) {
+        gl.deleteFramebuffer(this.retroFBO);
+        gl.deleteTexture(this.retroTex);
+        gl.deleteRenderbuffer(this.retroDepth);
+      }
+      const fbo = gl.createFramebuffer();
+      const tex = gl.createTexture();
+      const dep = gl.createRenderbuffer();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.bindRenderbuffer(gl.RENDERBUFFER, dep);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, dep);
+      const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      if (!ok) {
+        gl.deleteFramebuffer(fbo); gl.deleteTexture(tex); gl.deleteRenderbuffer(dep);
+        this.retroFBO = null;
+        return false;
+      }
+      this.retroFBO = fbo; this.retroTex = tex; this.retroDepth = dep;
+      this.retroW = w; this.retroH = h;
+      return true;
+    }
+
     render(mode, elapsed, palKey, clockText, isHD) {
       const gl = this.gl;
       if (!gl) return false;
       const pal = GL_PAL[palKey] || GL_PAL.ega;
       const t = elapsed * 0.42;
+      const useRetroFBO = !isHD && this.canvas.width > 0 && this.canvas.height > 0 && this.ensureRetroFBO(this.canvas.width, this.canvas.height);
+
+      if (useRetroFBO) {
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.retroFBO);
+      } else {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      }
+      gl.viewport(0, 0, this.canvas.width, this.canvas.height);
 
       gl.useProgram(this.prog);
       gl.clearColor(0, 0, 0, 1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.uniform3fv(this.loc.uPalTint, pal.tint);
       gl.uniform1f(this.loc.uMono, pal.mono);
+      gl.uniform1f(this.loc.uDither, isHD ? 0.0 : 1.0);
       gl.uniform1f(this.loc.uUnlitTex, 0.0);
       gl.uniform1f(this.loc.uFogDensity, 0.0);
       gl.uniform3f(this.loc.uFogColor, 0, 0, 0);
@@ -1440,14 +1549,35 @@
       m4.perspectiveInto(this.projMat, isMaze ? 1.12 : 0.76, this.aspect || 1.333, 0.08, 80);
       gl.uniformMatrix4fv(this.loc.uProj, false, this.projMat);
 
+      let drawn = true;
       if (mode === "pipes3d") this.renderPipes(t, pal);
       else if (mode === "maze3d") this.renderMaze(t, pal, Boolean(isHD));
       else if (mode === "maze3d_hd") this.renderMaze(t, pal, true);
       else if (mode === "flowerbox3d") this.renderFlowerBox(t, pal);
       else if (mode === "flyingobjects3d") this.renderFlyingObjects(t, pal);
       else if (mode === "text3d") this.renderText3D(t, pal, clockText || "OpenGL");
-      else return false;
-      return true;
+      else drawn = false;
+
+      if (useRetroFBO) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.BLEND);
+        if (this.loc.aNorm >= 0) gl.disableVertexAttribArray(this.loc.aNorm);
+        if (this.loc.aUV >= 0) gl.disableVertexAttribArray(this.loc.aUV);
+        if (this.loc.aCol >= 0) gl.disableVertexAttribArray(this.loc.aCol);
+        gl.useProgram(this.blitProg);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, this.retroTex);
+        gl.uniform1i(this.blitUTex, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.blitVBO);
+        gl.enableVertexAttribArray(this.blitAPos);
+        gl.vertexAttribPointer(this.blitAPos, 2, gl.FLOAT, false, 0, 0);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.enable(gl.DEPTH_TEST);
+      }
+      return drawn;
     }
 
     // 1. Authentic Win95 sspipes.scr: Fixed camera, 3 simultaneous growing pipes, mixed ball/flange/teapot joints!

@@ -927,3 +927,1086 @@ canvas.pixelated {
 .aa-canvas[hidden] {
   display: none;
 }
+
+
+/* =========================================================================
+ * 6 VINTAGE SELECTOR INTERFACES & SCROLLABLE MODULE LISTBOX
+ * ========================================================================= */
+
+.vintage-shell[hidden] {
+  display: none !important;
+}
+
+.preview-slot {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+
+.slot-win95 {
+  width: 212px;
+  height: 152px;
+}
+
+.preview-slot .monitor-screen {
+  width: 100%;
+  height: 100%;
+}
+
+/* Compact Era Selector / KVM Switcher */
+.ui-switcher {
+  position: fixed;
+  top: 8px;
+  right: 10px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: var(--w95-face);
+  border-top: 1px solid var(--w95-hi);
+  border-left: 1px solid var(--w95-hi);
+  border-right: 1px solid var(--w95-dark);
+  border-bottom: 1px solid var(--w95-dark);
+  box-shadow: inset -1px -1px 0 var(--w95-shadow), 2px 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+body[data-ui="afterdark"] .ui-switcher,
+body[data-ui="dos"] .ui-switcher,
+body[data-ui="amiga"] .ui-switcher {
+  top: 26px;
+}
+
+.ui-tab,
+.ui-step-btn {
+  font-family: var(--w95-font);
+  font-size: 11px;
+  line-height: 1;
+  min-height: 22px;
+  padding: 3px 7px;
+  color: #000000;
+  background: var(--w95-face);
+  border-top: 1px solid var(--w95-hi);
+  border-left: 1px solid var(--w95-hi);
+  border-right: 1px solid var(--w95-dark);
+  border-bottom: 1px solid var(--w95-dark);
+  cursor: pointer;
+}
+
+.ui-step-btn {
+  min-width: 22px;
+  padding: 3px 5px;
+}
+
+.ui-tab[aria-pressed="true"] {
+  background: var(--w95-navy);
+  color: #ffffff;
+  font-weight: 700;
+  border-top: 1px solid var(--w95-dark);
+  border-left: 1px solid var(--w95-dark);
+  border-right: 1px solid var(--w95-hi);
+  border-bottom: 1px solid var(--w95-hi);
+}
+
+.ui-tab:focus-visible,
+.ui-step-btn:focus-visible,
+.saver-listbox:focus-visible,
+.mac7-btn:focus-visible,
+.mame-btn:focus-visible,
+.dos-fkey:focus-visible,
+.motif-btn:focus-visible,
+.amiga-btn:focus-visible {
+  outline: 2px solid #ffff00;
+  outline-offset: 2px;
+}
+
+/* Shared Scrollable Saver Listbox */
+.list-slot {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.saver-listbox {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  user-select: none;
+}
+
+.saver-group-hdr {
+  padding: 4px 6px 2px;
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  opacity: 0.78;
+}
+
+.saver-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.saver-option .row-dos {
+  display: none;
+  font-family: "Courier New", Courier, monospace;
+  flex-shrink: 0;
+}
+
+.saver-option .row-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.saver-option .row-code {
+  font-size: 10px;
+  opacity: 0.8;
+  flex-shrink: 0;
+}
+
+.saver-option .row-year {
+  display: none;
+  width: 34px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+/* =========================================================================
+ * 2. BERKELEY SYSTEMS AFTER DARK 3.0 (Macintosh System 7, 1994)
+ * ========================================================================= */
+.shell-mac7 {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 14px 14px;
+  background-color: #7b7da6;
+  background-image:
+    linear-gradient(45deg, #65678f 25%, transparent 25%),
+    linear-gradient(-45deg, #65678f 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #65678f 75%),
+    linear-gradient(-45deg, transparent 75%, #65678f 75%);
+  background-size: 4px 4px;
+  background-position: 0 0, 0 2px, 2px -2px, -2px 0;
+}
+
+.mac7-menubar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 20px;
+  background: #ffffff;
+  border-bottom: 1px solid #000000;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 12px;
+  font-weight: 700;
+  font-size: 11px;
+  color: #000000;
+  z-index: 10;
+}
+
+.mac7-apple {
+  width: 11px;
+  height: 13px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='13' shape-rendering='crispEdges'%3E%3Crect x='5' y='0' width='2' height='2' fill='%235dbb46'/%3E%3Crect x='2' y='2' width='7' height='2' fill='%235dbb46'/%3E%3Crect x='1' y='4' width='8' height='2' fill='%23fdb827'/%3E%3Crect x='0' y='6' width='9' height='2' fill='%23f5821f'/%3E%3Crect x='1' y='8' width='9' height='2' fill='%23e03a3e'/%3E%3Crect x='2' y='10' width='7' height='2' fill='%23963d97'/%3E%3Crect x='3' y='12' width='5' height='1' fill='%23009ddc'/%3E%3C/svg%3E");
+}
+
+.mac7-clock {
+  margin-left: auto;
+}
+
+.mac7-window {
+  width: min(636px, calc(100vw - 24px));
+  height: min(440px, calc(100vh - 54px));
+  background: #dedede;
+  border: 1px solid #000000;
+  box-shadow: 2px 2px 0 #000000;
+  display: flex;
+  flex-direction: column;
+}
+
+.mac7-titlebar {
+  height: 20px;
+  border-bottom: 1px solid #000000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  background: repeating-linear-gradient(
+    to bottom,
+    #ffffff 0px,
+    #ffffff 1px,
+    #ffffff 2px,
+    #777777 2px,
+    #777777 3px,
+    #ffffff 3px
+  );
+}
+
+.mac7-closebox {
+  position: absolute;
+  left: 8px;
+  width: 11px;
+  height: 11px;
+  background: #ffffff;
+  border: 1px solid #000000;
+}
+
+.mac7-title {
+  background: #ffffff;
+  padding: 0 8px;
+  font-weight: 700;
+  font-size: 11px;
+}
+
+.ad-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 248px 1fr;
+  gap: 10px;
+  padding: 10px;
+}
+
+.ad-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 8px;
+}
+
+.ad-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  background: linear-gradient(135deg, #0b0726, #28175c);
+  color: #ffffff;
+  border: 1px solid #000000;
+}
+
+.ad-moon {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  background-repeat: no-repeat;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='12' cy='12' r='9' fill='%23ffe678'/%3E%3Ccircle cx='15' cy='10' r='8' fill='%23160d3d'/%3E%3Crect x='18' y='4' width='2' height='2' fill='%23fff'/%3E%3Crect x='20' y='15' width='2' height='2' fill='%23fff'/%3E%3C/svg%3E");
+}
+
+.ad-logo-text {
+  font-weight: 700;
+  font-size: 13px;
+  color: #ffe885;
+}
+
+.ad-ver-text {
+  font-size: 10px;
+  color: #c8c4f0;
+}
+
+.ad-list-wrap {
+  background: #ffffff;
+  border: 1px solid #000000;
+  box-shadow: inset 1px 1px 0 #888888;
+}
+
+.ad-list-wrap .saver-group-hdr {
+  background: #ededf5;
+  color: #2b1d5e;
+  border-top: 1px solid #cccccc;
+  border-bottom: 1px solid #cccccc;
+}
+
+.ad-list-wrap .saver-option {
+  color: #000000;
+  border-bottom: 1px dotted #ececec;
+}
+
+.ad-list-wrap .saver-option[aria-selected="true"] {
+  background: #1f1454;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.ad-main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.ad-monitor-frame {
+  flex: 1;
+  min-height: 170px;
+  padding: 6px;
+  background: #2b2b33;
+  border: 2px solid #000000;
+  box-shadow: inset 1px 1px 0 #666677;
+  display: flex;
+}
+
+.ad-preview-slot {
+  background: #000000;
+  border: 1px solid #000000;
+}
+
+.ad-module-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 8px;
+  background: #ffffff;
+  border: 1px solid #000000;
+}
+
+.ad-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mac7-btn {
+  font-family: var(--w95-font);
+  font-size: 11px;
+  font-weight: 700;
+  min-height: 24px;
+  padding: 3px 14px;
+  background: #ffffff;
+  color: #000000;
+  border: 1px solid #000000;
+  border-radius: 5px;
+  box-shadow: 1px 1px 0 #000000;
+  cursor: pointer;
+}
+
+.mac7-btn-default {
+  outline: 2px solid #000000;
+  outline-offset: 1px;
+}
+
+.mac7-btn:active {
+  background: #000000;
+  color: #ffffff;
+}
+
+.ad-sleep-note {
+  margin-left: auto;
+  font-size: 11px;
+}
+
+/* =========================================================================
+ * 3. MAME32 / ARCADE CABINET FRONT-END (1998)
+ * ========================================================================= */
+.shell-mame {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 38px 14px 14px;
+  background: radial-gradient(circle at 50% 35%, #182338, #080b12 80%);
+  color: #e2eaf8;
+}
+
+.mame-cabinet {
+  width: min(740px, calc(100vw - 24px));
+  height: min(470px, calc(100vh - 58px));
+  background: #141c2b;
+  border: 2px solid #3f5882;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.7), inset 0 1px 0 #6a8bc2;
+  display: flex;
+  flex-direction: column;
+}
+
+.mame-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 12px;
+  background: linear-gradient(90deg, #0b3a75, #182642);
+  border-bottom: 2px solid #3f5882;
+}
+
+.mame-brand {
+  font-weight: 700;
+  font-size: 13px;
+  color: #ffd23f;
+  letter-spacing: 0.06em;
+}
+
+.mame-sub {
+  color: #8ec5ff;
+  font-size: 11px;
+  margin-left: 6px;
+}
+
+.mame-count {
+  font-family: "Courier New", Courier, monospace;
+  font-weight: 700;
+  color: #55ffff;
+}
+
+.mame-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1.12fr 1fr;
+  gap: 10px;
+  padding: 10px;
+}
+
+.mame-left {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #0a0f18;
+  border: 1px solid #34486b;
+}
+
+.mame-col-head {
+  display: grid;
+  grid-template-columns: 1fr 48px 36px;
+  padding: 4px 8px;
+  background: #202d45;
+  color: #9ec0f5;
+  font-weight: 700;
+  border-bottom: 1px solid #34486b;
+}
+
+.mame-list-wrap .saver-group-hdr {
+  background: #131c2e;
+  color: #55ddff;
+  border-top: 1px solid #22314d;
+}
+
+.mame-list-wrap .saver-option {
+  color: #d6e1f5;
+}
+
+.mame-list-wrap .saver-option .row-year {
+  display: inline-block;
+  color: #8aa2c9;
+}
+
+.mame-list-wrap .saver-option .row-code {
+  width: 46px;
+  text-align: right;
+  color: #70d6ff;
+}
+
+.mame-list-wrap .saver-option[aria-selected="true"] {
+  background: #0f4ea8;
+  color: #ffe45e;
+  font-weight: 700;
+}
+
+.mame-list-wrap .saver-option[aria-selected="true"] .row-code,
+.mame-list-wrap .saver-option[aria-selected="true"] .row-year {
+  color: #ffffff;
+}
+
+.mame-right {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.mame-crt-bezel {
+  flex: 1;
+  min-height: 170px;
+  padding: 8px;
+  background: #07090e;
+  border: 2px solid #2e4060;
+  border-radius: 6px;
+  display: flex;
+}
+
+.mame-specs {
+  margin: 0;
+  padding: 6px 8px;
+  background: #0a0f18;
+  border: 1px solid #2e4060;
+  display: grid;
+  gap: 3px;
+  font-family: "Courier New", Courier, monospace;
+}
+
+.mame-specs > div {
+  display: grid;
+  grid-template-columns: 62px 1fr;
+}
+
+.mame-specs dt {
+  color: #6ea0e8;
+  font-weight: 700;
+}
+
+.mame-specs dd {
+  margin: 0;
+  color: #eef4ff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mame-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.mame-btn {
+  font-family: var(--w95-font);
+  font-weight: 700;
+  font-size: 11px;
+  min-height: 26px;
+  padding: 4px 10px;
+  background: #233352;
+  color: #e4eeff;
+  border: 1px solid #597cb8;
+  cursor: pointer;
+}
+
+.mame-btn-play {
+  flex: 1;
+  background: #1b6b3a;
+  border-color: #54d182;
+  color: #ffffff;
+}
+
+/* =========================================================================
+ * 4. MS-DOS NORTON COMMANDER / VGA MENU (CP437 80x25, 1992)
+ * ========================================================================= */
+.shell-dos {
+  position: fixed;
+  inset: 0;
+  background: #0000aa;
+  color: #55ffff;
+  font-family: "Courier New", Courier, monospace;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.dos-screen {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.dos-topbar {
+  height: 22px;
+  background: #00aaaa;
+  color: #000000;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+}
+
+.dos-panels {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1.08fr 1fr;
+  gap: 8px;
+  padding: 42px 10px 8px;
+}
+
+.dos-box {
+  position: relative;
+  border: 3px double #55ffff;
+  padding: 10px 6px 6px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.dos-box-title {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #00aaaa;
+  color: #000000;
+  font-weight: 700;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+.dos-col-head {
+  display: flex;
+  gap: 12px;
+  padding: 2px 6px 4px;
+  color: #ffff55;
+  font-weight: 700;
+  border-bottom: 1px solid #55ffff;
+}
+
+.dos-list-wrap .saver-group-hdr {
+  color: #ffff55;
+  background: #000080;
+}
+
+.dos-list-wrap .saver-option {
+  color: #55ffff;
+  font-family: "Courier New", Courier, monospace;
+}
+
+.dos-list-wrap .saver-option .row-dos {
+  display: inline-block;
+  width: 106px;
+  color: #ffffff;
+}
+
+.dos-list-wrap .saver-option[aria-selected="true"] {
+  background: #00aaaa;
+  color: #000000;
+  font-weight: 700;
+}
+
+.dos-list-wrap .saver-option[aria-selected="true"] .row-dos {
+  color: #000000;
+}
+
+.dos-vga-frame {
+  flex: 1;
+  min-height: 170px;
+  border: 2px solid #55ffff;
+  background: #000000;
+  display: flex;
+  margin-bottom: 8px;
+}
+
+.dos-status {
+  border-top: 1px solid #55ffff;
+  padding-top: 6px;
+  color: #ffffff;
+  display: grid;
+  gap: 2px;
+}
+
+.dos-status span {
+  color: #ffff55;
+}
+
+.dos-fkey-bar {
+  height: 24px;
+  background: #000000;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+}
+
+.dos-fkey {
+  font-family: "Courier New", Courier, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  background: #00aaaa;
+  color: #000000;
+  border: 0;
+  padding: 2px 8px 2px 0;
+  cursor: pointer;
+}
+
+.dos-fkey span {
+  background: #000000;
+  color: #ffffff;
+  padding: 2px 4px;
+  margin-right: 4px;
+}
+
+/* =========================================================================
+ * 5. UNIX XSCREENSAVER 3.2 (X11 / SGI IRIX Motif, 1996)
+ * ========================================================================= */
+.shell-motif {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 38px 14px 14px;
+  background-color: #46546b;
+  background-image: radial-gradient(#5c6d87 1px, transparent 1px);
+  background-size: 6px 6px;
+}
+
+.motif-wm-frame {
+  width: min(670px, calc(100vw - 24px));
+  height: min(450px, calc(100vh - 56px));
+  padding: 5px;
+  background: #9fa4b8;
+  border-top: 2px solid #dcdfec;
+  border-left: 2px solid #dcdfec;
+  border-right: 2px solid #494d5c;
+  border-bottom: 2px solid #494d5c;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+}
+
+.motif-titlebar {
+  height: 22px;
+  background: #6b789c;
+  color: #ffffff;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+  border-top: 1px solid #9aa8cc;
+  border-bottom: 1px solid #3c445c;
+}
+
+.motif-sysbtn {
+  width: 14px;
+  height: 14px;
+  background: #9fa4b8;
+  border-top: 1px solid #dcdfec;
+  border-left: 1px solid #dcdfec;
+  border-right: 1px solid #494d5c;
+  border-bottom: 1px solid #494d5c;
+}
+
+.motif-menubar {
+  display: flex;
+  gap: 16px;
+  padding: 4px 10px;
+  background: #aeb3c7;
+  border-bottom: 1px solid #5e6375;
+  font-weight: 700;
+}
+
+.motif-help-item {
+  margin-left: auto;
+}
+
+.motif-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 12px;
+  padding: 10px;
+  background: #aeb3c7;
+}
+
+.motif-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+}
+
+.motif-label {
+  font-weight: 700;
+}
+
+.motif-list-wrap {
+  background: #c8ccd9;
+  border-top: 2px solid #55596b;
+  border-left: 2px solid #55596b;
+  border-right: 2px solid #e4e7f2;
+  border-bottom: 2px solid #e4e7f2;
+}
+
+.motif-list-wrap .saver-group-hdr {
+  background: #b5bac9;
+  color: #2b3040;
+}
+
+.motif-list-wrap .saver-option[aria-selected="true"] {
+  background: #4e5b80;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.motif-right {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.motif-preview-well {
+  flex: 1;
+  min-height: 170px;
+  padding: 5px;
+  background: #777c8f;
+  border-top: 2px solid #494d5c;
+  border-left: 2px solid #494d5c;
+  border-right: 2px solid #e4e7f2;
+  border-bottom: 2px solid #e4e7f2;
+  display: flex;
+}
+
+.motif-info {
+  padding: 6px 8px;
+  background: #9fa4b8;
+  border-top: 1px solid #55596b;
+  border-left: 1px solid #55596b;
+  border-right: 1px solid #e4e7f2;
+  border-bottom: 1px solid #e4e7f2;
+  font-weight: 700;
+}
+
+.motif-sub {
+  font-weight: 400;
+  color: #222633;
+  margin-top: 2px;
+}
+
+.motif-btns {
+  display: flex;
+  gap: 8px;
+}
+
+.motif-btn {
+  font-family: var(--w95-font);
+  font-weight: 700;
+  font-size: 11px;
+  min-height: 26px;
+  padding: 4px 12px;
+  background: #aeb3c7;
+  color: #000000;
+  border-top: 2px solid #e4e7f2;
+  border-left: 2px solid #e4e7f2;
+  border-right: 2px solid #494d5c;
+  border-bottom: 2px solid #494d5c;
+  cursor: pointer;
+}
+
+.motif-btn:active {
+  border-top-color: #494d5c;
+  border-left-color: #494d5c;
+  border-right-color: #e4e7f2;
+  border-bottom-color: #e4e7f2;
+}
+
+/* =========================================================================
+ * 6. AMIGA WORKBENCH 3.0 SCREENBLANKER (Commodore Intuition, 1993)
+ * ========================================================================= */
+.shell-amiga {
+  position: fixed;
+  inset: 0;
+  background: #959595;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 14px 14px;
+  font-family: "Courier New", Courier, monospace;
+  font-size: 12px;
+}
+
+.amiga-screenbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 20px;
+  background: #ffffff;
+  color: #000000;
+  border-bottom: 2px solid #000000;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+  font-weight: 700;
+  z-index: 10;
+}
+
+.amiga-screendepth {
+  width: 18px;
+  height: 14px;
+  background: #959595;
+  border: 1px solid #000000;
+}
+
+.amiga-window {
+  width: min(676px, calc(100vw - 24px));
+  height: min(446px, calc(100vh - 54px));
+  background: #959595;
+  border-top: 2px solid #ffffff;
+  border-left: 2px solid #ffffff;
+  border-right: 2px solid #000000;
+  border-bottom: 2px solid #000000;
+  display: flex;
+  flex-direction: column;
+}
+
+.amiga-dragbar {
+  height: 21px;
+  background: #3b67a2;
+  color: #ffffff;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px;
+  border-bottom: 1px solid #000000;
+}
+
+.amiga-close,
+.amiga-depth {
+  width: 14px;
+  height: 13px;
+  background: #959595;
+  border-top: 1px solid #ffffff;
+  border-left: 1px solid #ffffff;
+  border-right: 1px solid #000000;
+  border-bottom: 1px solid #000000;
+}
+
+.amiga-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 10px;
+  padding: 10px;
+}
+
+.amiga-left {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.amiga-list-wrap {
+  background: #959595;
+  border-top: 2px solid #000000;
+  border-left: 2px solid #000000;
+  border-right: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+}
+
+.amiga-list-wrap .saver-group-hdr {
+  background: #7e7e7e;
+  color: #ffffff;
+}
+
+.amiga-list-wrap .saver-option {
+  color: #000000;
+  font-weight: 700;
+}
+
+.amiga-list-wrap .saver-option[aria-selected="true"] {
+  background: #3b67a2;
+  color: #ffffff;
+}
+
+.amiga-right {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.amiga-1084-bezel {
+  flex: 1;
+  min-height: 175px;
+  padding: 8px 8px 4px;
+  background: #c8c4b8;
+  border-top: 2px solid #ffffff;
+  border-left: 2px solid #ffffff;
+  border-right: 2px solid #000000;
+  border-bottom: 2px solid #000000;
+  display: flex;
+  flex-direction: column;
+}
+
+.amiga-preview-slot {
+  flex: 1;
+  background: #000000;
+  border: 2px solid #000000;
+}
+
+.amiga-1084-chin {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #333333;
+}
+
+.amiga-1084-led {
+  width: 8px;
+  height: 4px;
+  background: #00dd33;
+  border: 1px solid #004400;
+}
+
+.amiga-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 8px;
+  border-top: 1px solid #000000;
+  border-left: 1px solid #000000;
+  border-right: 1px solid #ffffff;
+  border-bottom: 1px solid #ffffff;
+}
+
+.amiga-gadgets {
+  display: flex;
+  gap: 8px;
+}
+
+.amiga-btn {
+  font-family: "Courier New", Courier, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  min-height: 26px;
+  padding: 3px 14px;
+  background: #959595;
+  color: #000000;
+  border-top: 2px solid #ffffff;
+  border-left: 2px solid #ffffff;
+  border-right: 2px solid #000000;
+  border-bottom: 2px solid #000000;
+  cursor: pointer;
+}
+
+.amiga-btn:active {
+  background: #3b67a2;
+  color: #ffffff;
+  border-top-color: #000000;
+  border-left-color: #000000;
+  border-right-color: #ffffff;
+  border-bottom-color: #ffffff;
+}
+
+@media (max-width: 720px) {
+  .ad-body,
+  .mame-split,
+  .dos-panels,
+  .motif-body,
+  .amiga-body {
+    grid-template-columns: 1fr;
+  }
+  .ui-switcher {
+    right: 6px;
+    left: 6px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+}

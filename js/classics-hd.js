@@ -11,6 +11,13 @@
   const offCanvas = document.createElement("canvas");
   const offCtx = offCanvas.getContext("2d");
 
+  const IS_LE = new Uint8Array(new Uint32Array([0x11223344]).buffer)[0] === 0x44;
+  function packRGBA(r, g, b, a = 255) {
+    return IS_LE
+      ? (((a & 255) << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255)) >>> 0
+      : (((r & 255) << 24) | ((g & 255) << 16) | ((b & 255) << 8) | (a & 255)) >>> 0;
+  }
+
   const imgCache = new Map();
   function ensureBuf(w, h) {
     if (offCanvas.width !== w || offCanvas.height !== h) {
@@ -18,12 +25,13 @@
       offCanvas.height = h;
     }
     const key = `${w}x${h}`;
-    let img = imgCache.get(key);
-    if (!img) {
-      img = offCtx.createImageData(w, h);
-      imgCache.set(key, img);
+    let entry = imgCache.get(key);
+    if (!entry) {
+      const img = offCtx.createImageData(w, h);
+      entry = { img, buf32: new Uint32Array(img.data.buffer) };
+      imgCache.set(key, entry);
     }
-    return img;
+    return entry;
   }
 
   let useSmoothBlit = true;
@@ -60,21 +68,64 @@
     const f = (v - 0.84) / 0.16; return [255, 248 + Math.round(f * 7), 50 + Math.round(f * 205)];
   }
 
-  // Precomputed 256-entry VGA DAC palettes
+  // Precomputed 256-entry VGA DAC palettes (both RGB bytes and packed 32-bit ABGR for 1-instruction pixel writes)
   const PAL_LUT = {};
   const FIRE_LUT = {};
+  const PAL_LUT32 = {};
+  const FIRE_LUT32 = {};
+  const TV_LUT32 = {};
   for (const pk of ["ega", "amber", "phosphor", "mono"]) {
     const p = new Uint8Array(256 * 3);
     const f = new Uint8Array(256 * 3);
+    const p32 = new Uint32Array(256);
+    const f32 = new Uint32Array(256);
+    const tv32 = new Uint32Array(256);
+    const isColorTV = pk === "ega" || pk === "mono";
     for (let i = 0; i < 256; i++) {
       const [r, g, b] = palRampRGB(pk, i / 255);
       p[i * 3] = r; p[i * 3 + 1] = g; p[i * 3 + 2] = b;
+      p32[i] = packRGBA(r, g, b, 255);
       const [fr, fg, fb] = fireRampRGB(pk, i);
       f[i * 3] = fr; f[i * 3 + 1] = fg; f[i * 3 + 2] = fb;
+      f32[i] = packRGBA(fr, fg, fb, 255);
+      tv32[i] = isColorTV
+        ? packRGBA(i, i, Math.min(255, i + (i >> 4)), 255)
+        : p32[i];
     }
     PAL_LUT[pk] = p;
     FIRE_LUT[pk] = f;
+    PAL_LUT32[pk] = p32;
+    FIRE_LUT32[pk] = f32;
+    TV_LUT32[pk] = tv32;
   }
+
+  // Fast SQRT LUT up to 36000 for plasma (avoids 16,000 Math.sqrt calls per frame)
+  const SQRT36K = new Float32Array(36000);
+  for (let i = 0; i < 36000; i++) SQRT36K[i] = Math.sqrt(i);
+
+  // Precomputed Tunnel RGB32 packed palette per palette key
+  const TUN_LUT32 = {};
+  for (const pk of ["ega", "amber", "phosphor", "mono"]) {
+    const p = PAL_LUT[pk];
+    const t32 = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) t32[i] = packRGBA(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], 255);
+    TUN_LUT32[pk] = t32;
+  }
+
+  const ALPHA_STAR_EGA = Array.from({ length: 65 }, (_, i) => `rgba(255,255,240,${(0.35 + (i / 64) * 0.65).toFixed(2)})`);
+  const CITY_STARS = (() => {
+    const sr = rng(0xC1711991);
+    const out = [];
+    for (let i = 0; i < 130; i++) {
+      out.push({ x: sr(), y: sr() * 0.62, sz: sr() > 0.86 ? 2 : 1, sp: 0.8 + sr() * 1.8, ph: i * 2.3 });
+    }
+    return out;
+  })();
+
+  let cityCacheKey = "";
+  let cityCacheTick = -1;
+  let cityBgCanvas = null, cityBgCtx = null;
+  let cityWinCanvas = null, cityWinCtx = null;
 
   function rng(seed) {
     let s = (seed >>> 0) || 1;
@@ -179,9 +230,19 @@
     }
   })();
 
-  // -------- Precomputed Mandelbrot/Julia Coordinate Scratch --------
+  // -------- Precomputed Metaballs Reciprocal Distance Table (eliminates 92,160 float divisions/frame) --------
+  const META_INV_SCALE = 2048;
+  const META_INV_LEN = 8192;
+  const META_INV = new Float32Array(META_INV_LEN);
+  for (let i = 0; i < META_INV_LEN; i++) META_INV[i] = 1.0 / (0.0025 + i / META_INV_SCALE);
+
+  // -------- Precomputed Mandelbrot/Julia Fractint 2x2 Solid-Guessing & VGA DAC Index Buffer --------
+  const FRAC_W = 192, FRAC_H = 112;
   const fracX = new Float32Array(200);
   const fracY = new Float32Array(120);
+  const fracIdxBuf = new Uint8Array(FRAC_W * FRAC_H); // 0 = interior black, 1..255 = DAC color index
+  let fracCachedMode = "";
+  let fracCachedStep = -1;
 
   // -------- Precomputed Starry Night City Skyline Geometry --------
   const SKYLINE_BLDGS = (() => {
@@ -254,13 +315,12 @@
       fireSimStep = targetStep;
 
       const visH = FH - 2; // hide raw 2-row generator strip at very bottom
-      const img = ensureBuf(FW, visH);
-      const d = img.data;
-      const lut = FIRE_LUT[palKey] || FIRE_LUT.ega;
-      for (let i = 0; i < FW * visH; i++) {
-        const li = Math.min(255, Math.max(0, fireBuf[i] | 0)) * 3;
-        const p = i * 4;
-        d[p] = lut[li]; d[p + 1] = lut[li + 1]; d[p + 2] = lut[li + 2]; d[p + 3] = 255;
+      const { img, buf32 } = ensureBuf(FW, visH);
+      const lut32 = FIRE_LUT32[palKey] || FIRE_LUT32.ega;
+      const total = FW * visH;
+      for (let i = 0; i < total; i++) {
+        const v = fireBuf[i] | 0;
+        buf32[i] = lut32[v < 0 ? 0 : v > 255 ? 255 : v];
       }
       offCtx.putImageData(img, 0, 0);
       blit(ctx, w, h, true);
@@ -269,8 +329,8 @@
 
     if (mode === "plasma") {
       const W = 160, H = 100;
-      const img = ensureBuf(W, H), d = img.data;
-      const lut = PAL_LUT[palKey] || PAL_LUT.ega;
+      const { img, buf32 } = ensureBuf(W, H);
+      const lut32 = PAL_LUT32[palKey] || PAL_LUT32.ega;
       const p1 = (realSec * 95) | 0;
       const p2 = (realSec * -72) | 0;
       const p3 = (realSec * 58) | 0;
@@ -281,13 +341,13 @@
       for (let y = 0; y < H; y++) {
         const sY = SIN1024[(y * 13 + p2) & 1023] + SIN1024[(y * 7 - p1) & 1023] * 0.6;
         const dy2 = (y - cy0) * (y - cy0);
+        const rowOff = y * W;
         for (let x = 0; x < W; x++) {
           const sX = SIN1024[(x * 11 + p1) & 1023] + SIN1024[((x + y) * 8 + p3) & 1023] * 0.75;
-          const dist = Math.sqrt((x - cx0) * (x - cx0) + dy2);
+          const d2 = ((x - cx0) * (x - cx0) + dy2) | 0;
+          const dist = d2 < 36000 ? SQRT36K[d2] : Math.sqrt(d2);
           const sR = SIN1024[(((dist * 19) | 0) + p2) & 1023];
-          const idx = ((((sX + sY + sR) * 42 + 128 + palShift) | 0) & 255) * 3;
-          const p = (y * W + x) * 4;
-          d[p] = lut[idx]; d[p + 1] = lut[idx + 1]; d[p + 2] = lut[idx + 2]; d[p + 3] = 255;
+          buf32[rowOff + x] = lut32[((sX + sY + sR) * 42 + 128 + palShift) & 255];
         }
       }
       offCtx.putImageData(img, 0, 0);
@@ -297,7 +357,7 @@
 
     if (mode === "metaballs") {
       const W = 160, H = 96;
-      const img = ensureBuf(W, H), d = img.data;
+      const { img, buf32 } = ensureBuf(W, H);
       const lut = PAL_LUT[palKey] || PAL_LUT.ega;
       const aspect = 1.65;
       for (let i = 0; i < 6; i++) {
@@ -311,6 +371,36 @@
         }
       }
       const palShift = (realSec * 22) | 0;
+      // Prebuild 256-entry lit metaball color ramp once per frame (256 ops instead of 15,360!)
+      if (!draw._metaRamp) draw._metaRamp = new Uint32Array(256);
+      const mramp = draw._metaRamp;
+      const black = packRGBA(0, 0, 0, 255);
+      const haloCI = ((palShift) & 255) * 3;
+      const hR = lut[haloCI], hG = lut[haloCI + 1], hB = lut[haloCI + 2];
+      for (let k = 0; k < 256; k++) {
+        const sum = (k / 255) * 4.2;
+        if (sum > 0.92) {
+          const body = Math.min(1, (sum - 0.92) * 0.55);
+          const spec = sum > 2.3 ? Math.min(1, (sum - 2.3) * 0.5) : 0;
+          const ci = (((body * 140 + palShift) | 0) & 255) * 3;
+          const rim = 0.35 + body * 0.65;
+          const add = (spec * 135) | 0;
+          mramp[k] = packRGBA(
+            Math.min(255, ((lut[ci] * rim) | 0) + add),
+            Math.min(255, ((lut[ci + 1] * rim) | 0) + add),
+            Math.min(255, ((lut[ci + 2] * rim) | 0) + add),
+            255
+          );
+        } else if (sum > 0.55) {
+          const halo = (sum - 0.55) / 0.37;
+          const hk = halo * halo * 0.22;
+          mramp[k] = packRGBA((hR * hk) | 0, (hG * hk) | 0, (hB * hk) | 0, 255);
+        } else {
+          mramp[k] = black;
+        }
+      }
+      const br0 = metaBR[0] * 60.7, br1 = metaBR[1] * 60.7, br2 = metaBR[2] * 60.7;
+      const br3 = metaBR[3] * 60.7, br4 = metaBR[4] * 60.7, br5 = metaBR[5] * 60.7;
       for (let y = 0; y < H; y++) {
         const ny = y / H;
         const dy0 = ny - metaBY[0], dy02 = dy0 * dy0;
@@ -319,36 +409,23 @@
         const dy3 = ny - metaBY[3], dy32 = dy3 * dy3;
         const dy4 = ny - metaBY[4], dy42 = dy4 * dy4;
         const dy5 = ny - metaBY[5], dy52 = dy5 * dy5;
+        const rowOff = y * W;
         for (let x = 0; x < W; x++) {
-          const sum =
-            metaBR[0] / (0.0025 + metaDX2[x] + dy02) +
-            metaBR[1] / (0.0025 + metaDX2[W + x] + dy12) +
-            metaBR[2] / (0.0025 + metaDX2[2 * W + x] + dy22) +
-            metaBR[3] / (0.0025 + metaDX2[3 * W + x] + dy32) +
-            metaBR[4] / (0.0025 + metaDX2[4 * W + x] + dy42) +
-            metaBR[5] / (0.0025 + metaDX2[5 * W + x] + dy52);
-          const p = (y * W + x) * 4;
-          if (sum > 0.92) {
-            const body = Math.min(1, (sum - 0.92) * 0.55);
-            const spec = sum > 2.3 ? Math.min(1, (sum - 2.3) * 0.5) : 0;
-            const ci = (((body * 140 + palShift) | 0) & 255) * 3;
-            const rim = 0.35 + body * 0.65;
-            const add = (spec * 135) | 0;
-            d[p]     = Math.min(255, ((lut[ci] * rim) | 0) + add);
-            d[p + 1] = Math.min(255, ((lut[ci + 1] * rim) | 0) + add);
-            d[p + 2] = Math.min(255, ((lut[ci + 2] * rim) | 0) + add);
-          } else {
-            // Subtle dark halo glow right outside iso-surface
-            const halo = sum > 0.55 ? (sum - 0.55) / 0.37 : 0;
-            if (halo > 0) {
-              const ci = ((palShift) & 255) * 3;
-              const hk = halo * halo * 0.22;
-              d[p] = (lut[ci] * hk) | 0; d[p + 1] = (lut[ci + 1] * hk) | 0; d[p + 2] = (lut[ci + 2] * hk) | 0;
-            } else {
-              d[p] = 0; d[p + 1] = 0; d[p + 2] = 0;
-            }
-          }
-          d[p + 3] = 255;
+          const i0 = ((metaDX2[x] + dy02) * META_INV_SCALE) | 0;
+          const i1 = ((metaDX2[W + x] + dy12) * META_INV_SCALE) | 0;
+          const i2 = ((metaDX2[2 * W + x] + dy22) * META_INV_SCALE) | 0;
+          const i3 = ((metaDX2[3 * W + x] + dy32) * META_INV_SCALE) | 0;
+          const i4 = ((metaDX2[4 * W + x] + dy42) * META_INV_SCALE) | 0;
+          const i5 = ((metaDX2[5 * W + x] + dy52) * META_INV_SCALE) | 0;
+          const sScaled = (
+            br0 * (i0 < META_INV_LEN ? META_INV[i0] : 0.25) +
+            br1 * (i1 < META_INV_LEN ? META_INV[i1] : 0.25) +
+            br2 * (i2 < META_INV_LEN ? META_INV[i2] : 0.25) +
+            br3 * (i3 < META_INV_LEN ? META_INV[i3] : 0.25) +
+            br4 * (i4 < META_INV_LEN ? META_INV[i4] : 0.25) +
+            br5 * (i5 < META_INV_LEN ? META_INV[i5] : 0.25)
+          ) | 0;
+          buf32[rowOff + x] = mramp[sScaled > 255 ? 255 : sScaled];
         }
       }
       offCtx.putImageData(img, 0, 0);
@@ -357,36 +434,46 @@
     }
 
     if (mode === "mandelbrot" || mode === "julia") {
-      // Authentic DOS Fractint: smooth ping-pong zoom (zero jump-cut!) + cyclic 256-color VGA DAC rotation!
-      const W = 192, H = 112;
-      const img = ensureBuf(W, H), d = img.data;
-      const lut = PAL_LUT[palKey] || PAL_LUT.ega;
+      // Authentic DOS Fractint: 2x2 Solid-Guessing 8-bit index buffer + 70Hz VGA DAC palette register cycling!
+      const W = FRAC_W, H = FRAC_H;
+      const { img, buf32 } = ensureBuf(W, H);
+      const lut32 = PAL_LUT32[palKey] || PAL_LUT32.ega;
+      const black = packRGBA(0, 0, 0, 255);
       const isJulia = mode === "julia";
-      const jcr = -0.745 + 0.085 * Math.cos(realSec * 0.38);
-      const jci = 0.186 + 0.085 * Math.sin(realSec * 0.31);
-      const zoom = tri(realSec * 0.045) * 9.5;
-      const scale = isJulia ? 2.15 : 2.7 / Math.pow(2.0, zoom);
-      const maxIt = isJulia ? 40 : Math.min(84, 38 + ((zoom * 5) | 0));
-      const dacCycle = realSec * 36;
 
-      for (let x = 0; x < W; x++) {
-        fracX[x] = isJulia
-          ? (x / W - 0.5) * scale * 1.68
-          : -0.743643887037 + (x / W - 0.5) * scale * 1.68;
-      }
-      for (let y = 0; y < H; y++) {
-        fracY[y] = isJulia
-          ? (y / H - 0.5) * scale
-          : 0.131825904205 + (y / H - 0.5) * scale;
-      }
+      // Fractint updates geometry at classic 486 zoom cadence while spinning VGA DAC registers every frame!
+      const geoStep = Math.floor(realSec * (useSmoothBlit ? 20 : 12));
+      if (fracCachedMode !== mode || fracCachedStep !== geoStep) {
+        fracCachedMode = mode;
+        fracCachedStep = geoStep;
+        const gSec = geoStep / (useSmoothBlit ? 20 : 12);
+        const jcr = -0.745 + 0.085 * Math.cos(gSec * 0.38);
+        const jci = 0.186 + 0.085 * Math.sin(gSec * 0.31);
+        const zoom = tri(gSec * 0.045) * 9.5;
+        const scale = isJulia ? 2.15 : 2.7 / Math.pow(2.0, zoom);
+        const maxIt = isJulia ? 38 : Math.min(76, 36 + ((zoom * 4.2) | 0));
+        const invLn2 = 1 / Math.log(2);
 
-      const invLn2 = 1 / Math.log(2);
-      for (let y = 0; y < H; y++) {
-        const fy = fracY[y];
         for (let x = 0; x < W; x++) {
+          fracX[x] = isJulia
+            ? (x / W - 0.5) * scale * 1.68
+            : -0.743643887037 + (x / W - 0.5) * scale * 1.68;
+        }
+        for (let y = 0; y < H; y++) {
+          fracY[y] = isJulia
+            ? (y / H - 0.5) * scale
+            : 0.131825904205 + (y / H - 0.5) * scale;
+        }
+
+        const evalPt = (x, y) => {
+          const fx = fracX[x], fy = fracY[y];
           let zx, zy, cr, ci;
-          if (isJulia) { zx = fracX[x]; zy = fy; cr = jcr; ci = jci; }
-          else { zx = 0; zy = 0; cr = fracX[x]; ci = fy; }
+          if (isJulia) { zx = fx; zy = fy; cr = jcr; ci = jci; }
+          else {
+            const fy2 = fy * fy, cxq = fx - 0.25, q = cxq * cxq + fy2;
+            if (q * (q + cxq) <= 0.25 * fy2 || (fx + 1) * (fx + 1) + fy2 <= 0.0625) return 0;
+            zx = 0; zy = 0; cr = fx; ci = fy;
+          }
           let it = 0, zx2 = zx * zx, zy2 = zy * zy;
           while (zx2 + zy2 < 16 && it < maxIt) {
             zy = 2 * zx * zy + ci;
@@ -394,16 +481,52 @@
             zx2 = zx * zx; zy2 = zy * zy;
             it++;
           }
-          const p = (y * W + x) * 4;
-          if (it >= maxIt) {
-            d[p] = 0; d[p + 1] = 0; d[p + 2] = 0;
-          } else {
-            const smooth = it + 1 - Math.log(0.5 * Math.log(zx2 + zy2)) * invLn2;
-            const ciIdx = (((smooth * 11.5 + dacCycle) | 0) & 255) * 3;
-            d[p] = lut[ciIdx]; d[p + 1] = lut[ciIdx + 1]; d[p + 2] = lut[ciIdx + 2];
+          if (it >= maxIt) return 0;
+          if (!useSmoothBlit) {
+            // Authentic integer iteration bands in Original vintage DOS Fractint mode!
+            return 1 + ((it * 9) % 255);
           }
-          d[p + 3] = 255;
+          const smooth = it + 1 - Math.log(0.5 * Math.log(zx2 + zy2)) * invLn2;
+          return 1 + (((smooth * 11.5) | 0) % 255);
+        };
+
+        // Pass 1: Evaluate even 2x2 grid vertices
+        for (let y = 0; y < H; y += 2) {
+          const row = y * W;
+          for (let x = 0; x < W; x += 2) {
+            fracIdxBuf[row + x] = evalPt(x, y);
+          }
         }
+        // Pass 2: Classic Fractint 2x2 Solid Guessing (if 4 corners match, fill interior with 0 iterations!)
+        for (let y = 0; y < H; y += 2) {
+          const r0 = y * W;
+          const r1 = (y + 1) * W;
+          const r2 = (y + 2 < H ? y + 2 : y) * W;
+          for (let x = 0; x < W; x += 2) {
+            const x2 = x + 2 < W ? x + 2 : x;
+            const c00 = fracIdxBuf[r0 + x];
+            const c10 = fracIdxBuf[r0 + x2];
+            const c01 = fracIdxBuf[r2 + x];
+            const c11 = fracIdxBuf[r2 + x2];
+            if (c00 === c10 && c00 === c01 && c00 === c11) {
+              fracIdxBuf[r0 + x + 1] = c00;
+              fracIdxBuf[r1 + x] = c00;
+              fracIdxBuf[r1 + x + 1] = c00;
+            } else {
+              fracIdxBuf[r0 + x + 1] = c00 === c10 ? c00 : evalPt(x + 1, y);
+              fracIdxBuf[r1 + x] = c00 === c01 ? c00 : evalPt(x, y + 1);
+              fracIdxBuf[r1 + x + 1] = evalPt(x + 1, y + 1);
+            }
+          }
+        }
+      }
+
+      // 70Hz VGA DAC Hardware Palette Register Rotation (runs in ~0.02 ms/frame!)
+      const dacShift = (realSec * 42) | 0;
+      const total = W * H;
+      for (let i = 0; i < total; i++) {
+        const ci = fracIdxBuf[i];
+        buf32[i] = ci === 0 ? black : lut32[(ci + dacShift) & 255];
       }
       offCtx.putImageData(img, 0, 0);
       blit(ctx, w, h, true);
@@ -411,9 +534,11 @@
     }
 
     if (mode === "tunnel3d") {
-      // Authentic 1994 DOS Demoscene LUT Texture-Mapped Tunnel (zero atan2/hypot per pixel!)
-      const img = ensureBuf(TW, TH), d = img.data;
+      // Authentic 1994 DOS Demoscene LUT Texture-Mapped Tunnel (Uint32Array single-write)
+      const { img, buf32 } = ensureBuf(TW, TH);
       const lut = PAL_LUT[palKey] || PAL_LUT.ega;
+      const lut32 = PAL_LUT32[palKey] || PAL_LUT32.ega;
+      const isEGA = palKey === "ega";
       const offX = Math.round(TW * 0.5 + Math.sin(realSec * 0.95) * 38);
       const offY = Math.round(TH * 0.5 + Math.cos(realSec * 0.72) * 24);
       const scrollU = (realSec * 155 * 16) | 0;
@@ -422,26 +547,24 @@
 
       for (let y = 0; y < TH; y++) {
         const lutRow = (y + offY) * TLW + offX;
-        const dstRow = y * TW * 4;
+        const dstRow = y * TW;
         for (let x = 0; x < TW; x++) {
           const li = lutRow + x;
           const u = ((TUN_DEPTH[li] + scrollU) >> 4) & 63;
           const v = ((TUN_ANGLE[li] + scrollV) >> 4) & 63;
-          const texVal = TUN_TEX[(v << 6) | u];
-          const shade = TUN_SHADE[li];
-          const lit = (texVal * shade) >> 8;
-          const p = dstRow + (x << 2);
-          if (palKey === "ega") {
-            // Classic warm copper/cobalt demoscene stone tunnel tint
+          const lit = (TUN_TEX[(v << 6) | u] * TUN_SHADE[li]) >> 8;
+          if (isEGA) {
             const cIdx = (((u >> 2) * 8 + tintShift) & 255) * 3;
-            d[p]     = ((lit * 185 + lut[cIdx] * (lit >> 2)) >> 8);
-            d[p + 1] = ((lit * 155 + lut[cIdx + 1] * (lit >> 2)) >> 8);
-            d[p + 2] = ((lit * 195 + lut[cIdx + 2] * (lit >> 2)) >> 8);
+            const q = lit >> 2;
+            buf32[dstRow + x] = packRGBA(
+              (lit * 185 + lut[cIdx] * q) >> 8,
+              (lit * 155 + lut[cIdx + 1] * q) >> 8,
+              (lit * 195 + lut[cIdx + 2] * q) >> 8,
+              255
+            );
           } else {
-            const cIdx = Math.min(255, lit) * 3;
-            d[p] = lut[cIdx]; d[p + 1] = lut[cIdx + 1]; d[p + 2] = lut[cIdx + 2];
+            buf32[dstRow + x] = lut32[lit > 255 ? 255 : lit];
           }
-          d[p + 3] = 255;
         }
       }
       offCtx.putImageData(img, 0, 0);
@@ -450,11 +573,10 @@
     }
 
     if (mode === "tvstatic") {
-      // Fast xorshift CRT off-air VHF snow + 60Hz rolling AC hum bar
+      // Ultra-fast xorshift CRT off-air VHF snow (single 32-bit LUT write per pixel)
       const W = 280, H = 180;
-      const img = ensureBuf(W, H), d = img.data;
-      const lut = PAL_LUT[palKey] || PAL_LUT.ega;
-      const isColor = palKey === "ega" || palKey === "mono";
+      const { img, buf32 } = ensureBuf(W, H);
+      const tv32 = TV_LUT32[palKey] || TV_LUT32.ega;
       const barY = ((realSec * 0.45) % 1) * H;
       let s = (tvSeed + ((realSec * 1000) | 0)) | 1;
 
@@ -462,19 +584,10 @@
         let distBar = Math.abs(y - barY);
         if (distBar > H * 0.5) distBar = H - distBar;
         const hum = distBar < 18 ? (130 + ((distBar * 125 / 18) | 0)) : 256;
-        const rowOff = y * W * 4;
+        const rowOff = y * W;
         for (let x = 0; x < W; x++) {
           s ^= s << 13; s ^= s >>> 17; s ^= s << 5;
-          const rnd = s & 255;
-          const lum = (rnd * hum) >> 8;
-          const p = rowOff + (x << 2);
-          if (isColor) {
-            d[p] = lum; d[p + 1] = lum; d[p + 2] = Math.min(255, lum + (lum >> 4));
-          } else {
-            const ci = lum * 3;
-            d[p] = lut[ci]; d[p + 1] = lut[ci + 1]; d[p + 2] = lut[ci + 2];
-          }
-          d[p + 3] = 255;
+          buf32[rowOff + x] = tv32[((s & 255) * hum) >> 8];
         }
       }
       tvSeed = s;
@@ -525,40 +638,31 @@
         }
       }
 
-      // Render 4x4 cell blocks into 384x216 ImageData with crisp 1px dark cell grid!
+      // Render 4x4 cell blocks into 384x216 ImageData with 32-bit block writes
       const CS = 4, BW = LW * CS, BH = LH * CS;
-      const img = ensureBuf(BW, BH), d = img.data;
-      const lut = PAL_LUT[palKey] || PAL_LUT.ega;
-      d.fill(0);
+      const { img, buf32 } = ensureBuf(BW, BH);
+      const lut32 = PAL_LUT32[palKey] || PAL_LUT32.ega;
+      const black = packRGBA(0, 0, 0, 255);
+      const aliveCol = palKey === "ega" ? packRGBA(85, 255, 130, 255) : lut32[248];
+      buf32.fill(black);
       for (let y = 0; y < LH; y++) {
+        const yBase = y * CS;
         for (let x = 0; x < LW; x++) {
           const idx = y * LW + x;
           const tr = lifeTrail[idx];
-          if (tr === 0 && d[(y * CS * BW + x * CS) * 4 + 3] === 0) {
-            // Leave background black (alpha set below)
-          }
-          if (tr > 0) {
-            const alive = lifeCur[idx] === 1;
-            let rC, gC, bC;
-            if (palKey === "ega") {
-              if (alive) { rC = 85; gC = 255; bC = 130; }
-              else { rC = 12; gC = (tr * 0.55) | 0; bC = (tr * 0.72) | 0; }
-            } else {
-              const li = (alive ? 248 : (tr >> 1)) * 3;
-              rC = lut[li]; gC = lut[li + 1]; bC = lut[li + 2];
-            }
-            for (let py = 0; py < CS - 1; py++) {
-              const row = ((y * CS + py) * BW + x * CS) * 4;
-              for (let px = 0; px < CS - 1; px++) {
-                const p = row + px * 4;
-                d[p] = rC; d[p + 1] = gC; d[p + 2] = bC; d[p + 3] = 255;
-              }
-            }
-          }
+          if (tr === 0) continue;
+          const col32 = lifeCur[idx] === 1
+            ? aliveCol
+            : (palKey === "ega" ? packRGBA(12, (tr * 0.55) | 0, (tr * 0.72) | 0, 255) : lut32[tr >> 1]);
+          const xBase = x * CS;
+          const r0 = yBase * BW + xBase;
+          const r1 = (yBase + 1) * BW + xBase;
+          const r2 = (yBase + 2) * BW + xBase;
+          buf32[r0] = col32; buf32[r0 + 1] = col32; buf32[r0 + 2] = col32;
+          buf32[r1] = col32; buf32[r1 + 1] = col32; buf32[r1 + 2] = col32;
+          buf32[r2] = col32; buf32[r2 + 1] = col32; buf32[r2 + 2] = col32;
         }
       }
-      // Ensure opaque alpha across background grid lines
-      for (let p = 3; p < d.length; p += 4) d[p] = 255;
       offCtx.putImageData(img, 0, 0);
       blit(ctx, w, h, false);
       return true;
@@ -904,41 +1008,109 @@
     }
 
     if (mode === "cityskyline") {
-      // Authentic 1991 After Dark "Starry Night": stationary night metropolitan skyline,
-      // twinkling stars, crescent moon, shooting star, and individual office windows clicking ON and OFF!
-      const sky = ctx.createLinearGradient(0, 0, 0, h * 0.85);
-      if (palKey === "ega") {
-        sky.addColorStop(0, "#02030d");
-        sky.addColorStop(0.65, "#090f29");
-        sky.addColorStop(1, "#181d3d");
-      } else {
-        const [r1, g1, b1] = palRampRGB(palKey, 0.14);
-        sky.addColorStop(0, "#000000");
-        sky.addColorStop(1, `rgb(${r1},${g1},${b1})`);
+      // Authentic 1991 After Dark "Starry Night": cached static sky/moon/skyline + 3.5Hz cached windows
+      const key = `${w}x${h}|${palKey}`;
+      const tickSlot = Math.floor(realSec * 3.5);
+      if (!cityBgCanvas) {
+        cityBgCanvas = document.createElement("canvas");
+        cityBgCtx = cityBgCanvas.getContext("2d");
+        cityWinCanvas = document.createElement("canvas");
+        cityWinCtx = cityWinCanvas.getContext("2d");
       }
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, w, h);
+      if (cityCacheKey !== key) {
+        cityCacheKey = key;
+        cityCacheTick = -1;
+        cityBgCanvas.width = w; cityBgCanvas.height = h;
+        cityWinCanvas.width = w; cityWinCanvas.height = h;
+        const bc = cityBgCtx;
+        const sky = bc.createLinearGradient(0, 0, 0, h * 0.85);
+        if (palKey === "ega") {
+          sky.addColorStop(0, "#02030d");
+          sky.addColorStop(0.65, "#090f29");
+          sky.addColorStop(1, "#181d3d");
+        } else {
+          const [r1, g1, b1] = palRampRGB(palKey, 0.14);
+          sky.addColorStop(0, "#000000");
+          sky.addColorStop(1, `rgb(${r1},${g1},${b1})`);
+        }
+        bc.fillStyle = sky;
+        bc.fillRect(0, 0, w, h);
 
-      // Twinkling crisp pixel stars
-      const sr = rng(0xC1711991);
-      for (let i = 0; i < 130; i++) {
-        const sx = Math.floor(sr() * w), sy = Math.floor(sr() * h * 0.62);
-        const tw = 0.35 + 0.65 * Math.abs(Math.sin(realSec * (0.8 + sr() * 1.8) + i * 2.3));
-        const sz = sr() > 0.86 ? 2 : 1;
-        ctx.fillStyle = palKey === "ega"
-          ? `rgba(255,255,240,${tw.toFixed(2)})`
-          : `rgba(${palRampRGB(palKey, 0.92).join(",")},${tw.toFixed(2)})`;
-        ctx.fillRect(sx, sy, sz, sz);
+        // Crescent Moon baked into static sky cache
+        const mx = w * 0.80, my = h * 0.17, mr = Math.max(8, Math.min(w, h) * 0.055);
+        bc.fillStyle = palKey === "ega" ? "#fff6d6" : `rgb(${palRampRGB(palKey, 0.96).join(",")})`;
+        bc.beginPath(); bc.arc(mx, my, mr, 0, Math.PI * 2); bc.fill();
+        bc.fillStyle = palKey === "ega" ? "#050716" : "#000000";
+        bc.beginPath(); bc.arc(mx - mr * 0.36, my - mr * 0.16, mr * 0.88, 0, Math.PI * 2); bc.fill();
       }
 
-      // Crisp Crescent Moon
-      const mx = w * 0.80, my = h * 0.17, mr = Math.max(8, Math.min(w, h) * 0.055);
-      ctx.fillStyle = palKey === "ega" ? "#fff6d6" : `rgb(${palRampRGB(palKey, 0.96).join(",")})`;
-      ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = palKey === "ega" ? "#050716" : "#000000";
-      ctx.beginPath(); ctx.arc(mx - mr * 0.36, my - mr * 0.16, mr * 0.88, 0, Math.PI * 2); ctx.fill();
+      if (cityCacheTick !== tickSlot) {
+        cityCacheTick = tickSlot;
+        const wc = cityWinCtx;
+        wc.clearRect(0, 0, w, h);
+        const layerFills = ["#0e1328", "#070a17", "#020308"];
+        const winWarm = ["#ffe699", "#ffd166", "#fff4cc", "#99d6ff"];
+        const monoL2 = `rgb(${palRampRGB(palKey, 0.92).join(",")})`;
+        const monoLo = `rgb(${palRampRGB(palKey, 0.65).join(",")})`;
+        for (let ly = 0; ly < 3; ly++) {
+          const bldgs = SKYLINE_BLDGS[ly];
+          const bCol = palKey === "ega" ? layerFills[ly] : (ly === 2 ? "#000000" : `rgb(${palRampRGB(palKey, 0.08 - ly * 0.03).join(",")})`);
+          const winMono = ly === 2 ? monoL2 : monoLo;
+          for (let bi = 0; bi < bldgs.length; bi++) {
+            const b = bldgs[bi];
+            const x = Math.floor(b.x * w), bw = Math.ceil(b.w * w), bh = Math.floor(b.h * h), y = h - bh;
+            wc.fillStyle = bCol;
+            wc.fillRect(x, y, bw, bh);
+            if (b.style === 1 || b.style === 2) {
+              const sw = Math.floor(bw * 0.62), sh = Math.floor(bh * 0.16);
+              wc.fillRect(x + Math.floor((bw - sw) * 0.5), y - sh, sw, sh + 2);
+              if (b.style === 2) {
+                const tw2 = Math.max(2, Math.floor(bw * 0.06)), th2 = Math.floor(bh * 0.22);
+                wc.fillRect(x + Math.floor((bw - tw2) * 0.5), y - sh - th2, tw2, th2 + 2);
+              }
+            }
+            const padX = Math.max(2, Math.floor(bw * 0.10));
+            const padY = Math.max(3, Math.floor(bh * 0.05));
+            const cellW = (bw - padX * 2) / b.cols;
+            const cellH = (bh - padY * 2) / b.rows;
+            const ww = Math.max(1, Math.floor(cellW * 0.58));
+            const wh = Math.max(1, Math.floor(cellH * 0.58));
+            const litProb = ly === 0 ? 0.18 : ly === 1 ? 0.28 : 0.34;
+            for (let rIdx = 0; rIdx < b.rows; rIdx++) {
+              const wy = Math.floor(y + padY + rIdx * cellH);
+              if (wy > h - 6) break;
+              for (let cIdx = 0; cIdx < b.cols; cIdx++) {
+                let hash = Math.imul(b.seed + rIdx * 31 + cIdx * 17, 2654435761) >>> 0;
+                const periodSlots = 35 + (hash % 95);
+                const phaseSlot = Math.floor((tickSlot + (hash >>> 8)) / periodSlots);
+                hash = Math.imul(hash ^ phaseSlot, 1664525) >>> 0;
+                if ((hash / 4294967296) < litProb) {
+                  wc.fillStyle = palKey === "ega" ? winWarm[(hash >>> 12) & 3] : winMono;
+                  wc.fillRect(Math.floor(x + padX + cIdx * cellW), wy, ww, wh);
+                }
+              }
+            }
+            if (b.hasBeacon) {
+              const topY = b.style === 2 ? y - Math.floor(bh * 0.38) : b.style === 1 ? y - Math.floor(bh * 0.16) : y;
+              wc.fillStyle = bCol;
+              wc.fillRect(x + Math.floor(bw * 0.5), topY - 10, 1, 10);
+            }
+          }
+        }
+      }
 
-      // Occasional shooting star streaking across the upper night sky every ~9 seconds
+      ctx.drawImage(cityBgCanvas, 0, 0);
+      // Twinkling stars drawn directly from precomputed table
+      const monoStarRGB = palKey === "ega" ? null : palRampRGB(palKey, 0.92);
+      for (let i = 0; i < CITY_STARS.length; i++) {
+        const st = CITY_STARS[i];
+        const tw = Math.abs(Math.sin(realSec * st.sp + st.ph));
+        ctx.fillStyle = monoStarRGB
+          ? `rgba(${monoStarRGB[0]},${monoStarRGB[1]},${monoStarRGB[2]},${(0.35 + tw * 0.65).toFixed(2)})`
+          : ALPHA_STAR_EGA[(tw * 64) | 0];
+        ctx.fillRect((st.x * w) | 0, (st.y * h) | 0, st.sz, st.sz);
+      }
+
       const meteorCycle = realSec % 9.0;
       if (meteorCycle < 0.75) {
         const mf = meteorCycle / 0.75;
@@ -946,77 +1118,27 @@
         const mrng = rng(mSeed * 4999 + 71);
         const sx0 = (0.15 + mrng() * 0.55) * w, sy0 = (0.06 + mrng() * 0.18) * h;
         const dx = w * 0.22, dy = h * 0.14;
-        const hx = sx0 + dx * mf, hy = sy0 + dy * mf;
-        const tx = sx0 + dx * Math.max(0, mf - 0.22), ty = sy0 + dy * Math.max(0, mf - 0.22);
         ctx.strokeStyle = palKey === "ega" ? `rgba(255,255,255,${(1 - mf).toFixed(2)})` : `rgba(${palRampRGB(palKey, 1).join(",")},${(1 - mf).toFixed(2)})`;
         ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(sx0 + dx * Math.max(0, mf - 0.22), sy0 + dy * Math.max(0, mf - 0.22));
+        ctx.lineTo(sx0 + dx * mf, sy0 + dy * mf);
+        ctx.stroke();
       }
 
-      // Stationary multi-layer metropolitan skyline where individual windows click on/off
-      const layerFills = ["#0e1328", "#070a17", "#020308"];
-      const winWarm = ["#ffe699", "#ffd166", "#fff4cc", "#99d6ff"];
-      const tickSlot = Math.floor(realSec * 3.5);
+      ctx.drawImage(cityWinCanvas, 0, 0);
 
-      for (let ly = 0; ly < 3; ly++) {
+      // Blinking FAA rooftop beacons overlay
+      const beaconCol = palKey === "ega" ? "#ff2a22" : `rgb(${palRampRGB(palKey, 1).join(",")})`;
+      ctx.fillStyle = beaconCol;
+      for (let ly = 1; ly < 3; ly++) {
         const bldgs = SKYLINE_BLDGS[ly];
-        const bCol = palKey === "ega" ? layerFills[ly] : (ly === 2 ? "#000000" : `rgb(${palRampRGB(palKey, 0.08 - ly * 0.03).join(",")})`);
         for (let bi = 0; bi < bldgs.length; bi++) {
           const b = bldgs[bi];
+          if (!b.hasBeacon || Math.sin(realSec * 3.4 + bi * 1.9) <= 0.15) continue;
           const x = Math.floor(b.x * w), bw = Math.ceil(b.w * w), bh = Math.floor(b.h * h), y = h - bh;
-          ctx.fillStyle = bCol;
-          ctx.fillRect(x, y, bw, bh);
-
-          // Architectural setbacks & spires
-          if (b.style === 1 || b.style === 2) {
-            const sw = Math.floor(bw * 0.62), sh = Math.floor(bh * 0.16);
-            ctx.fillRect(x + Math.floor((bw - sw) * 0.5), y - sh, sw, sh + 2);
-            if (b.style === 2) {
-              const tw2 = Math.max(2, Math.floor(bw * 0.06)), th2 = Math.floor(bh * 0.22);
-              ctx.fillRect(x + Math.floor((bw - tw2) * 0.5), y - sh - th2, tw2, th2 + 2);
-            }
-          }
-
-          // Lit office window grid (individual rooms toggle smoothly at deterministic pseudo-random intervals!)
-          const padX = Math.max(2, Math.floor(bw * 0.10));
-          const padY = Math.max(3, Math.floor(bh * 0.05));
-          const cellW = (bw - padX * 2) / b.cols;
-          const cellH = (bh - padY * 2) / b.rows;
-          const ww = Math.max(1, Math.floor(cellW * 0.58));
-          const wh = Math.max(1, Math.floor(cellH * 0.58));
-
-          if (ww >= 1 && wh >= 1) {
-            for (let rIdx = 0; rIdx < b.rows; rIdx++) {
-              const wy = Math.floor(y + padY + rIdx * cellH);
-              if (wy > h - 6) break;
-              for (let cIdx = 0; cIdx < b.cols; cIdx++) {
-                // Deterministic room schedule: each window flips state every ~12-40 seconds asynchronously!
-                let hash = Math.imul(b.seed + rIdx * 31 + cIdx * 17, 2654435761) >>> 0;
-                const periodSlots = 35 + (hash % 95);
-                const phaseSlot = Math.floor((tickSlot + (hash >>> 8)) / periodSlots);
-                hash = Math.imul(hash ^ phaseSlot, 1664525) >>> 0;
-                const litProb = ly === 0 ? 0.18 : ly === 1 ? 0.28 : 0.34;
-                if ((hash / 4294967296) < litProb) {
-                  ctx.fillStyle = palKey === "ega"
-                    ? winWarm[(hash >>> 12) & 3]
-                    : `rgb(${palRampRGB(palKey, ly === 2 ? 0.92 : 0.65).join(",")})`;
-                  ctx.fillRect(Math.floor(x + padX + cIdx * cellW), wy, ww, wh);
-                }
-              }
-            }
-          }
-
-          // Blinking red FAA rooftop beacon
-          if (b.hasBeacon) {
-            const topY = b.style === 2 ? y - Math.floor(bh * 0.38) : b.style === 1 ? y - Math.floor(bh * 0.16) : y;
-            const bx = x + Math.floor(bw * 0.5);
-            ctx.fillStyle = bCol;
-            ctx.fillRect(bx, topY - 10, 1, 10);
-            if (Math.sin(realSec * 3.4 + bi * 1.9) > 0.15) {
-              ctx.fillStyle = palKey === "ega" ? "#ff2a22" : `rgb(${palRampRGB(palKey, 1).join(",")})`;
-              ctx.fillRect(bx - 1, topY - 12, 3, 3);
-            }
-          }
+          const topY = b.style === 2 ? y - Math.floor(bh * 0.38) : b.style === 1 ? y - Math.floor(bh * 0.16) : y;
+          ctx.fillRect(x + Math.floor(bw * 0.5) - 1, topY - 12, 3, 3);
         }
       }
       return true;

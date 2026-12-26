@@ -391,19 +391,37 @@
   }
 
   // -------------------------------------------------------------------------
-  // 4. OS X 10.5 SHELL (Iridescent 3D spiraled nautilus shell)
+  // 4. OS X 10.5 SHELL (Iridescent 3D spiraled nautilus shell — precomputed trig & cached bg)
   // -------------------------------------------------------------------------
+  const SHELL_SEGS = 32;
+  const SHELL_COS = new Float32Array(SHELL_SEGS + 1);
+  const SHELL_SIN = new Float32Array(SHELL_SEGS + 1);
+  for (let j = 0; j <= SHELL_SEGS; j++) {
+    const phi = (j / SHELL_SEGS) * Math.PI * 2;
+    SHELL_COS[j] = Math.cos(phi);
+    SHELL_SIN[j] = Math.sin(phi);
+  }
+  let shellBgCanvas = null, shellBgKey = "";
+
   function drawShell(ctx, w, h, realSec, palKey) {
-    const bg = ctx.createRadialGradient(w * 0.5, h * 0.5, 0, w * 0.5, h * 0.5, Math.hypot(w, h) * 0.55);
-    bg.addColorStop(0, rgba(palKey, 16, 22, 40, 1));
-    bg.addColorStop(1, "#000000");
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, w, h);
+    const bgKey = `${w}x${h}|${palKey}`;
+    if (!shellBgCanvas) shellBgCanvas = document.createElement("canvas");
+    if (shellBgKey !== bgKey) {
+      shellBgKey = bgKey;
+      shellBgCanvas.width = w; shellBgCanvas.height = h;
+      const bc = shellBgCanvas.getContext("2d");
+      const bg = bc.createRadialGradient(w * 0.5, h * 0.5, 0, w * 0.5, h * 0.5, Math.hypot(w, h) * 0.55);
+      bg.addColorStop(0, rgba(palKey, 16, 22, 40, 1));
+      bg.addColorStop(1, "#000000");
+      bc.fillStyle = bg;
+      bc.fillRect(0, 0, w, h);
+    }
+    ctx.drawImage(shellBgCanvas, 0, 0);
 
     const cx = w * 0.5, cy = h * 0.5;
     const minS = Math.min(w, h);
+    const invMinS = 1 / (minS * 1.25);
     const rings = w < 320 ? 48 : 72;
-    const segs = 32;
     const rotY = realSec * 0.36;
     const rotX = 0.52 + Math.sin(realSec * 0.25) * 0.24;
     const cY = Math.cos(rotY), sY = Math.sin(rotY);
@@ -417,33 +435,33 @@
     for (let i = 0; i < rings; i++) {
       const f = i / (rings - 1);
       const theta = f * Math.PI * 4.8 + realSec * 0.45;
+      const cT = Math.cos(theta), sT = Math.sin(theta);
       const majorR = minS * 0.055 * Math.pow(1.48, theta / (Math.PI * 1.15)) * breathe;
       const tubeR = majorR * 0.52;
-      const mx = Math.cos(theta) * majorR * 0.88;
-      const my = Math.sin(theta) * majorR * 0.88;
+      const mx = cT * majorR * 0.88;
+      const my = sT * majorR * 0.88;
       const mz = (f - 0.50) * minS * 0.28;
+      const ctTube = cT * tubeR, stTube = sT * tubeR;
 
       const hue = 178 + f * 165 + realSec * 18;
       const env = Math.sin(f * Math.PI);
-      const fillAlpha = 0.018 + env * 0.052;
-      const strokeAlpha = 0.14 + env * 0.36;
-      ctx.fillStyle = hsla(palKey, hue, 0.88, 0.60, fillAlpha);
-      ctx.strokeStyle = hsla(palKey, hue + 12, 0.92, 0.72, strokeAlpha);
+      ctx.fillStyle = hsla(palKey, hue, 0.88, 0.60, 0.018 + env * 0.052);
+      ctx.strokeStyle = hsla(palKey, hue + 12, 0.92, 0.72, 0.14 + env * 0.36);
       ctx.lineWidth = lw * (0.65 + env * 0.65);
 
       ctx.beginPath();
-      for (let j = 0; j <= segs; j++) {
-        const phi = (j / segs) * Math.PI * 2;
-        const lx = mx + (Math.cos(theta) * Math.cos(phi)) * tubeR;
-        const ly = my + (Math.sin(theta) * Math.cos(phi)) * tubeR;
-        const lz = mz + Math.sin(phi) * tubeR;
+      for (let j = 0; j <= SHELL_SEGS; j++) {
+        const cp = SHELL_COS[j];
+        const lx = mx + ctTube * cp;
+        const ly = my + stTube * cp;
+        const lz = mz + SHELL_SIN[j] * tubeR;
 
-        // 3D rotation + gentle perspective
         const rx = lx * cY + lz * sY;
         const rz1 = -lx * sY + lz * cY;
         const ry = ly * cX - rz1 * sX;
         const rz = ly * sX + rz1 * cX;
-        const p = 1 / Math.max(0.45, 1.16 + rz / (minS * 1.25));
+        const denom = 1.16 + rz * invMinS;
+        const p = 1 / (denom > 0.45 ? denom : 0.45);
         const px = cx + rx * p;
         const py = cy + ry * p;
         j === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);

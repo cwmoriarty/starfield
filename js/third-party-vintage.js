@@ -72,8 +72,89 @@
     return x - Math.floor(x);
   }
 
-  // Reusable small offscreen pixel canvas for fast raster effects
-  let offC = null, offCtx = null, offImg = null, offW = 0, offH = 0;
+  const IS_LE = new Uint8Array(new Uint32Array([0x11223344]).buffer)[0] === 0x44;
+  function packRGBA(r, g, b, a = 255) {
+    return IS_LE
+      ? (((a & 255) << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255)) >>> 0
+      : (((r & 255) << 24) | ((g & 255) << 16) | ((b & 255) << 8) | (a & 255)) >>> 0;
+  }
+
+  const SIN1024 = new Float32Array(1024);
+  const SIN256 = new Float32Array(256);
+  for (let i = 0; i < 1024; i++) SIN1024[i] = Math.sin((i / 1024) * Math.PI * 2);
+  for (let i = 0; i < 256; i++) SIN256[i] = Math.sin((i / 256) * Math.PI * 2);
+
+  // Precomputed 32-bit packed raster LUTs (zero per-pixel arrays or Math.sin in inner loops)
+  const BAYER16 = new Float32Array([0,8,2,10, 12,4,14,6, 3,11,1,9, 15,7,13,5].map(v => (v - 7.5) / 16 * 0.14));
+  const PC98_PAL32 = new Uint32Array([
+    packRGBA(16, 12, 42), packRGBA(72, 22, 88), packRGBA(168, 42, 102),
+    packRGBA(238, 108, 68), packRGBA(255, 206, 88), packRGBA(255, 245, 190)
+  ]);
+  const ACORN_PAL32 = new Uint32Array([
+    packRGBA(20,40,100), packRGBA(40,140,200), packRGBA(180,220,255), packRGBA(220,255,200),
+    packRGBA(255,160,40), packRGBA(240,60,160), packRGBA(80,220,120), packRGBA(30,180,255)
+  ]);
+  const ST_PAL32 = new Uint32Array(16);
+  for (let v = 0; v < 16; v++) ST_PAL32[v] = packRGBA((v * 35 + 40) & 255, (v * 19 + 100) & 255, (255 - v * 16) & 255);
+  const ST_W = 100, ST_H = 64;
+  const ST_RAD = new Int32Array(ST_W * ST_H);
+  const ST_ANG = new Float32Array(ST_W * ST_H);
+  for (let y = 0; y < ST_H; y++) {
+    const dy = (y - ST_H * 0.5) / (ST_H * 0.5);
+    for (let x = 0; x < ST_W; x++) {
+      const dx = (x - ST_W * 0.5) / (ST_H * 0.5);
+      ST_RAD[y * ST_W + x] = (Math.hypot(dx, dy) * 1140) | 0;
+      ST_ANG[y * ST_W + x] = Math.atan2(dy, dx) * 2.5;
+    }
+  }
+  const VORONOI_LUT32 = new Uint32Array(12 * 32);
+  for (let idx = 0; idx < 12; idx++) {
+    for (let s = 0; s < 32; s++) {
+      const shade = 0.25 + (s / 31) * 0.75;
+      VORONOI_LUT32[idx * 32 + s] = packRGBA(((idx * 67 + 40) & 255) * shade, ((idx * 113 + 70) & 255) * shade, ((idx * 181 + 120) & 255) * shade);
+    }
+  }
+  const VORONOI_EDGE32 = packRGBA(240, 250, 255);
+  const VOR_N = 12, VOR_W = 96, VOR_H = 64;
+  const vorDX2 = new Float32Array(VOR_N * VOR_W);
+  const vorSY = new Float32Array(VOR_N);
+  const vorDY2 = new Float32Array(VOR_N);
+  const SQRT16K = new Float32Array(16384);
+  for (let i = 0; i < 16384; i++) SQRT16K[i] = Math.sqrt(i);
+
+  // Discrete 4-frame After Dark Flying Toasters wing-flap cel table (6-step ping-pong cycle!)
+  const TOASTER_WING_CELS = [0.95, 0.32, -0.34, -0.95, -0.34, 0.32];
+
+  function drawRomOrFont(ctx, text, x, y, pxSize, col, align, isHD) {
+    if (!isHD && window.StarfieldVintageHW) {
+      const sc = Math.max(1, Math.round(pxSize / 8));
+      window.StarfieldVintageHW.drawBitmapText(ctx, text, x, y - sc * 4, sc, col, align || "left");
+      return;
+    }
+    ctx.fillStyle = col;
+    ctx.textAlign = align || "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, x, y);
+  }
+
+  // Cached offscreen glossy chrome-blue sphere sprite (replaces 26 per-frame createRadialGradient calls)
+  let ballSprite = null;
+  function getBallSprite() {
+    if (ballSprite) return ballSprite;
+    ballSprite = document.createElement("canvas");
+    ballSprite.width = 96; ballSprite.height = 96;
+    const gx = ballSprite.getContext("2d");
+    const g = gx.createRadialGradient(31, 31, 4, 48, 48, 46);
+    g.addColorStop(0, "#ffffff");
+    g.addColorStop(0.45, "#55aaff");
+    g.addColorStop(1, "#0b2255");
+    gx.fillStyle = g;
+    gx.beginPath(); gx.arc(48, 48, 46, 0, Math.PI * 2); gx.fill();
+    return ballSprite;
+  }
+
+  // Reusable small offscreen pixel canvas with Int/Uint32 view
+  let offC = null, offCtx = null, offImg = null, offBuf32 = null, offW = 0, offH = 0;
   function getOff(w, h) {
     if (!offC) {
       offC = document.createElement("canvas");
@@ -83,8 +164,9 @@
       offC.width = offW = w;
       offC.height = offH = h;
       offImg = offCtx.createImageData(w, h);
+      offBuf32 = new Uint32Array(offImg.data.buffer);
     }
-    return { c: offC, ctx: offCtx, img: offImg };
+    return { c: offC, ctx: offCtx, img: offImg, buf32: offBuf32 };
   }
 
   function clear(ctx, w, h, col) {
@@ -201,31 +283,58 @@
   const OCT_V = [[0,1.3,0],[1.2,0,0],[0,0,1.2],[-1.2,0,0],[0,0,-1.2],[0,-1.3,0]];
   const OCT_F = [[0,1,2],[0,2,3],[0,3,4],[0,4,1],[5,2,1],[5,3,2],[5,4,3],[5,1,4]];
 
-  // Precomputed substrate lines (deterministic branching cracks)
+  // Precomputed substrate cracks: true Tarbell intersection termination (T-junctions) + preformatted sand wash colors
   const SUBSTRATE = (() => {
     const segs = [];
     let seed = 42;
     const rng = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-    const roots = [
-      { x: 0.25, y: 0.35, a: 0.25, len: 0.65, d: 0 },
-      { x: 0.72, y: 0.62, a: -1.8, len: 0.58, d: 0 },
-      { x: 0.48, y: 0.18, a: 1.15, len: 0.72, d: 0 },
+    function clipToExisting(x1, y1, ang, maxLen) {
+      const dx = Math.cos(ang) * maxLen, dy = Math.sin(ang) * maxLen;
+      let bestT = 1.0;
+      for (let i = 0; i < segs.length; i++) {
+        const s = segs[i];
+        const sx = s.x2 - s.x1, sy = s.y2 - s.y1;
+        const denom = dx * sy - dy * sx;
+        if (Math.abs(denom) < 1e-6) continue;
+        const qx = s.x1 - x1, qy = s.y1 - y1;
+        const t = (qx * sy - qy * sx) / denom;
+        const u = (qx * dy - qy * dx) / denom;
+        if (t > 0.03 && t < bestT && u >= 0 && u <= 1) bestT = t;
+      }
+      // Also clip against canvas boundary
+      if (x1 + dx * bestT < -0.02) bestT = Math.min(bestT, (-0.02 - x1) / dx);
+      if (x1 + dx * bestT > 1.02) bestT = Math.min(bestT, (1.02 - x1) / dx);
+      if (y1 + dy * bestT < -0.02) bestT = Math.min(bestT, (-0.02 - y1) / dy);
+      if (y1 + dy * bestT > 1.02) bestT = Math.min(bestT, (1.02 - y1) / dy);
+      bestT = Math.max(0.05, bestT);
+      return { x2: x1 + dx * bestT, y2: y1 + dy * bestT, actualLen: maxLen * bestT };
+    }
+    const queue = [
+      { x: 0.12, y: 0.36, a: 0.22, len: 0.92, d: 0 },
+      { x: 0.78, y: 0.85, a: -1.85, len: 0.88, d: 0 },
+      { x: 0.48, y: 0.08, a: 1.25, len: 0.92, d: 0 },
+      { x: 0.85, y: 0.24, a: 2.85, len: 0.84, d: 0 },
     ];
-    const queue = roots.slice();
-    while (queue.length && segs.length < 180) {
+    while (queue.length && segs.length < 185) {
       const s = queue.shift();
-      const x2 = s.x + Math.cos(s.a) * s.len;
-      const y2 = s.y + Math.sin(s.a) * s.len;
-      segs.push({ x1: s.x, y1: s.y, x2, y2, hue: (s.d * 38 + rng() * 25) % 360, order: segs.length });
-      if (s.d < 5) {
-        const kids = 2 + (rng() > 0.5 ? 1 : 0);
+      const clipped = clipToExisting(s.x, s.y, s.a, s.len);
+      if (clipped.actualLen < 0.04) continue;
+      const hue = ((s.d * 34 + rng() * 28) % 360) | 0;
+      const nx = -Math.sin(s.a), ny = Math.cos(s.a);
+      segs.push({
+        x1: s.x, y1: s.y, x2: clipped.x2, y2: clipped.y2, nx, ny,
+        washCol: `hsla(${hue},62%,44%,0.13)`,
+        washCol2: `hsla(${hue},55%,48%,0.06)`,
+      });
+      if (s.d < 6) {
+        const kids = 2 + (rng() > 0.45 ? 1 : 0);
         for (let k = 0; k < kids; k++) {
-          const f = 0.2 + rng() * 0.65;
+          const f = 0.16 + rng() * 0.7;
           queue.push({
-            x: s.x + (x2 - s.x) * f,
-            y: s.y + (y2 - s.y) * f,
-            a: s.a + (rng() > 0.5 ? 1 : -1) * (Math.PI * 0.5 + (rng() - 0.5) * 0.25),
-            len: s.len * (0.5 + rng() * 0.3),
+            x: s.x + (clipped.x2 - s.x) * f,
+            y: s.y + (clipped.y2 - s.y) * f,
+            a: s.a + (rng() > 0.5 ? 1 : -1) * (Math.PI * 0.5 + (rng() - 0.5) * 0.2),
+            len: 0.35 + rng() * 0.55,
             d: s.d + 1
           });
         }
@@ -235,6 +344,18 @@
   })();
 
   // ---- Individual Drawers ----
+  let toasterGrad = null;
+  function getToasterGrad(ctx) {
+    if (toasterGrad) return toasterGrad;
+    const g = ctx.createLinearGradient(-20, -10, 20, 14);
+    g.addColorStop(0, "#ffffff");
+    g.addColorStop(0.35, "#b8bec4");
+    g.addColorStop(0.7, "#646c74");
+    g.addColorStop(1, "#dce2e8");
+    toasterGrad = g;
+    return g;
+  }
+
   function drawToaster(ctx, x, y, s, flap) {
     ctx.save();
     ctx.translate(x, y);
@@ -244,7 +365,7 @@
     ctx.strokeStyle = "#333";
     ctx.lineWidth = 1.5;
     ctx.save();
-    ctx.translate(4, -8);
+    ctx.translate(5, -10);
     ctx.rotate(-0.4 + flap * 0.85);
     ctx.beginPath();
     ctx.moveTo(0, 0);
@@ -254,16 +375,8 @@
     ctx.fill();
     ctx.stroke();
     ctx.restore();
-    // Toast slots inside chrome body
-    ctx.fillStyle = "#4d2f14";
-    ctx.fillRect(-10, -14, 18, 8);
-    // Body (chrome beveled box)
-    const g = ctx.createLinearGradient(-20, -10, 20, 14);
-    g.addColorStop(0, "#ffffff");
-    g.addColorStop(0.35, "#b8bec4");
-    g.addColorStop(0.7, "#646c74");
-    g.addColorStop(1, "#dce2e8");
-    ctx.fillStyle = g;
+    // Chrome body
+    ctx.fillStyle = getToasterGrad(ctx);
     ctx.beginPath();
     ctx.moveTo(-20, 10);
     ctx.lineTo(-18, -10);
@@ -274,18 +387,22 @@
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    // Crisp dark toast slots clearly visible on top edge
+    ctx.fillStyle = "#2b1909";
+    ctx.fillRect(-10, -14, 17, 2.5);
+    ctx.fillRect(-8, -10.5, 16, 2.2);
     // Lever knob
     ctx.fillStyle = "#181818";
     ctx.fillRect(-24, -1, 6, 4);
-    // Front wing
+    // Front wing (mounted lower so slots stay visible)
     ctx.fillStyle = "#f8f8f8";
     ctx.save();
-    ctx.translate(-8, -4);
-    ctx.rotate(-0.2 - flap * 0.9);
+    ctx.translate(-9, -1);
+    ctx.rotate(-0.22 - flap * 0.88);
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(-22, -26, -38, -6);
-    ctx.quadraticCurveTo(-22, -1, -4, 6);
+    ctx.quadraticCurveTo(-22, -24, -38, -5);
+    ctx.quadraticCurveTo(-22, 0, -4, 6);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
@@ -339,9 +456,10 @@
     ctx.restore();
   }
 
-  function draw(mode, ctx, w, h, elapsed, palKey, clockText) {
+  function draw(mode, ctx, w, h, elapsed, palKey, clockText, isHD) {
     const t = elapsed / 0.22; // real seconds at Normal speed
     const u = Math.min(w, h);
+    const snap = isHD ? (v) => v : (v) => Math.round(v);
 
     switch (mode) {
       // ==================== AFTER DARK & 3RD PARTY ====================
@@ -352,13 +470,18 @@
           const spd = 0.09 + hash(i * 5.7) * 0.08;
           const p = (t * spd + hash(i * 11.3)) % 1.4 - 0.2;
           const lane = (hash(i * 3.9) * 1.15 - 0.08);
-          const x = w * (1.15 - p * 1.05);
-          const y = h * (lane + (p - 0.5) * 0.55);
+          const x = snap(w * (1.15 - p * 1.05));
+          const y = snap(h * (lane + (p - 0.5) * 0.55));
           const sc = (u / 340) * (0.68 + hash(i * 9.1) * 0.48);
           if (i % 3 === 0) {
-            drawToastSlice(ctx, x, y, sc, -0.3 + Math.sin(t * 2 + i) * 0.15);
+            const rot = isHD ? (-0.3 + Math.sin(t * 2 + i) * 0.15) : (-0.28 + ((Math.floor(t * 4 + i) % 3) - 1) * 0.08);
+            drawToastSlice(ctx, x, y, sc, rot);
           } else {
-            drawToaster(ctx, x, y, sc, Math.sin(t * 7.5 + i * 1.9));
+            // Authentic After Dark discrete 6-step sprite cel wing flap in Original mode!
+            const flap = isHD
+              ? Math.sin(t * 7.5 + i * 1.9)
+              : TOASTER_WING_CELS[(Math.floor(t * 9.5 + i * 2) % 6 + 6) % 6];
+            drawToaster(ctx, x, y, sc, flap);
           }
         }
         return true;
@@ -692,23 +815,28 @@
 
       case "x11_substrate": {
         clear(ctx, w, h, "#f6f3ea");
-        const shown = Math.floor(((t * 14) % (SUBSTRATE.length + 30)));
-        const maxDraw = Math.min(SUBSTRATE.length, shown);
-        ctx.lineWidth = Math.max(1, u / 320);
+        const step = (t * 14) % (SUBSTRATE.length + 28);
+        const maxDraw = Math.min(SUBSTRATE.length, Math.floor(step));
+        const inkW = Math.max(1, u / 340);
+        const washW1 = Math.max(4, u * 0.018);
+        const washW2 = Math.max(7, u * 0.032);
         for (let i = 0; i < maxDraw; i++) {
           const s = SUBSTRATE[i];
-          const frac = i === maxDraw - 1 ? Math.min(1, ((t * 14) % 1) + 0.1) : 1;
-          const x2 = s.x1 + (s.x2 - s.x1) * frac;
-          const y2 = s.y1 + (s.y2 - s.y1) * frac;
-          // Translucent sand perpendicular wash
-          const nx = -(s.y2 - s.y1), ny = s.x2 - s.x1;
-          ctx.strokeStyle = `hsla(${s.hue},58%,46%,0.14)`;
-          ctx.lineWidth = Math.max(3, u * 0.015);
-          ctx.beginPath(); ctx.moveTo(s.x1 * w + nx * 8, s.y1 * h + ny * 8); ctx.lineTo(x2 * w + nx * 8, y2 * h + ny * 8); ctx.stroke();
-          // Ink crack
-          ctx.strokeStyle = "rgba(30,28,24,0.82)";
-          ctx.lineWidth = Math.max(1, u / 360);
-          ctx.beginPath(); ctx.moveTo(s.x1 * w, s.y1 * h); ctx.lineTo(x2 * w, y2 * h); ctx.stroke();
+          const frac = i === maxDraw - 1 ? Math.min(1, (step - i) + 0.1) : 1;
+          const x1 = s.x1 * w, y1 = s.y1 * h;
+          const x2 = x1 + (s.x2 - s.x1) * frac * w;
+          const y2 = y1 + (s.y2 - s.y1) * frac * h;
+          // Multi-layered watercolor sand bloom offset on one side of crack
+          ctx.strokeStyle = s.washCol2;
+          ctx.lineWidth = washW2;
+          ctx.beginPath(); ctx.moveTo(x1 + s.nx * washW1 * 0.85, y1 + s.ny * washW1 * 0.85); ctx.lineTo(x2 + s.nx * washW1 * 0.85, y2 + s.ny * washW1 * 0.85); ctx.stroke();
+          ctx.strokeStyle = s.washCol;
+          ctx.lineWidth = washW1;
+          ctx.beginPath(); ctx.moveTo(x1 + s.nx * washW1 * 0.4, y1 + s.ny * washW1 * 0.4); ctx.lineTo(x2 + s.nx * washW1 * 0.4, y2 + s.ny * washW1 * 0.4); ctx.stroke();
+          // Ink crack terminating cleanly at T-junctions
+          ctx.strokeStyle = "#1e1c18";
+          ctx.lineWidth = inkW;
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
         }
         return true;
       }
@@ -836,10 +964,10 @@
 
       case "x11_glmatrix": {
         clear(ctx, w, h, "#000000");
-        const cols = Math.max(18, Math.floor(w / Math.max(10, u * 0.045)));
+        const cols = Math.max(18, Math.floor(w / Math.max(9, u * 0.045)));
         const cw = w / cols;
-        ctx.font = `bold ${Math.max(9, Math.round(cw * 0.92))}px monospace`;
-        ctx.textAlign = "center";
+        const fs = Math.max(8, Math.round(cw * 0.92));
+        if (isHD) { ctx.font = `bold ${fs}px monospace`; ctx.textAlign = "center"; }
         const glyphs = "0123456789ABCDEFZ<>+*=";
         for (let c = 0; c < cols; c++) {
           const spd = 6 + hash(c * 4.3) * 14;
@@ -850,42 +978,47 @@
             const y = r * cw * 1.15;
             if (y < -cw || y > h + cw) continue;
             const ch = glyphs[Math.abs((r * 7 + c * 13 + Math.floor(t * 4)) % glyphs.length)];
-            if (k === 0) ctx.fillStyle = "#e8ffe8";
-            else ctx.fillStyle = `rgba(0,${Math.max(40, 240 - k * 14)},${Math.max(10, 55 - k * 4)},${Math.max(0.08, 1 - k / trail)})`;
-            ctx.fillText(ch, c * cw + cw * 0.5, y);
+            const col = k === 0
+              ? "#e8ffe8"
+              : `rgb(0,${Math.max(24, Math.round((240 - k * 15) * (1 - k / (trail + 1))))},${Math.max(6, Math.round((55 - k * 4) * (1 - k / (trail + 1))))})`;
+            drawRomOrFont(ctx, ch, c * cw + cw * 0.5, y, fs, col, "center", isHD);
           }
         }
         return true;
       }
 
       case "x11_voronoi": {
-        const ow = 96, oh = 64;
-        const { c, ctx: oc, img } = getOff(ow, oh);
-        const d = img.data;
-        const N = 12;
-        const sx = new Float32Array(N), sy = new Float32Array(N);
-        for (let i = 0; i < N; i++) {
-          sx[i] = (0.5 + 0.42 * Math.sin(t * (0.4 + hash(i) * 0.6) + i * 1.7)) * ow;
-          sy[i] = (0.5 + 0.42 * Math.cos(t * (0.35 + hash(i + 5) * 0.55) + i * 2.3)) * oh;
+        const ow = VOR_W, oh = VOR_H;
+        const { c, ctx: oc, img, buf32 } = getOff(ow, oh);
+        for (let i = 0; i < VOR_N; i++) {
+          const sx = (0.5 + 0.42 * Math.sin(t * (0.4 + hash(i) * 0.6) + i * 1.7)) * ow;
+          vorSY[i] = (0.5 + 0.42 * Math.cos(t * (0.35 + hash(i + 5) * 0.55) + i * 2.3)) * oh;
+          const base = i * ow;
+          for (let x = 0; x < ow; x++) {
+            const dx = x - sx;
+            vorDX2[base + x] = dx * dx;
+          }
         }
         for (let y = 0; y < oh; y++) {
+          for (let i = 0; i < VOR_N; i++) {
+            const dy = y - vorSY[i];
+            vorDY2[i] = dy * dy;
+          }
+          const row = y * ow;
           for (let x = 0; x < ow; x++) {
             let d1 = 1e9, d2 = 1e9, idx = 0;
-            for (let i = 0; i < N; i++) {
-              const dx = x - sx[i], dy = y - sy[i];
-              const dd = dx * dx + dy * dy;
+            for (let i = 0; i < VOR_N; i++) {
+              const dd = vorDX2[i * ow + x] + vorDY2[i];
               if (dd < d1) { d2 = d1; d1 = dd; idx = i; }
               else if (dd < d2) d2 = dd;
             }
-            const edge = Math.sqrt(d2) - Math.sqrt(d1);
-            const p = (y * ow + x) * 4;
-            if (edge < 1.2) { d[p] = 240; d[p+1] = 250; d[p+2] = 255; d[p+3] = 255; }
+            const i1 = d1 | 0, i2 = d2 | 0;
+            const sd1 = i1 < 16384 ? SQRT16K[i1] : Math.sqrt(d1);
+            const sd2 = i2 < 16384 ? SQRT16K[i2] : Math.sqrt(d2);
+            if (sd2 - sd1 < 1.2) buf32[row + x] = VORONOI_EDGE32;
             else {
-              const shade = Math.max(0.25, 1 - Math.sqrt(d1) / 36);
-              d[p] = ((idx * 67 + 40) & 255) * shade;
-              d[p+1] = ((idx * 113 + 70) & 255) * shade;
-              d[p+2] = ((idx * 181 + 120) & 255) * shade;
-              d[p+3] = 255;
+              const shade = Math.max(0, Math.min(31, ((1 - sd1 / 36) * 31) | 0));
+              buf32[row + x] = VORONOI_LUT32[idx * 32 + shade];
             }
           }
         }
@@ -1043,23 +1176,22 @@
 
       case "c64_basic": {
         clear(ctx, w, h, C64[14]);
-        const pad = Math.max(8, Math.round(u * 0.07));
+        const pad = Math.max(8, Math.round(u * 0.08));
         ctx.fillStyle = C64[6];
         ctx.fillRect(pad, pad, w - pad * 2, h - pad * 2);
-        const fs = Math.max(8, Math.round((w - pad * 2) / 30));
-        ctx.font = `bold ${fs}px monospace`;
-        ctx.fillStyle = C64[14];
-        ctx.textAlign = "center";
-        const cx = w * 0.5, x0 = pad + fs * 0.8;
-        ctx.fillText("**** COMMODORE 64 BASIC V2 ****", cx, pad + fs * 1.9);
-        ctx.fillText("64K RAM SYSTEM  38911 BASIC BYTES FREE", cx, pad + fs * 3.4);
-        ctx.textAlign = "left";
-        ctx.fillText("READY.", x0, pad + fs * 5.2);
+        const fs = Math.max(8, Math.round((w - pad * 2) / 40));
+        if (isHD) ctx.font = `bold ${fs}px monospace`;
+        const cx = w * 0.5, x0 = pad + fs;
+        drawRomOrFont(ctx, "**** COMMODORE 64 BASIC V2 ****", cx, pad + fs * 1.9, fs, C64[14], "center", isHD);
+        drawRomOrFont(ctx, "64K RAM SYSTEM  38911 BASIC BYTES FREE", cx, pad + fs * 3.5, fs, C64[14], "center", isHD);
+        drawRomOrFont(ctx, "READY.", x0, pad + fs * 5.4, fs, C64[14], "left", isHD);
         const cmd = "LOAD \"*\",8,1";
         const typed = cmd.slice(0, Math.min(cmd.length, Math.floor((t * 3.5) % (cmd.length + 14))));
-        ctx.fillText(typed, x0, pad + fs * 6.8);
-        if (Math.floor(t * 2.4) % 2 === 0) {
-          ctx.fillRect(x0 + ctx.measureText(typed).width, pad + fs * 5.95, fs * 0.62, fs * 0.92);
+        drawRomOrFont(ctx, typed, x0, pad + fs * 7.0, fs, C64[14], "left", isHD);
+        if (Math.floor(t * 2.5) % 2 === 0) {
+          const charAdv = !isHD && window.StarfieldVintageHW ? Math.max(1, Math.round(fs / 8)) * 8 : ctx.measureText(typed).width;
+          ctx.fillStyle = C64[14];
+          ctx.fillRect(Math.round(x0 + typed.length * (isHD ? charAdv / Math.max(1, typed.length) : charAdv)), Math.round(pad + fs * 6.5), Math.max(6, Math.round(fs)), Math.max(6, Math.round(fs)));
         }
         return true;
       }
@@ -1069,40 +1201,37 @@
         const bars = 12;
         const bh = Math.max(6, Math.round(h / 18));
         for (let i = 0; i < bars; i++) {
-          const y = h * (0.5 + 0.38 * Math.sin(t * 1.9 + i * 0.48)) - bh * 0.5;
+          const y = snap(h * (0.5 + 0.38 * Math.sin(t * 1.9 + i * 0.48)) - bh * 0.5);
           const col = C64[1 + ((i + 1) % 15)];
           ctx.fillStyle = "#000"; ctx.fillRect(0, y - 1, w, bh + 2);
           ctx.fillStyle = col; ctx.fillRect(0, y, w, bh);
-          ctx.fillStyle = "rgba(255,255,255,0.55)"; ctx.fillRect(0, y + bh * 0.25, w, bh * 0.22);
+          ctx.fillStyle = "rgba(255,255,255,0.55)"; ctx.fillRect(0, y + ((bh * 0.25) | 0), w, Math.max(1, (bh * 0.22) | 0));
         }
         return true;
       }
 
       case "c64_dycp": {
         clear(ctx, w, h, C64[6]);
-        // Thin raster stripes top & bottom
         for (let i = 0; i < 6; i++) {
           ctx.fillStyle = C64[2 + i];
           ctx.fillRect(0, i * 4, w, 4);
           ctx.fillRect(0, h - (i + 1) * 4, w, 4);
         }
         const msg = "   GREETINGS FROM THE COMMODORE 64 DEMOSCENE  ***  STARFIELD   ";
-        const fs = Math.max(12, Math.round(u * 0.14));
-        ctx.font = `bold ${fs}px monospace`;
-        ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        const cw = fs * 0.72;
+        const fs = Math.max(12, Math.round(u * 0.12));
+        if (isHD) ctx.font = `bold ${fs}px monospace`;
+        const cw = !isHD && window.StarfieldVintageHW ? Math.max(1, Math.round(fs / 8)) * 8 : fs * 0.72;
         const vis = Math.ceil(w / cw) + 2;
         const scroll = t * 5.2;
         const startIdx = Math.floor(scroll);
         const frac = scroll - startIdx;
         for (let i = 0; i < vis; i++) {
           const ch = msg[(startIdx + i) % msg.length];
-          const x = (i - frac) * cw;
-          const y = h * 0.5 + Math.sin(t * 3.8 + i * 0.45) * h * 0.24;
-          ctx.fillStyle = C64[1];
-          ctx.fillText(ch, x, y);
-          ctx.fillStyle = C64[(i + 7) % 16];
-          ctx.fillText(ch, x, y + fs * 0.08);
+          if (ch === " ") continue;
+          const x = snap((i - frac) * cw);
+          const y = snap(h * 0.5 + Math.sin(t * 3.8 + i * 0.45) * h * 0.24);
+          drawRomOrFont(ctx, ch, x, y + Math.max(1, fs * 0.08), fs, C64[(i + 7) % 16], "center", isHD);
+          drawRomOrFont(ctx, ch, x, y, fs, C64[1], "center", isHD);
         }
         return true;
       }
@@ -1110,50 +1239,51 @@
       case "c64_sprites": {
         clear(ctx, w, h, C64[0]);
         for (let i = 0; i < 24; i++) {
-          const x = w * (0.5 + 0.44 * Math.sin(t * (0.9 + (i % 5) * 0.1) + i * 0.42));
-          const y = h * (0.12 + 0.76 * (i / 24) + Math.cos(t * 2.2 + i * 0.5) * 0.06);
-          const r = Math.max(4, u * 0.036);
+          const x = snap(w * (0.5 + 0.44 * Math.sin(t * (0.9 + (i % 5) * 0.1) + i * 0.42)));
+          const y = snap(h * (0.12 + 0.76 * (i / 24) + Math.cos(t * 2.2 + i * 0.5) * 0.06));
+          const r = Math.max(4, Math.round(u * 0.036));
           ctx.fillStyle = C64[1 + (i % 15)];
           ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = "#fff";
-          ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.25, 0, Math.PI * 2); ctx.fill();
+          ctx.fillRect(Math.round(x - r * 0.4), Math.round(y - r * 0.4), Math.max(2, Math.round(r * 0.35)), Math.max(2, Math.round(r * 0.35)));
         }
         return true;
       }
 
       case "amiga_guru": {
         clear(ctx, w, h, "#000000");
-        const flash = Math.floor(t * 2) % 2 === 0;
-        const pad = Math.max(10, Math.round(u * 0.05));
-        const bw = Math.max(3, Math.round(u * 0.02));
+        const flash = Math.floor(t * 1.8) % 2 === 0;
+        const pad = Math.max(8, Math.round(u * 0.05));
+        const bw = Math.max(3, Math.round(u * 0.022));
         if (flash) {
           ctx.strokeStyle = "#ff1818";
           ctx.lineWidth = bw;
-          ctx.strokeRect(pad, h * 0.26, w - pad * 2, h * 0.48);
+          ctx.strokeRect(pad, Math.round(h * 0.18), w - pad * 2, Math.round(h * 0.36));
         }
-        const fs = Math.max(9, Math.round(w / 34));
-        ctx.font = `bold ${fs}px monospace`;
-        ctx.fillStyle = "#ff1818";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("Software Failure.   Press left mouse button to continue.", w * 0.5, h * 0.43);
-        ctx.fillText("Guru Meditation #80000004.0000AAC0", w * 0.5, h * 0.57);
+        const fs = Math.max(8, Math.round(w / 46));
+        if (isHD) ctx.font = `bold ${fs}px monospace`;
+        drawRomOrFont(ctx, "Software Failure.   Press left mouse button to continue.", w * 0.5, h * 0.31, fs, "#ff1818", "center", isHD);
+        drawRomOrFont(ctx, "Guru Meditation #80000004.0000AAC0", w * 0.5, h * 0.42, fs, "#ff1818", "center", isHD);
         return true;
       }
 
       case "amiga_vectorballs": {
-        clear(ctx, w, h, "#080c18");
+        clear(ctx, w, h, "#060914");
+        // Subtle Amiga horizon copper beam
+        ctx.fillStyle = "rgba(35,85,180,0.16)";
+        ctx.fillRect(0, h * 0.72, w, h * 0.28);
         const balls = [];
-        const shape = Math.floor(t / 6) % 2;
+        const morph = 0.5 + 0.5 * Math.sin(t * 0.65);
         for (let x = -1; x <= 1; x++) {
           for (let y = -1; y <= 1; y++) {
             for (let z = -1; z <= 1; z++) {
-              if (shape === 0 && x === 0 && y === 0 && z === 0) continue;
-              let bx = x, by = y, bz = z;
-              if (shape === 1) {
-                const l = Math.hypot(bx, by, bz) || 1;
-                bx = (bx / l) * 1.4; by = (by / l) * 1.4; bz = (bz / l) * 1.4;
-              }
+              // Skip core center and center of each face for open sculpted lattice / sphere morph
+              if (x === 0 && y === 0 && z === 0) continue;
+              const l = Math.hypot(x, y, z) || 1;
+              const sx = (x / l) * 1.48, sy = (y / l) * 1.48, sz = (z / l) * 1.48;
+              const bx = x * (1 - morph) + sx * morph;
+              const by = y * (1 - morph) + sy * morph;
+              const bz = z * (1 - morph) + sz * morph;
               const r = rotXY(bx, by, bz, t * 0.85, t * 1.15);
               const p = proj3(r.x, r.y, r.z, w, h, u * 0.85, 4.4);
               if (p) balls.push(p);
@@ -1161,15 +1291,11 @@
           }
         }
         balls.sort((a, b) => b.z - a.z);
+        const spr = getBallSprite();
         for (let i = 0; i < balls.length; i++) {
           const p = balls[i];
-          const r = Math.max(2.5, p.s * 0.24);
-          const g = ctx.createRadialGradient(p.x - r * 0.35, p.y - r * 0.35, r * 0.1, p.x, p.y, r);
-          g.addColorStop(0, "#ffffff");
-          g.addColorStop(0.45, "#55aaff");
-          g.addColorStop(1, "#0b2255");
-          ctx.fillStyle = g;
-          ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+          const r = Math.max(3, p.s * 0.24);
+          ctx.drawImage(spr, p.x - r, p.y - r, r * 2, r * 2);
         }
         return true;
       }
@@ -1244,20 +1370,14 @@
       }
 
       case "st_palette": {
-        const ow = 100, oh = 64;
-        const { c, ctx: oc, img } = getOff(ow, oh);
-        const d = img.data;
-        for (let y = 0; y < oh; y++) {
-          for (let x = 0; x < ow; x++) {
-            const dx = (x - ow * 0.5) / (oh * 0.5);
-            const dy = (y - oh * 0.5) / (oh * 0.5);
-            const v = Math.floor((Math.sin(Math.hypot(dx, dy) * 7 - t * 3) + Math.atan2(dy, dx) * 2.5 + t * 2) * 3) & 15;
-            const p = (y * ow + x) * 4;
-            d[p] = ((v * 35 + 40) & 255);
-            d[p+1] = ((v * 19 + 100) & 255);
-            d[p+2] = ((255 - v * 16) & 255);
-            d[p+3] = 255;
-          }
+        const ow = ST_W, oh = ST_H;
+        const { c, ctx: oc, img, buf32 } = getOff(ow, oh);
+        const p1 = (t * 488) | 0;
+        const t2 = t * 2;
+        const len = ow * oh;
+        for (let i = 0; i < len; i++) {
+          const v = (((SIN1024[(ST_RAD[i] - p1) & 1023] + ST_ANG[i] + t2) * 3) | 0) & 15;
+          buf32[i] = ST_PAL32[v];
         }
         oc.putImageData(img, 0, 0);
         ctx.drawImage(c, 0, 0, w, h);
@@ -1323,10 +1443,9 @@
           ctx.fillRect(padX, padY + (r / 24) * ih, iw * (0.6 + hash(r * 7) * 0.4), ih / 48);
         }
         if (dataPhase) {
-          ctx.fillStyle = ZX[2];
-          ctx.font = `bold ${Math.max(10, Math.round(ih * 0.08))}px monospace`;
-          ctx.textAlign = "center";
-          ctx.fillText("Bytes: STARFIELD", w * 0.5, padY + ih * 0.5);
+          const fs = Math.max(8, Math.round(ih * 0.08));
+          if (isHD) ctx.font = `bold ${fs}px monospace`;
+          drawRomOrFont(ctx, "Bytes: STARFIELD", w * 0.5, padY + ih * 0.5, fs, ZX[2], "center", isHD);
         }
         return true;
       }
@@ -1348,20 +1467,61 @@
 
       case "zx_elite": {
         clear(ctx, w, h, "#000000");
-        // Sparse stars
-        ctx.fillStyle = "#fff";
-        for (let i = 0; i < 32; i++) ctx.fillRect(hash(i * 3.3) * w, hash(i * 9.7) * h, 1.5, 1.5);
+        const hudY = Math.round(h * 0.72);
+        // Starfield in upper viewport
+        ctx.fillStyle = "#ffffff";
+        for (let i = 0; i < 28; i++) {
+          const sx = Math.round(hash(i * 3.3) * w);
+          const sy = Math.round(hash(i * 9.7) * (hudY - 6));
+          ctx.fillRect(sx, sy, 1, 1);
+        }
+        // Rotating Cobra Mk III wireframe above cockpit dashboard
+        const viewCY = hudY * 0.5;
         const pv = ELITE_V.map(([vx, vy, vz]) => {
           const r = rotXY(vx, vy, vz, Math.sin(t * 0.5) * 0.5 + 0.2, t * 0.9);
-          return proj3(r.x, r.y, r.z, w, h, u * 0.72, 4.6);
+          const pz = r.z + 4.8;
+          if (pz <= 0.1) return null;
+          const s = (u * 0.65) / pz;
+          return { x: snap(w * 0.5 + r.x * s), y: snap(viewCY + r.y * s) };
         });
         ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = Math.max(1.2, u / 220);
+        ctx.lineWidth = isHD ? Math.max(1.2, u / 240) : 1;
         ctx.beginPath();
         ELITE_E.forEach(([a, b]) => {
           if (pv[a] && pv[b]) { ctx.moveTo(pv[a].x, pv[a].y); ctx.lineTo(pv[b].x, pv[b].y); }
         });
         ctx.stroke();
+
+        // Authentic 1984 ZX Spectrum Elite ULA split-screen cockpit instrument panel!
+        ctx.strokeStyle = ZX[6]; // yellow border frame
+        ctx.lineWidth = Math.max(1, Math.round(u / 192));
+        ctx.strokeRect(2, 2, w - 4, hudY - 2);
+        ctx.strokeRect(2, hudY, w - 4, h - hudY - 2);
+        // Left & right ULA 8x8 attribute-colored shield/energy/speed bars
+        const barLabels = [["FS", ZX[4]], ["AS", ZX[4]], ["FU", ZX[6]], ["CT", ZX[2]]];
+        const barRLabels = [["SP", ZX[5]], ["RL", ZX[3]], ["DC", ZX[4]], ["EN", ZX[6]]];
+        const rowH = (h - hudY - 8) / 4;
+        for (let b = 0; b < 4; b++) {
+          const by = Math.round(hudY + 5 + b * rowH);
+          const valL = 0.55 + 0.35 * Math.sin(t * 0.9 + b);
+          const valR = 0.5 + 0.4 * Math.cos(t * 1.1 + b * 1.4);
+          ctx.fillStyle = barLabels[b][1];
+          ctx.fillRect(Math.round(w * 0.08), by, Math.round(w * 0.16 * valL), Math.max(2, Math.round(rowH * 0.55)));
+          ctx.fillStyle = barRLabels[b][1];
+          ctx.fillRect(Math.round(w * 0.76), by, Math.round(w * 0.16 * valR), Math.max(2, Math.round(rowH * 0.55)));
+        }
+        // Center 3D elliptical scanner disc + target blip stalk
+        const scX = w * 0.5, scY = hudY + (h - hudY) * 0.55;
+        const scRX = w * 0.19, scRY = (h - hudY) * 0.34;
+        ctx.strokeStyle = ZX[4];
+        ctx.beginPath(); ctx.ellipse(scX, scY, scRX, scRY, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(scX - scRX, scY); ctx.lineTo(scX + scRX, scY); ctx.moveTo(scX, scY - scRY); ctx.lineTo(scX, scY + scRY); ctx.stroke();
+        const bx = snap(scX + Math.cos(t * 0.9) * scRX * 0.48);
+        const by = snap(scY + Math.sin(t * 0.9) * scRY * 0.35);
+        ctx.strokeStyle = ZX[6];
+        ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx, by - scRY * 0.55); ctx.stroke();
+        ctx.fillStyle = ZX[6];
+        ctx.fillRect(bx - 2, Math.round(by - scRY * 0.55) - 2, 4, 3);
         return true;
       }
 
@@ -1369,19 +1529,16 @@
         clear(ctx, w, h, "#000000");
         const cols = 40, rows = 25;
         const cw = w / cols, ch = h / rows;
-        // Header row
-        ctx.fillStyle = BBC[4]; ctx.fillRect(0, 0, w, ch * 2);
-        ctx.fillStyle = BBC[3];
-        ctx.font = `bold ${Math.max(8, Math.round(ch * 1.15))}px monospace`;
-        ctx.textAlign = "left";
-        ctx.fillText("P100 CEEFAX 100   BBC MICRO MODE 7", cw, ch * 1.4);
-        // Animated mosaic sixel graphics
+        ctx.fillStyle = BBC[4]; ctx.fillRect(0, 0, w, Math.round(ch * 2));
+        const fs = Math.max(8, Math.round(ch * 1.1));
+        if (isHD) ctx.font = `bold ${fs}px monospace`;
+        drawRomOrFont(ctx, "P100 CEEFAX 100  BBC MICRO MODE 7", cw, ch, fs, BBC[3], "left", isHD);
         for (let r = 3; r < rows - 2; r++) {
           for (let c = 1; c < cols - 1; c++) {
             const wave = Math.sin(c * 0.25 + t * 2.2) + Math.cos(r * 0.35 - t * 1.8);
             if (wave > 0.2) {
-              ctx.fillStyle = BBC[1 + ((Math.floor(wave * 3 + t * 2) % 6))];
-              ctx.fillRect(c * cw + 1, r * ch + 1, cw - 2, ch - 2);
+              ctx.fillStyle = BBC[1 + ((Math.floor(wave * 3 + t * 2) % 6 + 6) % 6)];
+              ctx.fillRect(Math.round(c * cw), Math.round(r * ch), Math.ceil(cw - 1), Math.ceil(ch - 1));
             }
           }
         }
@@ -1413,17 +1570,19 @@
 
       case "acorn_mandel": {
         const ow = 96, oh = 64;
-        const { c, ctx: oc, img } = getOff(ow, oh);
-        const d = img.data;
+        const { c, ctx: oc, img, buf32 } = getOff(ow, oh);
+        const p1 = (t * 293) | 0, p2 = (t * 244) | 0, p3 = (t * 391) | 0;
+        const hx = ow * 0.5, hy = oh * 0.5;
         for (let y = 0; y < oh; y++) {
+          const sy = SIN1024[((y * 26 - p2) | 0) & 1023];
+          const dy2 = (y - hy) * (y - hy);
+          const row = y * ow;
           for (let x = 0; x < ow; x++) {
-            const v = Math.sin(x * 0.14 + t * 1.8) + Math.sin(y * 0.16 - t * 1.5) + Math.sin(Math.hypot(x - ow * 0.5, y - oh * 0.5) * 0.25 - t * 2.4);
-            const band = Math.floor((v + 3) * 2.6) & 7;
-            const p = (y * ow + x) * 4;
-            d[p] = [20,40,180,220,255,240,80,30][band];
-            d[p+1] = [40,140,220,255,160,60,220,180][band];
-            d[p+2] = [100,200,255,200,40,160,120,255][band];
-            d[p+3] = 255;
+            const sx = SIN1024[((x * 23 + p1) | 0) & 1023];
+            const dist = Math.sqrt((x - hx) * (x - hx) + dy2);
+            const sr = SIN1024[(((dist * 41) | 0) - p3) & 1023];
+            const band = (((sx + sy + sr + 3) * 2.6) | 0) & 7;
+            buf32[row + x] = ACORN_PAL32[band];
           }
         }
         oc.putImageData(img, 0, 0);
@@ -1481,26 +1640,39 @@
       }
 
       case "pc98_sunset": {
-        // NEC PC-98 16-color ordered Bayer-dithered sunset
-        const ow = 128, oh = 80;
-        const { c, ctx: oc, img } = getOff(ow, oh);
-        const d = img.data;
-        const bayer = [0,8,2,10, 12,4,14,6, 3,11,1,9, 15,7,13,5];
-        const pal = [[16,12,42],[72,22,88],[168,42,102],[238,108,68],[255,206,88]];
+        // NEC PC-98 16-color ordered 4x4 Bayer-dithered sunset over bay + crisp pixelated draw
+        const ow = 192, oh = 120;
+        const { c, ctx: oc, img, buf32 } = getOff(ow, oh);
+        const palLen = PC98_PAL32.length;
+        const sunCX = ow * 0.5, sunCY = oh * 0.58, sunR2 = (oh * 0.23) * (oh * 0.23);
+        const tw = (t * 326) | 0;
         for (let y = 0; y < oh; y++) {
           const fy = y / oh;
+          const by4 = (y & 3) * 4;
+          const isSky = y < oh * 0.62;
+          const row = y * ow;
+          const dy = y - sunCY;
           for (let x = 0; x < ow; x++) {
-            const thr = (bayer[(y & 3) * 4 + (x & 3)] - 7.5) / 16 * 0.14;
-            let grad = fy < 0.62 ? fy / 0.62 : 0.65 - (fy - 0.62) * 1.2 + Math.sin(x * 0.25 + t * 2 + (fy * 30)) * 0.06;
-            grad = Math.max(0, Math.min(0.999, grad + thr));
-            const ci = Math.min(pal.length - 1, Math.floor(grad * pal.length));
-            const col = pal[ci];
-            const p = (y * ow + x) * 4;
-            d[p] = col[0]; d[p+1] = col[1]; d[p+2] = col[2]; d[p+3] = 255;
+            const thr = BAYER16[by4 + (x & 3)];
+            const dx = x - sunCX;
+            if (isSky && dx * dx + dy * dy < sunR2) {
+              const sVal = 0.72 + (1 - (y / (oh * 0.62))) * 0.28 + thr;
+              buf32[row + x] = PC98_PAL32[sVal > 0.85 ? 5 : 4];
+              continue;
+            }
+            let grad = isSky
+              ? (fy / 0.62) * 0.82
+              : 0.74 - (fy - 0.62) * 1.45 + SIN1024[((x * 38 + y * 48 + tw) | 0) & 1023] * 0.09 + (Math.abs(dx) < ow * 0.18 * (fy - 0.4) ? 0.22 : 0);
+            grad = grad + thr;
+            if (grad < 0) grad = 0; else if (grad > 0.999) grad = 0.999;
+            buf32[row + x] = PC98_PAL32[(grad * palLen) | 0];
           }
         }
         oc.putImageData(img, 0, 0);
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
         ctx.drawImage(c, 0, 0, w, h);
+        ctx.restore();
         return true;
       }
 
@@ -1508,16 +1680,16 @@
         clear(ctx, w, h, "#050a05");
         const cols = 20;
         const cw = w / cols;
-        ctx.font = `bold ${Math.max(9, Math.round(cw * 0.72))}px monospace`;
-        ctx.textAlign = "center";
+        const fs = Math.max(8, Math.round(cw * 0.72));
+        if (isHD) ctx.font = `bold ${fs}px monospace`;
         const tokens = ["PC98","NEC","640","400","RAM","DOS","VRAM","GDC","FM","OPN"];
         for (let i = 0; i < cols; i++) {
           const yHead = ((t * (3 + hash(i) * 5) + hash(i * 4.9) * 20) % 24) - 4;
           for (let k = 0; k < 6; k++) {
             const y = (Math.floor(yHead) - k) * cw * 0.9;
             if (y < 0 || y > h) continue;
-            ctx.fillStyle = k === 0 ? "#ffe066" : `rgba(255,176,32,${1 - k / 6.5})`;
-            ctx.fillText(tokens[(i + k + Math.floor(t * 2)) % tokens.length], i * cw + cw * 0.5, y);
+            const col = k === 0 ? "#ffe066" : `rgb(${Math.round(255 * (1 - k / 6.5))},${Math.round(176 * (1 - k / 6.5))},24)`;
+            drawRomOrFont(ctx, tokens[(i + k + Math.floor(t * 2)) % tokens.length], i * cw + cw * 0.5, y, fs, col, "center", isHD);
           }
         }
         return true;

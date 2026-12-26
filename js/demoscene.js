@@ -19,7 +19,62 @@
     { id: "demo_rotozoom", label: "Rotozoom & Scroller" },
   ];
 
-  let offC = null, offCtx = null, offImg = null, offW = 0, offH = 0;
+  const IS_LE = new Uint8Array(new Uint32Array([0x11223344]).buffer)[0] === 0x44;
+  function packRGBA(r, g, b, a = 255) {
+    return IS_LE
+      ? (((a & 255) << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255)) >>> 0
+      : (((r & 255) << 24) | ((g & 255) << 16) | ((b & 255) << 8) | (a & 255)) >>> 0;
+  }
+
+  const SIN1024 = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) SIN1024[i] = Math.sin((i / 1024) * Math.PI * 2);
+
+  // Smooth copper/iridescent 256-entry LUT for Rotozoom & Plasma (zero wrap seams)
+  const ROTO_PAL32 = new Uint32Array(256);
+  const PLASMA_PAL32 = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    const a = (i / 256) * Math.PI * 2;
+    ROTO_PAL32[i] = packRGBA(
+      Math.round(128 + 115 * Math.sin(a * 2 + 0.3)),
+      Math.round(128 + 108 * Math.sin(a + 2.2)),
+      Math.round(138 + 110 * Math.cos(a * 2 - 0.5))
+    );
+    PLASMA_PAL32[i] = packRGBA(
+      Math.round(128 + 127 * Math.sin(a + 0.4)),
+      Math.round(92 + 100 * Math.sin(a + 2.1)),
+      Math.round(148 + 107 * Math.sin(a + 4.1))
+    );
+  }
+  const HSL_72 = Array.from({ length: 72 }, (_, i) => `hsl(${i * 5},95%,65%)`);
+
+  // Cached offscreen radial sprites (eliminates 5-16 per-frame createRadialGradient stalls in Chrome Skia)
+  let bobSprite = null, orbSprite = null;
+  function getBobSprite() {
+    if (bobSprite) return bobSprite;
+    bobSprite = document.createElement("canvas");
+    bobSprite.width = 96; bobSprite.height = 96;
+    const gx = bobSprite.getContext("2d");
+    const g = gx.createRadialGradient(48, 48, 1, 48, 48, 48);
+    g.addColorStop(0, "rgba(255,225,170,0.48)");
+    g.addColorStop(0.55, "rgba(255,95,185,0.18)");
+    g.addColorStop(1, "rgba(255,80,180,0)");
+    gx.fillStyle = g;
+    gx.fillRect(0, 0, 96, 96);
+    return bobSprite;
+  }
+  function getOrbSprite() {
+    if (orbSprite) return orbSprite;
+    orbSprite = document.createElement("canvas");
+    orbSprite.width = 96; orbSprite.height = 96;
+    const gx = orbSprite.getContext("2d");
+    const g = gx.createRadialGradient(32, 32, 4, 48, 48, 46);
+    g.addColorStop(0, "#fff8e0"); g.addColorStop(0.45, "#a67c52"); g.addColorStop(1, "#1e120a");
+    gx.fillStyle = g;
+    gx.beginPath(); gx.arc(48, 48, 46, 0, Math.PI * 2); gx.fill();
+    return orbSprite;
+  }
+
+  let offC = null, offCtx = null, offImg = null, offBuf32 = null, offW = 0, offH = 0;
   function getOff(w, h) {
     if (!offC) {
       offC = document.createElement("canvas");
@@ -29,8 +84,9 @@
       offC.width = offW = w;
       offC.height = offH = h;
       offImg = offCtx.createImageData(w, h);
+      offBuf32 = new Uint32Array(offImg.data.buffer);
     }
-    return { c: offC, ctx: offCtx, img: offImg };
+    return { c: offC, ctx: offCtx, img: offImg, buf32: offBuf32 };
   }
 
   function hash(n) {
@@ -48,8 +104,19 @@
     }
   }
 
+  let isHDMode = true;
+
   function drawCaption(ctx, w, h, text, sub) {
-    const fs = Math.max(9, Math.round(Math.min(w, h) * 0.048));
+    const fs = Math.max(8, Math.round(Math.min(w, h) * 0.048));
+    if (!isHDMode && window.StarfieldVintageHW) {
+      const sc = Math.max(1, Math.round(fs / 9));
+      window.StarfieldVintageHW.drawBitmapText(ctx, text, w * 0.5 + 1, h * 0.87 + 1, sc, "#000000", "center");
+      window.StarfieldVintageHW.drawBitmapText(ctx, text, w * 0.5, h * 0.87, sc, "#e8f0ff", "center");
+      if (sub) {
+        window.StarfieldVintageHW.drawBitmapText(ctx, sub, w * 0.5, h * 0.93, 1, "#99bbff", "center");
+      }
+      return;
+    }
     ctx.save();
     ctx.font = `bold ${fs}px monospace`;
     ctx.textAlign = "center";
@@ -122,27 +189,29 @@
       }
       drawCaption(ctx, w, h, "PART II · VECTOR TUNNEL", "ASSEMBLY '93 · 1ST PLACE");
     } else if (act === 2) {
-      // Iconic Bouncing Plasma Lens / Water Ripples
-      const ow = 120, oh = 75;
-      const { c, ctx: oc, img } = getOff(ow, oh);
-      const d = img.data;
+      // Iconic Bouncing Plasma Lens / Water Ripples (Uint32Array + SIN1024 LUT)
+      const ow = 128, oh = 80;
+      const { c, ctx: oc, img, buf32 } = getOff(ow, oh);
       const lx = ow * (0.5 + 0.3 * Math.sin(st * 1.2));
       const ly = oh * (0.5 + 0.25 * Math.cos(st * 1.5));
+      const p1 = (st * 358) | 0, p2 = (st * 293) | 0, p3 = (st * 212) | 0;
       for (let y = 0; y < oh; y++) {
+        const dy = y - ly, dy2 = dy * dy;
+        const row = y * ow;
         for (let x = 0; x < ow; x++) {
-          const dx = x - lx, dy = y - ly;
-          const dist = Math.hypot(dx, dy);
+          const dx = x - lx;
+          const d2 = dx * dx + dy2;
           let u2 = x, v2 = y;
-          if (dist < 22) {
-            const f = Math.sin((dist / 22) * Math.PI * 0.5) * 0.65;
+          if (d2 < 529) {
+            const dist = Math.sqrt(d2);
+            const f = SIN1024[((dist * 11.6) | 0) & 1023] * 0.65;
             u2 = lx + dx * f; v2 = ly + dy * f;
           }
-          const v = Math.sin(u2 * 0.12 + st * 2.2) + Math.sin(v2 * 0.14 - st * 1.8) + Math.sin((u2 + v2) * 0.09 + st * 1.3);
-          const p = (y * ow + x) * 4;
-          d[p] = Math.floor(128 + 127 * Math.sin(v + 0.4));
-          d[p+1] = Math.floor(80 + 100 * Math.sin(v + 2.1));
-          d[p+2] = Math.floor(148 + 107 * Math.sin(v + 4.1));
-          d[p+3] = 255;
+          const v =
+            SIN1024[(((u2 * 19.5 + p1) | 0) & 1023)] +
+            SIN1024[(((v2 * 22.8 - p2) | 0) & 1023)] +
+            SIN1024[((((u2 + v2) * 14.6 + p3) | 0) & 1023)];
+          buf32[row + x] = PLASMA_PAL32[((v * 42 + 128) | 0) & 255];
         }
       }
       oc.putImageData(img, 0, 0);
@@ -168,7 +237,7 @@
     drawSceneFade(ctx, w, h, st, sceneLen);
   }
 
-  // ---- 2. State of the Art (1992, Spaceballs Amiga style silhouette dancers) ----
+  // ---- 2. State of the Art (1992, Spaceballs Amiga articulated silhouette dancers) ----
   function drawDancer(ctx, cx, cy, sc, phase, col) {
     ctx.save();
     ctx.translate(cx, cy);
@@ -176,33 +245,52 @@
     ctx.fillStyle = col;
     ctx.strokeStyle = col;
     ctx.lineCap = "round";
-    const bob = Math.abs(Math.sin(phase * 2)) * 8;
-    const armL = Math.sin(phase) * 0.9 - 0.6;
-    const armR = Math.cos(phase * 1.1) * 0.9 + 0.6;
-    const hip = Math.sin(phase) * 6;
-    // Head
-    ctx.beginPath(); ctx.arc(hip * 0.3, -52 - bob, 11, 0, Math.PI * 2); ctx.fill();
-    // Torso
+    ctx.lineJoin = "round";
+    const bob = Math.abs(Math.sin(phase * 2)) * 7;
+    const lean = Math.sin(phase) * 4;
+    // Articulated upper arm + forearm angles
+    const shL = Math.sin(phase) * 0.85 - 2.35;
+    const elL = shL + Math.cos(phase * 1.3) * 0.65 - 0.35;
+    const shR = Math.cos(phase * 1.1) * 0.85 - 0.75;
+    const elR = shR + Math.sin(phase * 1.3) * 0.65 + 0.35;
+    // Articulated hip + knee stride
+    const thighL = Math.sin(phase) * 0.55 + 1.72;
+    const kneeL = thighL - Math.max(0, Math.sin(phase) * 0.7);
+    const thighR = -Math.sin(phase) * 0.55 + 1.42;
+    const kneeR = thighR - Math.max(0, -Math.sin(phase) * 0.7);
+
+    // Head + neck
+    ctx.beginPath(); ctx.arc(lean * 0.5, -54 - bob, 10.5, 0, Math.PI * 2); ctx.fill();
+    // Sculpted torso
     ctx.beginPath();
-    ctx.moveTo(-12 + hip * 0.3, -38 - bob);
-    ctx.lineTo(12 + hip * 0.3, -38 - bob);
-    ctx.lineTo(10 - hip * 0.2, -4 - bob);
-    ctx.lineTo(-10 - hip * 0.2, -4 - bob);
+    ctx.moveTo(-12 + lean * 0.4, -39 - bob);
+    ctx.lineTo(12 + lean * 0.4, -39 - bob);
+    ctx.lineTo(8 - lean * 0.2, -5 - bob);
+    ctx.lineTo(-8 - lean * 0.2, -5 - bob);
     ctx.closePath(); ctx.fill();
-    // Arms
-    ctx.lineWidth = 7;
+    // Articulated Arms (shoulder -> elbow -> hand)
+    const sxL = -11 + lean * 0.4, syL = -36 - bob;
+    const exL = sxL + Math.cos(shL) * 16, eyL = syL + Math.sin(shL) * 16;
+    const hxL = exL + Math.cos(elL) * 15, hyL = eyL + Math.sin(elL) * 15;
+    const sxR = 11 + lean * 0.4, syR = -36 - bob;
+    const exR = sxR + Math.cos(shR) * 16, eyR = syR + Math.sin(shR) * 16;
+    const hxR = exR + Math.cos(elR) * 15, hyR = eyR + Math.sin(elR) * 15;
+    ctx.lineWidth = 6.5;
     ctx.beginPath();
-    ctx.moveTo(-11 + hip * 0.3, -34 - bob);
-    ctx.lineTo(-11 - Math.cos(armL) * 28, -34 - bob + Math.sin(armL) * 28);
-    ctx.moveTo(11 + hip * 0.3, -34 - bob);
-    ctx.lineTo(11 + Math.cos(armR) * 28, -34 - bob + Math.sin(armR) * 28);
+    ctx.moveTo(sxL, syL); ctx.lineTo(exL, eyL); ctx.lineTo(hxL, hyL);
+    ctx.moveTo(sxR, syR); ctx.lineTo(exR, eyR); ctx.lineTo(hxR, hyR);
     ctx.stroke();
-    // Legs
-    const kick = Math.sin(phase) * 18;
-    ctx.lineWidth = 9;
+    // Articulated Legs (hip -> knee -> ankle)
+    const hipL = -5 - lean * 0.2, hipY = -5 - bob;
+    const kxL = hipL + Math.cos(thighL) * 20, kyL = hipY + Math.sin(thighL) * 20;
+    const fxL = kxL + Math.cos(kneeL) * 20, fyL = kyL + Math.sin(kneeL) * 20;
+    const hipR = 5 - lean * 0.2;
+    const kxR = hipR + Math.cos(thighR) * 20, kyR = hipY + Math.sin(thighR) * 20;
+    const fxR = kxR + Math.cos(kneeR) * 20, fyR = kyR + Math.sin(kneeR) * 20;
+    ctx.lineWidth = 8;
     ctx.beginPath();
-    ctx.moveTo(-6 - hip * 0.2, -4 - bob); ctx.lineTo(-14 - kick, 34);
-    ctx.moveTo(6 - hip * 0.2, -4 - bob); ctx.lineTo(14 + kick, 34);
+    ctx.moveTo(hipL, hipY); ctx.lineTo(kxL, kyL); ctx.lineTo(fxL, fyL);
+    ctx.moveTo(hipR, hipY); ctx.lineTo(kxR, kyR); ctx.lineTo(fxR, fyR);
     ctx.stroke();
     ctx.restore();
   }
@@ -304,44 +392,56 @@
   function drawFR08(ctx, w, h, t) {
     ctx.fillStyle = "#08060a";
     ctx.fillRect(0, 0, w, h);
-    const cx = w * 0.5 + Math.sin(t * 0.55) * w * 0.06;
-    const cy = h * 0.48 + Math.cos(t * 0.42) * h * 0.04;
+    const cx = w * 0.5 + Math.sin(t * 0.55) * w * 0.05;
+    const cy = h * 0.46 + Math.cos(t * 0.42) * h * 0.035;
     const u = Math.min(w, h);
 
     // Warm golden backlight
-    const bg = ctx.createRadialGradient(cx, cy, 4, cx, cy, u * 0.65);
-    bg.addColorStop(0, "rgba(255,214,138,0.85)");
-    bg.addColorStop(0.35, "rgba(180,96,42,0.35)");
+    const bg = ctx.createRadialGradient(cx, cy, 4, cx, cy, u * 0.7);
+    bg.addColorStop(0, "rgba(255,214,138,0.88)");
+    bg.addColorStop(0.35, "rgba(180,96,42,0.34)");
     bg.addColorStop(1, "rgba(8,6,10,0)");
     ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
 
-    // Receding vaulted gothic arches
+    // Grounded stone cathedral corridor floor + perspective seams
+    const floorGrad = ctx.createLinearGradient(0, cy + u * 0.08, 0, h);
+    floorGrad.addColorStop(0, "rgba(95,62,36,0.35)");
+    floorGrad.addColorStop(1, "#120c08");
+    ctx.fillStyle = floorGrad;
+    ctx.beginPath();
+    ctx.moveTo(cx - u * 0.06, cy + u * 0.06);
+    ctx.lineTo(cx + u * 0.06, cy + u * 0.06);
+    ctx.lineTo(w, h);
+    ctx.lineTo(0, h);
+    ctx.closePath();
+    ctx.fill();
+
+    // Receding vaulted gothic arches extending all the way down into floor plane
     for (let i = 0; i < 12; i++) {
       const p = ((i / 12) + t * 0.28) % 1;
-      const s = 0.08 + p * p * 1.45;
-      const aw = u * 0.62 * s, ah = u * 0.72 * s;
-      const alpha = Math.min(1, p * 1.8) * (1 - p * 0.22);
-      ctx.strokeStyle = `rgba(${Math.round(90 + p * 140)},${Math.round(68 + p * 100)},${Math.round(52 + p * 60)},${alpha})`;
-      ctx.lineWidth = Math.max(2, s * u * 0.045);
+      const s = 0.08 + p * p * 1.65;
+      const aw = u * 0.68 * s, ah = u * 0.68 * s;
+      const footY = Math.max(cy + u * 0.06, cy + ah * 0.52);
+      const alpha = Math.min(1, p * 1.8) * (1 - p * 0.18);
+      ctx.strokeStyle = `rgba(${Math.round(90 + p * 145)},${Math.round(68 + p * 102)},${Math.round(52 + p * 60)},${alpha})`;
+      ctx.lineWidth = Math.max(2, s * u * 0.044);
       ctx.beginPath();
-      ctx.moveTo(cx - aw * 0.5, cy + ah * 0.5);
+      ctx.moveTo(cx - aw * 0.5, footY);
       ctx.lineTo(cx - aw * 0.5, cy - ah * 0.12);
       ctx.quadraticCurveTo(cx - aw * 0.45, cy - ah * 0.5, cx, cy - ah * 0.62);
       ctx.quadraticCurveTo(cx + aw * 0.45, cy - ah * 0.5, cx + aw * 0.5, cy - ah * 0.12);
-      ctx.lineTo(cx + aw * 0.5, cy + ah * 0.5);
+      ctx.lineTo(cx + aw * 0.5, footY);
       ctx.stroke();
     }
 
-    // Floating metallic spheres inside corridor
+    // Floating metallic spheres using cached bronze orb sprite (zero per-frame radial gradients)
+    const spr = getOrbSprite();
     for (let s = 0; s < 5; s++) {
       const ph = t * 0.9 + s * 1.25;
       const sx = cx + Math.sin(ph) * u * 0.26;
       const sy = cy + Math.cos(ph * 1.3) * u * 0.12;
       const sr = u * (0.045 + 0.025 * Math.sin(ph * 1.7));
-      const sg = ctx.createRadialGradient(sx - sr * 0.35, sy - sr * 0.35, sr * 0.08, sx, sy, sr);
-      sg.addColorStop(0, "#fff8e0"); sg.addColorStop(0.45, "#a67c52"); sg.addColorStop(1, "#1e120a");
-      ctx.fillStyle = sg;
-      ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+      ctx.drawImage(spr, sx - sr, sy - sr, sr * 2, sr * 2);
     }
     drawCaption(ctx, w, h, ".THE .PRODUCT (FR-08)", "64K PROCEDURAL INTRO TRIBUTE");
   }
@@ -390,66 +490,76 @@
     drawSceneFade(ctx, w, h, st, sceneLen);
   }
 
-  // ---- 6. Rotozoom & Sine Scroller ----
+  // ---- 6. Rotozoom & Sine Scroller (Uint32Array palette LUT + cached shadebob sprite -> 120fps) ----
   function drawRotozoom(ctx, w, h, t) {
-    const ow = 112, oh = 70;
-    const { c, ctx: oc, img } = getOff(ow, oh);
-    const d = img.data;
+    const ow = 160, oh = 100;
+    const { c, ctx: oc, img, buf32 } = getOff(ow, oh);
     const ang = t * 0.65;
-    const zoom = 1.6 + Math.sin(t * 0.85) * 0.85;
+    const zoom = 1.45 + Math.sin(t * 0.85) * 0.72;
     const ca = Math.cos(ang) * zoom, sa = Math.sin(ang) * zoom;
+    const ox = t * 26, oy = t * 18;
+    const hW = ow * 0.5, hH = oh * 0.5;
     for (let y = 0; y < oh; y++) {
-      const dy = y - oh * 0.5;
+      const dy = y - hH;
+      const uRow = -dy * sa + ox;
+      const vRow = dy * ca + oy;
+      const row = y * ow;
       for (let x = 0; x < ow; x++) {
-        const dx = x - ow * 0.5;
-        const u = Math.floor(dx * ca - dy * sa + t * 22);
-        const v = Math.floor(dx * sa + dy * ca + t * 14);
+        const dx = x - hW;
+        const u = ((dx * ca + uRow) | 0);
+        const v = ((dx * sa + vRow) | 0);
         const xor = (u ^ v) & 63;
-        const p = (y * ow + x) * 4;
-        d[p] = (xor * 4) & 255;
-        d[p+1] = ((xor * 2 + 80) * (1 + ((u >> 4) & 1) * 0.35)) & 255;
-        d[p+2] = 255 - ((xor * 3) & 255);
-        d[p+3] = 255;
+        const ring = SIN1024[((((u & 63) - 32) * ((u & 63) - 32) + ((v & 63) - 32) * ((v & 63) - 32)) >> 2) & 1023];
+        buf32[row + x] = ROTO_PAL32[((xor * 4 + (ring * 32 | 0)) & 255)];
       }
     }
     oc.putImageData(img, 0, 0);
     ctx.drawImage(c, 0, 0, w, h);
 
-    // Additive shadebob ribbon
+    // Additive shadebob ribbon using 1 cached offscreen glow sprite (replaces 16 createRadialGradient calls)
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
+    const spr = getBobSprite();
+    const r = Math.min(w, h) * 0.105;
     for (let i = 0; i < 16; i++) {
       const bx = w * 0.5 + Math.sin(t * 1.6 + i * 0.28) * w * 0.36;
       const by = h * 0.5 + Math.cos(t * 2.1 + i * 0.28) * h * 0.28;
-      const r = Math.min(w, h) * 0.1;
-      const g = ctx.createRadialGradient(bx, by, 1, bx, by, r);
-      g.addColorStop(0, "rgba(255,220,160,0.45)");
-      g.addColorStop(1, "rgba(255,80,180,0)");
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.fill();
+      ctx.drawImage(spr, bx - r, by - r, r * 2, r * 2);
     }
     ctx.restore();
 
-    // Bouncing sine scroller
-    const msg = "   ROTOZOOM + SHADEBOBS + SINE SCROLLER  ·  GREETINGS TO ALL OPEN-SOURCE DEMOSCENERS!   ";
+    // Bouncing sine scroller with precomputed HSL strings & authentic 8x8 bitmap ROM font in Original mode
+    const msg = "   ROTOZOOM + SHADEBOBS + SINE SCROLLER  *  GREETINGS TO ALL OPEN-SOURCE DEMOSCENERS!   ";
     const fs = Math.max(11, Math.round(Math.min(w, h) * 0.095));
-    ctx.font = `bold ${fs}px monospace`;
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    const cw = fs * 0.68;
+    const useRom = !isHDMode && Boolean(window.StarfieldVintageHW);
+    const romScale = Math.max(1, Math.round(fs / 8));
+    if (!useRom) {
+      ctx.font = `bold ${fs}px monospace`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    }
+    const cw = useRom ? romScale * 8 : fs * 0.68;
     const vis = Math.ceil(w / cw) + 2;
     const scroll = t * 6;
     const sIdx = Math.floor(scroll), frac = scroll - sIdx;
+    const tShift = ((t * 18) | 0);
     for (let i = 0; i < vis; i++) {
       const ch = msg[(sIdx + i) % msg.length];
+      if (ch === " ") continue;
       const x = (i - frac) * cw;
       const y = h * 0.8 + Math.sin(t * 4.5 + i * 0.42) * h * 0.07;
-      ctx.fillStyle = "#000"; ctx.fillText(ch, x + 2, y + 2);
-      ctx.fillStyle = `hsl(${(i * 18 + t * 90) % 360},100%,72%)`;
-      ctx.fillText(ch, x, y);
+      const col = HSL_72[(i * 4 + tShift) % 72];
+      if (useRom) {
+        window.StarfieldVintageHW.drawBitmapText(ctx, ch, x + romScale, y - romScale * 4 + romScale, romScale, "#000000", "center");
+        window.StarfieldVintageHW.drawBitmapText(ctx, ch, x, y - romScale * 4, romScale, col, "center");
+      } else {
+        ctx.fillStyle = "#000"; ctx.fillText(ch, x + 2, y + 2);
+        ctx.fillStyle = col; ctx.fillText(ch, x, y);
+      }
     }
   }
 
-  function draw(mode, ctx, w, h, elapsed) {
+  function draw(mode, ctx, w, h, elapsed, isHD) {
+    isHDMode = Boolean(isHD);
     const t = elapsed / 0.22; // real seconds at Normal speed
     switch (mode) {
       case "demo_secondreality": drawSecondReality(ctx, w, h, t); return true;

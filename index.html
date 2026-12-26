@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>Display Properties</title>
-  <meta name="description" content="147 classic screensavers and demoscene productions with global Original/High Def and GPU emulator antialiasing: Win95 3D, Plus!/98, OS X PowerPC, After Dark, Unix/SGI/NeXT/BeOS, C64/Amiga/Atari ST, ZX/BBC/Acorn/X68000/PC-98/MSX/Apple II.">
-  <meta property="og:title" content="Starfield — Display Properties (1995)">
-  <meta property="og:description" content="147 classic screensavers &amp; demoscene productions spanning Windows 95/98, Mac OS X PowerPC, After Dark, XScreenSaver/SGI, C64, Amiga, Atari ST, ZX Spectrum, PC-98, X68000, and Demoscene.">
+  <title>Starfield — Vintage Screen Savers</title>
+  <meta name="description" content="147 vintage screensavers and demoscene productions with 6 era-authentic selector interfaces (Windows 95, After Dark, MAME, MS-DOS, X11/SGI Motif, Amiga Workbench), hardware-accurate Original rendering, and GPU emulator antialiasing.">
+  <meta property="og:title" content="Starfield — Vintage Screen Savers (1982–2009)">
+  <meta property="og:description" content="147 classic screensavers &amp; demoscene productions across 6 playable vintage selector UIs: Win95, After Dark, MAME, MS-DOS, Unix Motif, and Amiga Workbench.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://starfield.cwmoriarty.com/">
   <meta property="og:image" content="https://starfield.cwmoriarty.com/assets/icon-256.png">
@@ -17,10 +17,28 @@
   <link rel="apple-touch-icon" href="assets/icon-256.png">
   <link rel="stylesheet" href="styles.css">
 </head>
-<body>
-  <!-- Classic Windows 95 Teal Desktop -->
-  <div id="desktop" class="desktop">
-    <!-- Classic Desktop Icons -->
+<body data-ui="win95">
+  <!-- Compact Era Selector / KVM Switcher (switches across all 6 vintage selector pages) -->
+  <nav id="ui-switcher" class="ui-switcher" aria-label="Selector interface">
+    <button type="button" id="btn-ui-prev" class="ui-step-btn" aria-label="Previous interface">&#9664;</button>
+    <button type="button" class="ui-tab" data-ui-target="win95" aria-pressed="true">Win95</button>
+    <button type="button" class="ui-tab" data-ui-target="afterdark" aria-pressed="false">After Dark</button>
+    <button type="button" class="ui-tab" data-ui-target="mame" aria-pressed="false">MAME</button>
+    <button type="button" class="ui-tab" data-ui-target="dos" aria-pressed="false">MS-DOS</button>
+    <button type="button" class="ui-tab" data-ui-target="motif" aria-pressed="false">X11 / SGI</button>
+    <button type="button" class="ui-tab" data-ui-target="amiga" aria-pressed="false">Amiga</button>
+    <button type="button" id="btn-ui-next" class="ui-step-btn" aria-label="Next interface">&#9654;</button>
+  </nav>
+
+  <!-- Shared Scrollable Listbox (reparented via moveBefore across After Dark, MAME, DOS, Motif, Amiga) -->
+  <div hidden>
+    <div id="saver-listbox" class="saver-listbox" role="listbox" tabindex="0" aria-label="Screen savers"></div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 1. WINDOWS 95 DISPLAY PROPERTIES (desk.cpl, 1995)                     -->
+  <!-- ===================================================================== -->
+  <div id="shell-win95" class="vintage-shell desktop">
     <div class="desktop-icons" aria-hidden="true">
       <div class="desk-icon">
         <div class="desk-glyph glyph-pc"></div>
@@ -30,14 +48,13 @@
         <div class="desk-glyph glyph-bin"></div>
         <span>Recycle Bin</span>
       </div>
-      <button type="button" id="icon-display" class="desk-icon desk-icon-btn" title="Open Display Properties">
+      <button type="button" id="icon-display" class="desk-icon desk-icon-btn">
         <div class="desk-glyph glyph-crt"></div>
         <span>Screen Savers</span>
       </button>
     </div>
 
-    <!-- Display Properties Window (desk.cpl) -->
-    <main id="display-dialog" class="win95-window" role="dialog" aria-labelledby="win-title">
+    <main id="display-dialog" class="win95-window" aria-labelledby="win-title">
       <header class="win95-titlebar">
         <h1 id="win-title" class="win95-title">Display Properties</h1>
         <div class="win95-caption-btns">
@@ -47,23 +64,23 @@
       </header>
 
       <div class="win95-body">
-        <!-- Classic Win95 Property Sheet Tabs -->
-        <div class="win95-tabs" role="tablist" aria-label="Display Properties tabs">
-          <span class="win95-tab is-disabled" role="tab" aria-disabled="true">Background</span>
-          <span class="win95-tab is-active" role="tab" aria-selected="true">Screen Saver</span>
-          <span class="win95-tab is-disabled" role="tab" aria-disabled="true">Appearance</span>
-          <span class="win95-tab is-disabled" role="tab" aria-disabled="true">Settings</span>
+        <div class="win95-tabs" aria-hidden="true">
+          <span class="win95-tab is-disabled">Background</span>
+          <span class="win95-tab is-active">Screen Saver</span>
+          <span class="win95-tab is-disabled">Appearance</span>
+          <span class="win95-tab is-disabled">Settings</span>
         </div>
 
-        <div class="win95-tab-page" role="tabpanel">
-          <!-- Classic Beige 4:3 CRT Monitor Mockup with Live Miniature Preview -->
+        <div class="win95-tab-page">
           <div class="monitor-wrap">
             <div class="monitor-shell">
               <div class="monitor-bezel">
-                <div class="monitor-screen" id="mini-screen">
-                  <canvas id="mini-gl-canvas" hidden></canvas>
-                  <canvas id="mini-2d-canvas"></canvas>
-                  <canvas id="mini-aa-canvas" class="aa-canvas" hidden></canvas>
+                <div id="slot-win95" class="preview-slot slot-win95">
+                  <div class="monitor-screen" id="mini-screen">
+                    <canvas id="mini-gl-canvas" hidden></canvas>
+                    <canvas id="mini-2d-canvas"></canvas>
+                    <canvas id="mini-aa-canvas" class="aa-canvas" hidden></canvas>
+                  </div>
                 </div>
               </div>
               <div class="monitor-chin">
@@ -75,20 +92,19 @@
             <div class="monitor-base"></div>
           </div>
 
-          <!-- Classic Screen Saver Group Box -->
           <fieldset class="win95-group">
             <legend>Screen Saver</legend>
             <div class="saver-row">
               <div class="win95-select-wrap">
                 <select id="opt-effect" class="win95-select" aria-label="Screen Saver"></select>
               </div>
-              <button type="button" id="btn-settings" class="win95-btn">Settings...</button>
-              <button type="button" id="btn-preview" class="win95-btn">Preview</button>
+              <button type="button" id="btn-settings" class="win95-btn" data-action="settings">Settings...</button>
+              <button type="button" id="btn-preview" class="win95-btn" data-action="preview">Preview</button>
             </div>
             <div class="wait-row">
               <label for="opt-wait">Wait:</label>
               <div class="win95-spin-wrap">
-                <input id="opt-wait" type="text" inputmode="numeric" class="win95-input win95-wait" maxlength="2" value="15" aria-label="Wait minutes">
+                <input id="opt-wait" type="text" inputmode="numeric" class="win95-input win95-wait" maxlength="2" value="15">
                 <div class="win95-spin-btns">
                   <button type="button" id="btn-wait-up" class="win95-spin-btn spin-up" aria-label="Increase wait minutes"></button>
                   <button type="button" id="btn-wait-down" class="win95-spin-btn spin-down" aria-label="Decrease wait minutes"></button>
@@ -98,19 +114,17 @@
             </div>
           </fieldset>
 
-          <!-- Classic Energy Saving Decorative/Static Note matching Win95 -->
           <fieldset class="win95-group energy-group">
             <legend>Display</legend>
             <div class="energy-row">
               <div class="energy-icon" aria-hidden="true"></div>
               <p class="energy-text">
-                Select a screen saver from the list above, or click <strong>Preview</strong> to run it full screen. Move the mouse or press any key to return.
+                Use <strong>Up / Down</strong> keys to scroll savers, or click <strong>Preview</strong> for full screen.
               </p>
             </div>
           </fieldset>
         </div>
 
-        <!-- Bottom-right OK / Cancel / Apply Buttons -->
         <footer class="win95-footer">
           <button type="button" id="btn-ok" class="win95-btn win95-btn-default">OK</button>
           <button type="button" id="btn-cancel" class="win95-btn">Cancel</button>
@@ -119,9 +133,8 @@
       </div>
     </main>
 
-    <!-- Classic Windows 95 Taskbar -->
     <footer class="taskbar" aria-label="Taskbar">
-      <button type="button" id="btn-start" class="start-btn">
+      <button type="button" id="btn-start" class="start-btn" data-action="about">
         <span class="start-flag" aria-hidden="true"></span>
         <span>Start</span>
       </button>
@@ -135,6 +148,214 @@
         <span id="tray-clock">12:00 AM</span>
       </div>
     </footer>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 2. BERKELEY SYSTEMS AFTER DARK 3.0 (Macintosh System 7, 1994)         -->
+  <!-- ===================================================================== -->
+  <div id="shell-afterdark" class="vintage-shell shell-mac7" hidden>
+    <header class="mac7-menubar" aria-hidden="true">
+      <span class="mac7-apple"></span>
+      <span>File</span>
+      <span>Edit</span>
+      <span>Module</span>
+      <span>Help</span>
+      <span class="mac7-clock" data-clock>12:00 PM</span>
+    </header>
+
+    <div class="mac7-window" role="region" aria-label="After Dark Control Panel">
+      <header class="mac7-titlebar">
+        <span class="mac7-closebox" aria-hidden="true"></span>
+        <span class="mac7-title">After Dark</span>
+      </header>
+      <div class="ad-body">
+        <aside class="ad-sidebar">
+          <div class="ad-brand">
+            <div class="ad-moon" aria-hidden="true"></div>
+            <div>
+              <div class="ad-logo-text">After Dark</div>
+              <div class="ad-ver-text">Control Panel 3.0</div>
+            </div>
+          </div>
+          <div id="list-slot-afterdark" class="list-slot ad-list-wrap"></div>
+        </aside>
+
+        <div class="ad-main">
+          <div class="ad-monitor-frame">
+            <div id="slot-afterdark" class="preview-slot ad-preview-slot"></div>
+          </div>
+          <div class="ad-module-bar">
+            <strong data-meta-title>Flying Toasters</strong>
+            <span data-meta-sys>Berkeley After Dark · 1991</span>
+          </div>
+          <div class="ad-controls">
+            <button type="button" class="mac7-btn mac7-btn-default" data-action="preview">Demo</button>
+            <button type="button" class="mac7-btn" data-action="settings">Setup...</button>
+            <button type="button" class="mac7-btn" data-action="about">About</button>
+            <span class="ad-sleep-note">Sleep: <strong data-meta-wait>15</strong>m</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 3. MAME32 / ARCADE FRONT-END (1998 Emulator Selector)                 -->
+  <!-- ===================================================================== -->
+  <div id="shell-mame" class="vintage-shell shell-mame" hidden>
+    <div class="mame-cabinet" role="region" aria-label="MAME Arcade Selector">
+      <header class="mame-header">
+        <div class="mame-brand">M.A.M.E. <span class="mame-sub">VINTAGE SAVER FRONTEND v0.36</span></div>
+        <div class="mame-count">147 ROMS / MODULES</div>
+      </header>
+      <div class="mame-split">
+        <div class="mame-left">
+          <div class="mame-col-head" aria-hidden="true">
+            <span>Module</span>
+            <span>Sys</span>
+            <span>Year</span>
+          </div>
+          <div id="list-slot-mame" class="list-slot mame-list-wrap"></div>
+        </div>
+        <div class="mame-right">
+          <div class="mame-crt-bezel">
+            <div id="slot-mame" class="preview-slot mame-preview-slot"></div>
+          </div>
+          <dl class="mame-specs">
+            <div><dt>TITLE</dt><dd data-meta-title>3D Maze</dd></div>
+            <div><dt>SYSTEM</dt><dd data-meta-sys>Windows 95 OpenGL 1.1</dd></div>
+            <div><dt>VIDEO</dt><dd data-meta-video>opengl32.dll 15-bit Dither</dd></div>
+            <div><dt>OUTPUT</dt><dd data-meta-render>Original · Nearest</dd></div>
+          </dl>
+          <div class="mame-actions">
+            <button type="button" class="mame-btn mame-btn-play" data-action="preview">LAUNCH (ENTER)</button>
+            <button type="button" class="mame-btn" data-action="settings">VIDEO CFG</button>
+            <button type="button" class="mame-btn" data-action="about">INFO</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 4. MS-DOS NORTON COMMANDER / FRACTINT TUI (VGA 80x25, 1992)           -->
+  <!-- ===================================================================== -->
+  <div id="shell-dos" class="vintage-shell shell-dos" hidden>
+    <div class="dos-screen" role="region" aria-label="MS-DOS Saver Commander">
+      <header class="dos-topbar">
+        <span>C:\SAVERS&gt; SAVERCMD.EXE — VGA 80x25</span>
+        <span data-clock>12:00 PM</span>
+      </header>
+      <div class="dos-panels">
+        <div class="dos-box dos-left-box">
+          <div class="dos-box-title"> C:\SAVERS\*.* (147) </div>
+          <div class="dos-col-head" aria-hidden="true">
+            <span>Name     Ext</span>
+            <span>Description</span>
+          </div>
+          <div id="list-slot-dos" class="list-slot dos-list-wrap"></div>
+        </div>
+        <div class="dos-box dos-right-box">
+          <div class="dos-box-title"> VGA MODE 13H PREVIEW </div>
+          <div class="dos-vga-frame">
+            <div id="slot-dos" class="preview-slot dos-preview-slot"></div>
+          </div>
+          <div class="dos-status">
+            <div>FILE : <span data-meta-dos>PIPES3D .SCR</span></div>
+            <div>ARCH : <span data-meta-sys>MS-DOS 6.22 486DX2</span></div>
+            <div>MODE : <span data-meta-video>VGA Mode 13h 320x200 70Hz</span></div>
+            <div>CONF : <span data-meta-render>Original · Nearest</span></div>
+          </div>
+        </div>
+      </div>
+      <footer class="dos-fkey-bar">
+        <button type="button" class="dos-fkey" data-action="about"><span>1</span>Help</button>
+        <button type="button" class="dos-fkey" data-action="settings"><span>2</span>Setup</button>
+        <button type="button" class="dos-fkey" data-action="preview"><span>3</span>RunFull</button>
+        <button type="button" class="dos-fkey" data-action="toggle-render"><span>4</span>Orig/HD</button>
+        <button type="button" class="dos-fkey" data-action="prev-ui"><span>5</span>PrevUI</button>
+        <button type="button" class="dos-fkey" data-action="next-ui"><span>6</span>NextUI</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 5. UNIX XSCREENSAVER 3.2 (X11 / SGI IRIX Motif Dialog, 1996)          -->
+  <!-- ===================================================================== -->
+  <div id="shell-motif" class="vintage-shell shell-motif" hidden>
+    <div class="motif-wm-frame" role="region" aria-label="XScreenSaver Motif Demo">
+      <header class="motif-titlebar">
+        <span class="motif-sysbtn" aria-hidden="true"></span>
+        <span class="motif-title">XScreenSaver 3.24 — indy.sgi</span>
+        <span class="motif-sysbtn" aria-hidden="true"></span>
+      </header>
+      <div class="motif-menubar" aria-hidden="true">
+        <span>File</span>
+        <span>Options</span>
+        <span class="motif-help-item">Help</span>
+      </div>
+      <div class="motif-body">
+        <div class="motif-left">
+          <div class="motif-label">Hack List (Up/Down):</div>
+          <div id="list-slot-motif" class="list-slot motif-list-wrap"></div>
+        </div>
+        <div class="motif-right">
+          <div class="motif-preview-well">
+            <div id="slot-motif" class="preview-slot motif-preview-slot"></div>
+          </div>
+          <div class="motif-info">
+            <div data-meta-title>Flocking Boids</div>
+            <div class="motif-sub" data-meta-video>X11 8-bit PseudoColor</div>
+            <div class="motif-sub">Blank After: <span data-meta-wait>15</span> min · <span data-meta-render>Original</span></div>
+          </div>
+          <div class="motif-btns">
+            <button type="button" class="motif-btn" data-action="preview">Blank Now</button>
+            <button type="button" class="motif-btn" data-action="settings">Settings...</button>
+            <button type="button" class="motif-btn" data-action="about">About...</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 6. AMIGA WORKBENCH 3.0 SCREENBLANKER (Commodore Intuition, 1993)      -->
+  <!-- ===================================================================== -->
+  <div id="shell-amiga" class="vintage-shell shell-amiga" hidden>
+    <header class="amiga-screenbar" aria-hidden="true">
+      <span>Amiga Workbench release 3.0   1,984,320 graphics mem   7,864,320 other mem</span>
+      <span class="amiga-screendepth"></span>
+    </header>
+    <div class="amiga-window" role="region" aria-label="Amiga ScreenBlanker">
+      <header class="amiga-dragbar">
+        <span class="amiga-close" aria-hidden="true"></span>
+        <span class="amiga-wintitle">Garshneblanker 3.6 (Hotkey: RAmiga+B)</span>
+        <span class="amiga-depth" aria-hidden="true"></span>
+      </header>
+      <div class="amiga-body">
+        <div class="amiga-left">
+          <div id="list-slot-amiga" class="list-slot amiga-list-wrap"></div>
+        </div>
+        <div class="amiga-right">
+          <div class="amiga-1084-bezel">
+            <div id="slot-amiga" class="preview-slot amiga-preview-slot"></div>
+            <div class="amiga-1084-chin" aria-hidden="true">
+              <span>COMMODORE 1084S</span>
+              <span class="amiga-1084-led"></span>
+            </div>
+          </div>
+          <div class="amiga-meta">
+            <strong data-meta-title>Vector Balls</strong>
+            <span data-meta-video>OCS Denise/Copper 50Hz</span>
+          </div>
+          <div class="amiga-gadgets">
+            <button type="button" class="amiga-btn" data-action="preview">Test</button>
+            <button type="button" class="amiga-btn" data-action="settings">Prefs...</button>
+            <button type="button" class="amiga-btn" data-action="about">Info</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Nested Classic Win95 Screen Saver Settings Dialog -->
@@ -153,7 +374,7 @@
             <label for="opt-render">Render:</label>
             <div class="win95-select-wrap">
               <select id="opt-render" class="win95-select">
-                <option value="original" selected>Original (Pixel-Perfect)</option>
+                <option value="original" selected>Original (Vintage)</option>
                 <option value="hd">High Def</option>
               </select>
             </div>
@@ -220,7 +441,7 @@
           <div class="desk-glyph glyph-crt"></div>
           <div>
             <p class="about-name"><strong>Starfield Screen Saver Pack</strong></p>
-            <p class="about-meta">Version 1.5 (1980s–2009 Edition)<br>147 savers, non-IBM/Mac &amp; demoscene</p>
+            <p class="about-meta">Version 1.6 (1982–2009 Edition)<br>147 savers · 6 vintage selector UIs</p>
             <p class="about-meta"><a href="https://starfieldtv.cwmoriarty.com/" rel="noopener">starfieldtv.cwmoriarty.com</a></p>
           </div>
         </div>
@@ -231,13 +452,14 @@
     </div>
   </dialog>
 
-  <!-- Authentic Full-Screen Pitch-Black Screen Saver Preview (no HUD, no buttons, no cursor) -->
+  <!-- Authentic Full-Screen Pitch-Black Screen Saver Preview (Up/Down cycles savers; mouse/Esc exits) -->
   <div id="preview-stage" class="preview-stage" hidden>
     <canvas id="full-gl-canvas" hidden></canvas>
     <canvas id="full-2d-canvas"></canvas>
     <canvas id="full-aa-canvas" class="aa-canvas" hidden></canvas>
   </div>
 
+  <script src="js/vintage-hw.js"></script>
   <script src="js/gl-win95.js"></script>
   <script src="js/aa-shaders.js"></script>
   <script src="js/classics-hd.js"></script>

@@ -205,6 +205,29 @@
   const btnAboutOK = document.getElementById("btn-about-ok");
   const btnAboutClose = document.getElementById("btn-about-close");
 
+  const saverListbox = document.getElementById("saver-listbox");
+  const btnUIPrev = document.getElementById("btn-ui-prev");
+  const btnUINext = document.getElementById("btn-ui-next");
+  const uiTabs = Array.from(document.querySelectorAll("[data-ui-target]"));
+  const clockSpans = Array.from(document.querySelectorAll("[data-clock]"));
+  const metaTitleEls = Array.from(document.querySelectorAll("[data-meta-title]"));
+  const metaSysEls = Array.from(document.querySelectorAll("[data-meta-sys]"));
+  const metaVideoEls = Array.from(document.querySelectorAll("[data-meta-video]"));
+  const metaRenderEls = Array.from(document.querySelectorAll("[data-meta-render]"));
+  const metaDosEls = Array.from(document.querySelectorAll("[data-meta-dos]"));
+  const metaWaitEls = Array.from(document.querySelectorAll("[data-meta-wait]"));
+
+  const UI_THEMES = ["win95", "afterdark", "mame", "dos", "motif", "amiga"];
+  const UI_THEME_SET = new Set(UI_THEMES);
+  const UI_TITLES = {
+    win95: "Display Properties — Starfield",
+    afterdark: "After Dark 3.0 — Starfield",
+    mame: "M.A.M.E. Vintage Savers — Starfield",
+    dos: "SAVERCMD.EXE — Starfield",
+    motif: "XScreenSaver 3.24 — Starfield",
+    amiga: "Garshneblanker 3.6 — Starfield"
+  };
+
   // WebGL engines (mini monitor + full-screen preview)
   const miniGL = window.StarfieldWin95GL ? new window.StarfieldWin95GL(miniGLCanvas) : null;
   const fullGL = window.StarfieldWin95GL ? new window.StarfieldWin95GL(fullGLCanvas) : null;
@@ -214,6 +237,7 @@
   if (AA_IDS.size === 0) AA_IDS.add("none");
 
   const DEFAULTS = {
+    uiTheme: "win95",
     mode: "pipes3d",
     renderMode: "original",
     aaMode: "none",
@@ -231,6 +255,7 @@
       if (raw && typeof raw === "object") s = { ...s, ...raw };
     } catch {}
     const h = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    if (h.has("ui") && UI_THEME_SET.has(h.get("ui"))) s.uiTheme = h.get("ui");
     if (h.has("mode")) {
       const hm = h.get("mode");
       if (hm === "maze3d_hd") { s.mode = "maze3d"; s.renderMode = "hd"; }
@@ -242,6 +267,7 @@
     if (h.has("aa") && AA_IDS.has(h.get("aa"))) s.aaMode = h.get("aa");
     if (h.has("palette") && PALETTES[h.get("palette")]) s.palette = h.get("palette");
     if (s.mode === "maze3d_hd") { s.mode = "maze3d"; s.renderMode = "hd"; }
+    if (!UI_THEME_SET.has(s.uiTheme)) s.uiTheme = "win95";
     if (!MODE_IDS.has(s.mode)) s.mode = "pipes3d";
     if (s.renderMode !== "hd") s.renderMode = "original";
     if (!AA_IDS.has(s.aaMode)) s.aaMode = "none";
@@ -254,6 +280,7 @@
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch {}
     const h = new URLSearchParams();
     h.set("mode", s.mode);
+    if (s.uiTheme && s.uiTheme !== "win95") h.set("ui", s.uiTheme);
     if (s.renderMode === "hd") h.set("render", "hd");
     if (s.aaMode && s.aaMode !== "none") h.set("aa", s.aaMode);
     if (s.palette !== "ega") h.set("palette", s.palette);
@@ -490,30 +517,77 @@
     }
   ];
 
-  // Populate dropdown organized in platform folders with short-code prefixes
+  // Populate dropdown AND shared vintage scrollable listbox organized in platform folders
   const addedModeIds = new Set();
+  const ORDERED_MODE_IDS = [];
+  const listboxRows = new Map();
   const modeById = new Map(ALL_MODES.map((m) => [m.id, m]));
+
+  function appendListboxRow(id, code, title) {
+    if (!saverListbox) return;
+    const hw = window.StarfieldVintageHW;
+    const spec = hw ? hw.getSpec(id, code) : { year: "1995" };
+    const dosName = hw ? hw.toDosName(id) : id.slice(0, 8).toUpperCase();
+    const row = document.createElement("div");
+    row.className = "saver-option";
+    row.id = `saver-row-${id}`;
+    row.setAttribute("role", "option");
+    row.setAttribute("aria-selected", "false");
+    row.dataset.mode = id;
+
+    const sDos = document.createElement("span");
+    sDos.className = "row-dos";
+    sDos.textContent = dosName;
+    const sTitle = document.createElement("span");
+    sTitle.className = "row-title";
+    sTitle.textContent = title;
+    const sCode = document.createElement("span");
+    sCode.className = "row-code";
+    sCode.textContent = code;
+    const sYear = document.createElement("span");
+    sYear.className = "row-year";
+    sYear.textContent = spec.year;
+
+    row.append(sDos, sTitle, sCode, sYear);
+    saverListbox.appendChild(row);
+    listboxRows.set(id, row);
+  }
+
   PLATFORM_FOLDERS.forEach((folder) => {
     const grp = document.createElement("optgroup");
     grp.label = folder.label;
+    let hdrAppended = false;
     folder.ids.forEach((id) => {
       if (!modeById.has(id) || addedModeIds.has(id)) return;
+      if (!hdrAppended && saverListbox) {
+        const hdr = document.createElement("div");
+        hdr.className = "saver-group-hdr";
+        hdr.setAttribute("aria-hidden", "true");
+        hdr.textContent = folder.label;
+        saverListbox.appendChild(hdr);
+        hdrAppended = true;
+      }
       const meta = MODE_META[id];
+      const code = meta ? meta[0] : "90s";
+      const title = meta ? meta[1] : modeById.get(id).label;
       const o = document.createElement("option");
       o.value = id;
-      o.textContent = meta ? `${meta[0]}: ${meta[1]}` : modeById.get(id).label;
+      o.textContent = meta ? `${code}: ${title}` : title;
       grp.appendChild(o);
       addedModeIds.add(id);
+      ORDERED_MODE_IDS.push(id);
+      appendListboxRow(id, code, title);
     });
     if (grp.children.length > 0) optEffect.appendChild(grp);
   });
-  // Safety fallback: include any uncategorized mode so nothing can ever be hidden
   ALL_MODES.forEach((m) => {
     if (addedModeIds.has(m.id)) return;
     const o = document.createElement("option");
     o.value = m.id;
     o.textContent = m.label;
     optEffect.appendChild(o);
+    ORDERED_MODE_IDS.push(m.id);
+    appendListboxRow(m.id, "90s", m.label);
   });
   if (optAA) {
     const aaList = window.StarfieldAA?.MODES || [{ id: "none", label: "Off (Nearest)" }];
@@ -550,7 +624,113 @@
   }
 
   function updateTrayClock() {
-    trayClock.textContent = formatClock();
+    const txt = formatClock();
+    trayClock.textContent = txt;
+    for (const el of clockSpans) el.textContent = txt;
+  }
+
+  function moveNodePreserveState(targetParent, node) {
+    if (!targetParent || !node || node.parentElement === targetParent) return;
+    if ("moveBefore" in Element.prototype) {
+      targetParent.moveBefore(node, null);
+    } else {
+      targetParent.insertBefore(node, null);
+    }
+  }
+
+  let activeSelectedRow = null;
+  function syncListboxSelection(scrollIntoView) {
+    if (!saverListbox) return;
+    const nextRow = listboxRows.get(draft.mode);
+    if (activeSelectedRow && activeSelectedRow !== nextRow) {
+      activeSelectedRow.setAttribute("aria-selected", "false");
+    }
+    if (nextRow) {
+      nextRow.setAttribute("aria-selected", "true");
+      saverListbox.setAttribute("aria-activedescendant", nextRow.id);
+      activeSelectedRow = nextRow;
+      if (scrollIntoView && draft.uiTheme !== "win95") {
+        nextRow.scrollIntoView({ block: "nearest" });
+      }
+    }
+  }
+
+  function updateMetadataReadouts() {
+    const meta = MODE_META[draft.mode];
+    const code = meta ? meta[0] : "90s";
+    const title = meta ? meta[1] : (modeById.get(draft.mode)?.label || draft.mode);
+    const hw = window.StarfieldVintageHW;
+    const spec = hw ? hw.getSpec(draft.mode, code) : { sys: "Vintage PC", year: "1995", video: "VGA" };
+    const dosName = hw ? hw.toDosName(draft.mode) : draft.mode.toUpperCase();
+    const aaLabel = window.StarfieldAA?.MODE_MAP?.[draft.aaMode]?.label || "Nearest";
+    const renderTxt = `${draft.renderMode === "hd" ? "High Def" : "Original"} · ${aaLabel}`;
+
+    for (const el of metaTitleEls) el.textContent = title;
+    for (const el of metaSysEls) el.textContent = `${spec.sys} (${spec.year})`;
+    for (const el of metaVideoEls) el.textContent = spec.video;
+    for (const el of metaRenderEls) el.textContent = renderTxt;
+    for (const el of metaDosEls) el.textContent = dosName;
+    for (const el of metaWaitEls) el.textContent = String(draft.waitMin);
+  }
+
+  function applyUITheme(theme, persist = false) {
+    const nextTheme = UI_THEME_SET.has(theme) ? theme : "win95";
+    draft.uiTheme = nextTheme;
+    applied.uiTheme = nextTheme;
+    document.body.dataset.ui = nextTheme;
+    document.title = UI_TITLES[nextTheme] || UI_TITLES.win95;
+
+    if (nextTheme === "win95" && windowMinimized) {
+      windowMinimized = false;
+      displayWin.hidden = false;
+      taskDisplay.classList.add("is-active");
+    }
+
+    for (const t of UI_THEMES) {
+      const shell = document.getElementById(`shell-${t}`);
+      if (shell) shell.hidden = t !== nextTheme;
+    }
+    for (const btn of uiTabs) {
+      btn.setAttribute("aria-pressed", btn.dataset.uiTarget === nextTheme ? "true" : "false");
+    }
+
+    const previewSlot = document.getElementById(`slot-${nextTheme}`);
+    moveNodePreserveState(previewSlot, miniScreen);
+
+    if (nextTheme !== "win95") {
+      const listSlot = document.getElementById(`list-slot-${nextTheme}`);
+      moveNodePreserveState(listSlot, saverListbox);
+    }
+
+    syncListboxSelection(true);
+    updateMetadataReadouts();
+    resizeCanvases();
+    if (persist) saveSettings(applied);
+  }
+
+  function stepUITheme(delta) {
+    const idx = UI_THEMES.indexOf(draft.uiTheme);
+    const next = UI_THEMES[((idx < 0 ? 0 : idx) + delta + UI_THEMES.length) % UI_THEMES.length];
+    applyUITheme(next, true);
+  }
+
+  function selectMode(modeId, scrollList = true) {
+    if (!MODE_IDS.has(modeId)) return;
+    draft.mode = modeId;
+    if (draft.uiTheme !== "win95" || inPreview) {
+      applied.mode = modeId;
+      saveSettings(applied);
+    }
+    syncControls(scrollList);
+    resizeCanvases();
+    if (!inPreview) resetIdleTimer();
+  }
+
+  function stepSaver(delta) {
+    if (ORDERED_MODE_IDS.length === 0) return;
+    const cur = ORDERED_MODE_IDS.indexOf(draft.mode);
+    const nextIdx = (((cur < 0 ? 0 : cur) + delta) % ORDERED_MODE_IDS.length + ORDERED_MODE_IDS.length) % ORDERED_MODE_IDS.length;
+    selectMode(ORDERED_MODE_IDS[nextIdx], true);
   }
 
   function isDirty() {
@@ -570,7 +750,7 @@
     return Boolean(window.StarfieldAA && window.StarfieldAA.isShaderMode(aaMode));
   }
 
-  function syncControls() {
+  function syncControls(scrollList = false) {
     optEffect.value = draft.mode;
     optWait.value = draft.waitMin;
     if (optRender) optRender.value = draft.renderMode;
@@ -584,6 +764,8 @@
       if (fullAACanvas) fullAACanvas.hidden = true;
     }
     btnApply.disabled = !isDirty();
+    syncListboxSelection(scrollList);
+    updateMetadataReadouts();
   }
 
   const PIXEL_SCALER_AA = new Set(["scale2x", "hq2x", "xbr"]);
@@ -615,10 +797,16 @@
       return { bw: Math.round(w * dpr), bh: Math.round(h * dpr), lw: w, lh: h, dpr, pixelated: false };
     }
 
-    // Global Original (Pixel-Perfect): native era resolution (240p or 480p for OS X)
-    const baseH = mode.startsWith("osx_") ? 480 : 240;
+    // Global Original (Vintage Hardware): authentic platform scanline height (192p/200p/212p/240p/256p/480p)
+    const code = MODE_META[mode]?.[0];
+    const baseH = window.StarfieldVintageHW
+      ? window.StarfieldVintageHW.getSpec(mode, code).scanH
+      : (mode.startsWith("osx_") ? 480 : 240);
     const pixelH = h < baseH ? Math.max(120, Math.round(h)) : baseH;
-    const pixelW = Math.max(160, Math.round(pixelH * (w / Math.max(1, h))));
+    // Authentic 320x200 (+border = 352) non-square CRT pixel stretch for 40-col 200-line systems (C64/DOS/Amiga/ST/PC-98)
+    const minAspect = baseH <= 200 ? 1.76 : 1.333;
+    const effAspect = Math.max(minAspect, w / Math.max(1, h));
+    const pixelW = Math.max(256, Math.round(pixelH * effAspect));
     if (aaMode === "ssaa") {
       // Genuine 2x supersampling over the native grid (capped at 1920px wide)
       const ss = Math.min(2, 1920 / Math.max(1, pixelW));
@@ -701,9 +889,11 @@
   const starBuckets = [[], [], [], []];
   const warpBuckets = [[], [], [], []];
 
-  function draw2D(ctx, w, h, s) {
+  function draw2D(ctx, w, h, s, drawElapsed) {
     const pal = PALETTES[s.palette];
-    const progress = ((elapsed % 1) + 1) % 1;
+    const isHD = s.renderMode === "hd";
+    const el = drawElapsed;
+    const progress = ((el % 1) + 1) % 1;
     const cx = w * 0.5, cy = h * 0.5;
     const sx = w * 0.52, sy = h * 0.52;
     ctx.fillStyle = "#000000";
@@ -775,14 +965,12 @@
         ctx.globalAlpha = horizonAlpha(z);
         ctx.drawImage(sprite, Math.round(px - aw * 0.5), Math.round(py - ah * 0.5), aw, ah);
       };
-      // Far (largest z -> smallest (z0+progress)%1) to near (smallest z -> largest (z0+progress)%1):
       for (let i = split; i < count; i++) drawOne(i);
       for (let i = 0; i < split; i++) drawOne(i);
       ctx.globalAlpha = 1;
     } else if (s.mode === "mystify") {
-      // Authentic Win95 ssmyst.scr: 2 independent 4-vertex bouncing polygons, razor-sharp 1px echoes & smooth hue cycling!
       const polys = DENSITY_POLYS[s.density] || 2;
-      const tNow = elapsed * 2.85;
+      const tNow = el * 2.85;
       const step = 0.062;
       const echoes = w < 320 ? 9 : 12;
       ctx.lineWidth = 1;
@@ -790,7 +978,7 @@
       for (let pIdx = 0; pIdx < polys; pIdx++) {
         const verts = mystifyPolys[pIdx];
         if (s.palette === "ega") {
-          const hue = Math.round((elapsed * 42 + pIdx * 145) % 360);
+          const hue = Math.round((el * 42 + pIdx * 145) % 360);
           ctx.strokeStyle = `hsl(${hue}, 92%, 60%)`;
         } else {
           ctx.strokeStyle = pal.mystify[pIdx % pal.mystify.length].lead;
@@ -808,19 +996,19 @@
         }
         ctx.stroke();
       }
-    } else if (window.StarfieldClassicsHD && window.StarfieldClassicsHD.draw(s.mode, ctx, w, h, elapsed, s.palette, s.renderMode === "hd" || s.aaMode === "bilinear")) {
+    } else if (window.StarfieldClassicsHD && window.StarfieldClassicsHD.draw(s.mode, ctx, w, h, el, s.palette, isHD || s.aaMode === "bilinear")) {
       // Drawn by high-fidelity module
-    } else if (window.StarfieldMSPlus98 && window.StarfieldMSPlus98.draw(s.mode, ctx, w, h, elapsed, s.palette)) {
+    } else if (window.StarfieldMSPlus98 && window.StarfieldMSPlus98.draw(s.mode, ctx, w, h, el, s.palette)) {
       // Drawn by Microsoft Plus! 95 / Plus! 98 / Windows 98 module
-    } else if (window.StarfieldMacOSPPC && window.StarfieldMacOSPPC.draw(s.mode, ctx, w, h, elapsed, s.palette, s.useTime ? formatClockSeconds() : "")) {
+    } else if (window.StarfieldMacOSPPC && window.StarfieldMacOSPPC.draw(s.mode, ctx, w, h, el, s.palette, s.useTime ? formatClockSeconds() : "")) {
       // Drawn by Mac OS X 10.0-10.5 PowerPC module
-    } else if (window.StarfieldThirdParty && window.StarfieldThirdParty.draw(s.mode, ctx, w, h, elapsed, s.palette, s.useTime ? formatClockSeconds() : "")) {
+    } else if (window.StarfieldThirdParty && window.StarfieldThirdParty.draw(s.mode, ctx, w, h, el, s.palette, s.useTime ? formatClockSeconds() : "", isHD)) {
       // Drawn by third-party & non-IBM/Mac vintage module
-    } else if (window.StarfieldDemoscene && window.StarfieldDemoscene.draw(s.mode, ctx, w, h, elapsed)) {
+    } else if (window.StarfieldDemoscene && window.StarfieldDemoscene.draw(s.mode, ctx, w, h, el, isHD)) {
       // Drawn by choreographed demoscene productions module
     } else if (window.StarfieldRetroModes) {
       const clockStr = (s.mode === "bouncingclock" || s.useTime) ? formatClockSeconds() : "";
-      window.StarfieldRetroModes.draw(s.mode, ctx, w, h, elapsed, s.palette, clockStr);
+      window.StarfieldRetroModes.draw(s.mode, ctx, w, h, el, s.palette, clockStr);
     }
   }
 
@@ -832,6 +1020,9 @@
     const textLabel = s.useTime ? formatClockSeconds() : "OpenGL";
     const wantGL = WIN95_GL_IDS.has(s.mode);
     const rawDpr = window.devicePixelRatio || 1;
+    const effElapsed = window.StarfieldVintageHW
+      ? window.StarfieldVintageHW.quantizeElapsed(elapsed, s.mode, MODE_META[s.mode]?.[0], isHD)
+      : elapsed;
 
     if (inPreview) {
       const useGL = wantGL && fullGL && fullGL.isSupported();
@@ -847,9 +1038,9 @@
         resizeGLTarget(fullGL, fullGLCanvas, fullW, fullH, s.mode, s.renderMode, s.aaMode);
       }
       if (useGL) {
-        fullGL.render(s.mode, elapsed, s.palette, textLabel, isHD);
+        fullGL.render(s.mode, effElapsed, s.palette, textLabel, isHD);
       } else {
-        draw2D(full2DCtx, fullDrawW, fullDrawH, s);
+        draw2D(full2DCtx, fullDrawW, fullDrawH, s, effElapsed);
       }
       if (wantAA && fullAA) {
         const src = useGL ? fullGLCanvas : full2DCanvas;
@@ -859,7 +1050,7 @@
       } else if (fullAACanvas && !fullAACanvas.hidden) {
         fullAACanvas.hidden = true;
       }
-    } else if (!windowMinimized) {
+    } else if (!(s.uiTheme === "win95" && windowMinimized)) {
       const useGL = wantGL && miniGL && miniGL.isSupported();
       if (lastMiniGL !== useGL) {
         lastMiniGL = useGL;
@@ -873,9 +1064,9 @@
         resizeGLTarget(miniGL, miniGLCanvas, miniW, miniH, s.mode, s.renderMode, s.aaMode);
       }
       if (useGL) {
-        miniGL.render(s.mode, elapsed, s.palette, textLabel, isHD);
+        miniGL.render(s.mode, effElapsed, s.palette, textLabel, isHD);
       } else if (miniDrawW > 0 && miniDrawH > 0) {
-        draw2D(mini2DCtx, miniDrawW, miniDrawH, s);
+        draw2D(mini2DCtx, miniDrawW, miniDrawH, s, effElapsed);
       }
       if (wantAA && miniAA && miniW > 0 && miniH > 0) {
         const src = useGL ? miniGLCanvas : mini2DCanvas;
@@ -969,11 +1160,88 @@
     if (inPreview && performance.now() - previewEnteredAt > 350) exitPreview();
     else resetIdleTimer(false);
   }, { passive: true });
+  function openSettingsDialog() {
+    if (settingsDialog.open) return;
+    subBackup = { ...draft };
+    syncControls();
+    settingsDialog.showModal();
+  }
+
   window.addEventListener("keydown", (e) => {
+    const modalOpen = settingsDialog.open || aboutDialog.open;
+    const active = document.activeElement;
+    const inTextField = active === optWait;
+
+    // Global Up / Down / PageUp / PageDown scrolling through all 147 screensavers (works in all 6 UIs AND in full-screen Preview!)
+    if (!modalOpen && !inTextField && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        stepSaver(-1);
+        return;
+      }
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        stepSaver(1);
+        return;
+      }
+      if (e.key === "PageUp") {
+        e.preventDefault();
+        stepSaver(-10);
+        return;
+      }
+      if (e.key === "PageDown") {
+        e.preventDefault();
+        stepSaver(10);
+        return;
+      }
+      if (!inPreview && e.key === "Home") {
+        e.preventDefault();
+        selectMode(ORDERED_MODE_IDS[0], true);
+        return;
+      }
+      if (!inPreview && e.key === "End") {
+        e.preventDefault();
+        selectMode(ORDERED_MODE_IDS[ORDERED_MODE_IDS.length - 1], true);
+        return;
+      }
+      // Switch across the 6 vintage selector pages with [ / ] or Left / Right (when not inside a form control)
+      const inFormCtrl = active && (active.tagName === "SELECT" || active.tagName === "INPUT");
+      if (!inPreview && (e.key === "[" || (!inFormCtrl && e.key === "ArrowLeft"))) {
+        e.preventDefault();
+        stepUITheme(-1);
+        return;
+      }
+      if (!inPreview && (e.key === "]" || (!inFormCtrl && e.key === "ArrowRight"))) {
+        e.preventDefault();
+        stepUITheme(1);
+        return;
+      }
+      // MS-DOS Function Keys (F1-F6) & Enter to launch full-screen Preview from listbox
+      if (!inPreview && e.key === "F1") { e.preventDefault(); aboutDialog.showModal(); return; }
+      if (!inPreview && e.key === "F2") { e.preventDefault(); openSettingsDialog(); return; }
+      if (!inPreview && e.key === "F3") { e.preventDefault(); enterPreview(); return; }
+      if (!inPreview && e.key === "F4") {
+        e.preventDefault();
+        draft.renderMode = draft.renderMode === "hd" ? "original" : "hd";
+        applied.renderMode = draft.renderMode;
+        saveSettings(applied);
+        syncControls();
+        resizeCanvases();
+        return;
+      }
+      if (!inPreview && e.key === "F5") { e.preventDefault(); stepUITheme(-1); return; }
+      if (!inPreview && e.key === "F6") { e.preventDefault(); stepUITheme(1); return; }
+      if (!inPreview && e.key === "Enter" && (!active || active === document.body || active === saverListbox)) {
+        e.preventDefault();
+        enterPreview();
+        return;
+      }
+    }
+
     if (inPreview && performance.now() - previewEnteredAt > 350) {
       e.preventDefault();
       exitPreview();
-    } else {
+    } else if (!inPreview) {
       resetIdleTimer(false);
     }
   });
@@ -984,11 +1252,47 @@
 
   // Control wiring
   optEffect.addEventListener("change", () => {
-    draft.mode = optEffect.value;
-    syncControls();
-    resizeCanvases();
-    resetIdleTimer();
+    selectMode(optEffect.value, true);
   });
+
+  if (saverListbox) {
+    saverListbox.addEventListener("click", (e) => {
+      const row = e.target.closest(".saver-option");
+      if (row && row.dataset.mode) selectMode(row.dataset.mode, false);
+    });
+    saverListbox.addEventListener("dblclick", (e) => {
+      const row = e.target.closest(".saver-option");
+      if (row && row.dataset.mode) {
+        selectMode(row.dataset.mode, false);
+        enterPreview();
+      }
+    });
+  }
+
+  for (const btn of uiTabs) {
+    btn.addEventListener("click", () => applyUITheme(btn.dataset.uiTarget, true));
+  }
+  if (btnUIPrev) btnUIPrev.addEventListener("click", () => stepUITheme(-1));
+  if (btnUINext) btnUINext.addEventListener("click", () => stepUITheme(1));
+
+  document.addEventListener("click", (e) => {
+    const actBtn = e.target.closest("[data-action]");
+    if (!actBtn) return;
+    const act = actBtn.dataset.action;
+    if (act === "preview") { e.stopPropagation(); enterPreview(); }
+    else if (act === "settings") { openSettingsDialog(); }
+    else if (act === "about") { if (!aboutDialog.open) aboutDialog.showModal(); }
+    else if (act === "prev-ui") { stepUITheme(-1); }
+    else if (act === "next-ui") { stepUITheme(1); }
+    else if (act === "toggle-render") {
+      draft.renderMode = draft.renderMode === "hd" ? "original" : "hd";
+      applied.renderMode = draft.renderMode;
+      saveSettings(applied);
+      syncControls();
+      resizeCanvases();
+    }
+  });
+
   const clampWait = (v) => Math.max(1, Math.min(99, parseInt(v, 10) || 15));
   optWait.addEventListener("change", () => {
     draft.waitMin = clampWait(optWait.value);
@@ -1010,11 +1314,6 @@
     });
   }
 
-  btnPreview.addEventListener("click", (e) => {
-    e.stopPropagation();
-    enterPreview();
-  });
-
   const applySubDraftLive = () => {
     const prevRender = draft.renderMode;
     const prevAA = draft.aaMode;
@@ -1034,14 +1333,14 @@
   optSpeed.addEventListener("input", applySubDraftLive);
   optUseTime.addEventListener("change", applySubDraftLive);
 
-  btnSettings.addEventListener("click", () => {
-    subBackup = { ...draft };
-    syncControls();
-    settingsDialog.showModal();
-  });
   btnSettingsOK.addEventListener("click", () => {
     applySubDraftLive();
     subBackup = null;
+    if (draft.uiTheme !== "win95") {
+      applied = { ...draft };
+      saveSettings(applied);
+      syncControls();
+    }
     settingsDialog.close();
   });
   const cancelSettings = () => {
@@ -1094,14 +1393,14 @@
     else minimizeWindow();
   });
   iconDisplay.addEventListener("click", restoreWindow);
-  btnStart.addEventListener("click", () => aboutDialog.showModal());
 
   window.addEventListener("resize", resizeCanvases, { passive: true });
   window.addEventListener("hashchange", () => {
     const next = loadSettings();
     draft = { ...next };
     applied = { ...next };
-    syncControls();
+    applyUITheme(draft.uiTheme, false);
+    syncControls(true);
     resizeCanvases();
   });
   document.addEventListener("visibilitychange", () => {
@@ -1114,7 +1413,8 @@
 
   updateTrayClock();
   window.setInterval(updateTrayClock, 15000);
-  syncControls();
+  applyUITheme(draft.uiTheme, false);
+  syncControls(true);
   resizeCanvases();
   resetIdleTimer();
   startLoop();
