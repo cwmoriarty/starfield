@@ -324,6 +324,12 @@ html, body {
   display: none;
 }
 
+canvas.pixelated {
+  image-rendering: -moz-crisp-edges;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+
 .monitor-chin {
   display: flex;
   align-items: center;

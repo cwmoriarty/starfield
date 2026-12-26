@@ -177,6 +177,8 @@
     uniform float uUseTex;
     uniform sampler2D uTex;
     uniform float uUnlitTex;
+    uniform float uFogDensity;
+    uniform vec3 uFogColor;
     uniform vec3 uPalTint;
     uniform float uMono;
     uniform float uChrome;
@@ -220,6 +222,11 @@
       if (uMono > 0.5) {
         float lum = dot(lit, vec3(0.299, 0.587, 0.114));
         lit = uPalTint * min(1.15, lum * 1.15);
+      }
+      if (uFogDensity > 0.0) {
+        float d = length(uCamPos - vWorldPos);
+        float fog = exp(-d * d * uFogDensity * uFogDensity);
+        lit = mix(uFogColor, lit, clamp(fog, 0.0, 1.0));
       }
       gl_FragColor = vec4(lit, uAlpha * texel.a);
     }
@@ -478,8 +485,8 @@
     };
   }
 
-  // -------- Authentic Procedural Win95 ssmaze.scr & ss3dfo.scr Textures --------
-  function makeTexture(gl, size, drawFn, clamp = false) {
+  // -------- Authentic Procedural Win95 ssmaze.scr & HD Textures --------
+  function makeTexture(gl, size, drawFn, clamp = false, nearest = false, aniso = null) {
     const c = document.createElement("canvas");
     c.width = size; c.height = size;
     const ctx = c.getContext("2d");
@@ -489,16 +496,26 @@
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, clamp ? gl.CLAMP_TO_EDGE : gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, clamp ? gl.CLAMP_TO_EDGE : gl.REPEAT);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, clamp ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    if (!clamp) gl.generateMipmap(gl.TEXTURE_2D);
+    if (nearest) {
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    } else {
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, clamp ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      if (!clamp) {
+        gl.generateMipmap(gl.TEXTURE_2D);
+        if (aniso && aniso.ext) {
+          gl.texParameterf(gl.TEXTURE_2D, aniso.ext.TEXTURE_MAX_ANISOTROPY_EXT, aniso.max);
+        }
+      }
+    }
     return tex;
   }
 
   function buildMazeTextures(gl) {
-    // 1. Authentic Win95 brick.bmp: bright terracotta red-orange bricks + LIGHT GREY cement mortar!
-    const brick = makeTexture(gl, 128, (ctx, S) => {
-      ctx.fillStyle = "#c4beb2"; // signature Win95 light cement mortar
+    // Authentic Win95 64x64 pixel-perfect NEAREST textures (zero blur, crisp chunky texels)
+    const brick = makeTexture(gl, 64, (ctx, S) => {
+      ctx.fillStyle = "#c0bbb0";
       ctx.fillRect(0, 0, S, S);
       const r = rng(199501);
       const rows = 8, cols = 4, bh = S / rows, bw = S / cols;
@@ -506,147 +523,290 @@
         const off = (row % 2) * (bw * 0.5);
         for (let col = -1; col <= cols; col++) {
           const v = r();
-          const cr = Math.round(168 + v * 46);
-          const cg = Math.round(44 + v * 28);
-          const cb = Math.round(28 + v * 18);
-          const x = Math.round(col * bw + off) + 2, y = Math.round(row * bh) + 2;
-          const w = Math.round(bw) - 3, h = Math.round(bh) - 3;
+          const cr = Math.round(166 + v * 48);
+          const cg = Math.round(42 + v * 28);
+          const cb = Math.round(26 + v * 18);
+          const x = Math.round(col * bw + off) + 1, y = Math.round(row * bh) + 1;
+          const w = Math.round(bw) - 2, h = Math.round(bh) - 2;
           ctx.fillStyle = `rgb(${cr},${cg},${cb})`;
           ctx.fillRect(x, y, w, h);
-          // Top/left dark mortar recess + subtle brick highlight
-          ctx.fillStyle = "rgba(70,35,25,0.42)";
+          ctx.fillStyle = "rgba(255,180,140,0.22)";
           ctx.fillRect(x, y, w, 1);
-          ctx.fillRect(x, y, 1, h);
-          ctx.fillStyle = "rgba(255,190,150,0.22)";
-          ctx.fillRect(x + 1, y + 1, w - 2, 1);
-          for (let g = 0; g < 10; g++) {
-            ctx.fillStyle = r() > 0.45 ? "rgba(80,15,8,0.25)" : "rgba(245,155,115,0.18)";
-            ctx.fillRect(x + Math.floor(r() * (w - 2)), y + Math.floor(r() * (h - 2)), 2, 1);
+          for (let g = 0; g < 6; g++) {
+            ctx.fillStyle = r() > 0.45 ? "rgba(70,12,6,0.32)" : "rgba(240,145,105,0.22)";
+            ctx.fillRect(x + Math.floor(r() * w), y + Math.floor(r() * h), 1, 1);
           }
         }
       }
-    });
+    }, false, true);
 
-    // 2. Authentic Win95 wood.bmp: warm golden-oak plank parquet floor!
-    const floor = makeTexture(gl, 128, (ctx, S) => {
+    const floor = makeTexture(gl, 64, (ctx, S) => {
       ctx.fillStyle = "#a26d35";
       ctx.fillRect(0, 0, S, S);
       const r = rng(199502);
       const planks = 6, pw = S / planks;
       for (let p = 0; p < planks; p++) {
         const x0 = Math.round(p * pw);
-        const shade = (p % 2 === 0 ? 4 : -6) + Math.round((r() - 0.5) * 14);
-        ctx.fillStyle = `rgb(${168 + shade},${114 + Math.round(shade*0.7)},${56 + Math.round(shade*0.4)})`;
+        const shade = (p % 2 === 0 ? 6 : -6) + Math.round((r() - 0.5) * 14);
+        ctx.fillStyle = `rgb(${168 + shade},${112 + Math.round(shade * 0.7)},${52 + Math.round(shade * 0.4)})`;
         ctx.fillRect(x0, 0, Math.ceil(pw), S);
-        // Wood grain streaks
         for (let y = 0; y < S; y++) {
-          const gr = Math.sin(y * 0.24 + p * 2.1) * 10 + Math.sin(y * 0.08 + p) * 7;
-          ctx.fillStyle = gr > 0 ? `rgba(218,162,92,${(gr/42).toFixed(2)})` : `rgba(110,64,22,${(-gr/38).toFixed(2)})`;
-          ctx.fillRect(x0 + 1, y, Math.ceil(pw) - 2, 1);
+          const gr = Math.sin(y * 0.45 + p * 2.1) * 12;
+          ctx.fillStyle = gr > 0 ? "rgba(220,165,92,0.25)" : "rgba(105,58,18,0.28)";
+          ctx.fillRect(x0 + 1, y, Math.max(1, Math.ceil(pw) - 2), 1);
         }
-        // Dark plank seam + cross joint
-        ctx.fillStyle = "#5e3a16";
+        ctx.fillStyle = "#5a3412";
         ctx.fillRect(x0, 0, 1, S);
-        const jointY = ((p * 47 + 23) % S);
-        ctx.fillRect(x0, jointY, Math.ceil(pw), 1);
+        ctx.fillRect(x0, ((p * 23 + 11) % S), Math.ceil(pw), 1);
       }
-    });
+    }, false, true);
 
-    // 3. Authentic Win95 acoustic mineral tile / stippled grey ceiling
-    const ceiling = makeTexture(gl, 128, (ctx, S) => {
+    const ceiling = makeTexture(gl, 64, (ctx, S) => {
       ctx.fillStyle = "#b4b6ba";
       ctx.fillRect(0, 0, S, S);
       const r = rng(199503);
-      for (let i = 0; i < 1100; i++) {
-        ctx.fillStyle = r() > 0.35 ? "rgba(72,74,78,0.45)" : "rgba(245,245,250,0.5)";
-        ctx.fillRect(Math.floor(r() * S), Math.floor(r() * S), 1 + (r() > 0.8 ? 1 : 0), 1);
+      for (let i = 0; i < 380; i++) {
+        ctx.fillStyle = r() > 0.35 ? "rgba(68,70,74,0.48)" : "rgba(248,248,252,0.52)";
+        ctx.fillRect(Math.floor(r() * S), Math.floor(r() * S), 1, 1);
       }
-      ctx.strokeStyle = "#7c7e84";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(1, 1, S - 2, S - 2);
-      ctx.beginPath();
-      ctx.moveTo(S / 2, 0); ctx.lineTo(S / 2, S);
-      ctx.moveTo(0, S / 2); ctx.lineTo(S, S / 2);
-      ctx.stroke();
-    });
+      ctx.fillStyle = "#787a80";
+      ctx.fillRect(0, 0, S, 1); ctx.fillRect(0, 0, 1, S);
+      ctx.fillRect(0, S / 2, S, 1); ctx.fillRect(S / 2, 0, 1, S);
+    }, false, true);
 
-    // 4. OpenGL / Mandelbrot wall poster panel (classic ssmaze.scr wall picture!)
-    const poster = makeTexture(gl, 128, (ctx, S) => {
-      // Brick backing around framed Mandelbrot fractal poster
-      ctx.fillStyle = "#c4beb2"; ctx.fillRect(0, 0, S, S);
-      ctx.fillStyle = "#b83a24";
-      for (let y = 0; y < S; y += 16) ctx.fillRect(0, y + 2, S, 13);
-      // Gold/wood frame
-      ctx.fillStyle = "#3a2210"; ctx.fillRect(16, 18, S - 32, S - 36);
-      ctx.fillStyle = "#c89b3c"; ctx.fillRect(19, 21, S - 38, S - 42);
-      // Actual Mandelbrot render inside poster!
-      const px0 = 23, py0 = 25, pw = S - 46, ph = S - 50;
+    const poster = makeTexture(gl, 64, (ctx, S) => {
+      ctx.fillStyle = "#c0bbb0"; ctx.fillRect(0, 0, S, S);
+      ctx.fillStyle = "#b63822";
+      for (let y = 0; y < S; y += 8) ctx.fillRect(0, y + 1, S, 6);
+      ctx.fillStyle = "#3a2210"; ctx.fillRect(8, 9, S - 16, S - 18);
+      ctx.fillStyle = "#c89b3c"; ctx.fillRect(10, 11, S - 20, S - 22);
+      const px0 = 12, py0 = 13, pw = S - 24, ph = S - 26;
       const img = ctx.createImageData(pw, ph);
       for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) {
         const cr = -0.65 + (x / pw - 0.5) * 2.5, ci = (y / ph - 0.5) * 2.2;
         let zx = 0, zy = 0, it = 0;
-        while (zx*zx + zy*zy < 4 && it < 24) { const t = zx*zx - zy*zy + cr; zy = 2*zx*zy + ci; zx = t; it++; }
+        while (zx * zx + zy * zy < 4 && it < 20) { const t = zx * zx - zy * zy + cr; zy = 2 * zx * zy + ci; zx = t; it++; }
         const p = (y * pw + x) * 4;
-        if (it >= 24) { img.data[p] = 8; img.data[p+1] = 4; img.data[p+2] = 24; }
-        else {
-          img.data[p] = (it * 29) & 255;
-          img.data[p+1] = (40 + it * 17) & 255;
-          img.data[p+2] = (140 + it * 37) & 255;
-        }
-        img.data[p+3] = 255;
+        if (it >= 20) { img.data[p] = 8; img.data[p + 1] = 4; img.data[p + 2] = 24; }
+        else { img.data[p] = (it * 31) & 255; img.data[p + 1] = (40 + it * 19) & 255; img.data[p + 2] = (140 + it * 37) & 255; }
+        img.data[p + 3] = 255;
       }
       ctx.putImageData(img, px0, py0);
-    });
+    }, false, true);
 
-    // 5. Floating "START" banner sprite (transparent cutout)
-    const startTex = makeTexture(gl, 128, (ctx, S) => {
+    const startTex = makeTexture(gl, 64, (ctx, S) => {
       ctx.clearRect(0, 0, S, S);
       ctx.fillStyle = "#18246c";
-      ctx.fillRect(10, 34, S - 20, 52);
+      ctx.fillRect(5, 17, S - 10, 26);
       ctx.strokeStyle = "#ffcc22";
-      ctx.lineWidth = 4;
-      ctx.strokeRect(12, 36, S - 24, 48);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(6, 18, S - 12, 24);
       ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 26px Arial, sans-serif";
+      ctx.font = "bold 13px Arial, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("START", S / 2, 61);
-    }, true);
+      ctx.fillText("START", S / 2, 31);
+    }, true, true);
 
-    // 6. Classic ssmaze.scr yellow Happy Face goal sprite
-    const smileyTex = makeTexture(gl, 128, (ctx, S) => {
+    const smileyTex = makeTexture(gl, 64, (ctx, S) => {
       ctx.clearRect(0, 0, S, S);
       ctx.fillStyle = "#ffd41c";
-      ctx.beginPath(); ctx.arc(S/2, S/2, 48, 0, Math.PI * 2); ctx.fill();
-      ctx.lineWidth = 4; ctx.strokeStyle = "#000000"; ctx.stroke();
+      ctx.beginPath(); ctx.arc(S / 2, S / 2, 24, 0, Math.PI * 2); ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = "#000000"; ctx.stroke();
       ctx.fillStyle = "#000000";
-      ctx.beginPath(); ctx.arc(S/2 - 16, S/2 - 12, 6.5, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(S/2 + 16, S/2 - 12, 6.5, 0, Math.PI * 2); ctx.fill();
-      ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.arc(S/2, S/2 + 2, 26, 0.22, Math.PI - 0.22); ctx.stroke();
-    }, true);
+      ctx.fillRect(22, 23, 4, 4); ctx.fillRect(38, 23, 4, 4);
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(S / 2, S / 2 + 1, 13, 0.25, Math.PI - 0.25); ctx.stroke();
+    }, true, true);
 
-    // 7. Classic ssmaze.scr scurrying grey Rat sprite
-    const ratTex = makeTexture(gl, 128, (ctx, S) => {
+    const ratTex = makeTexture(gl, 64, (ctx, S) => {
       ctx.clearRect(0, 0, S, S);
-      // Pink tail
-      ctx.strokeStyle = "#d68a8e"; ctx.lineWidth = 5; ctx.lineCap = "round";
-      ctx.beginPath(); ctx.moveTo(18, 98); ctx.quadraticCurveTo(4, 86, 12, 74); ctx.stroke();
-      // Grey furry body + head + ears
+      ctx.strokeStyle = "#d68a8e"; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(9, 49); ctx.quadraticCurveTo(2, 43, 6, 37); ctx.stroke();
       ctx.fillStyle = "#76787e";
-      ctx.beginPath(); ctx.ellipse(58, 94, 30, 17, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(92, 90, 16, 12, 0.15, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(29, 47, 15, 8.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(46, 45, 8, 6, 0.15, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#5c5e64";
-      ctx.beginPath(); ctx.arc(84, 76, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(42, 38, 4, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#d68a8e";
-      ctx.beginPath(); ctx.arc(84, 76, 4.5, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(108, 91, 3.2, 0, Math.PI * 2); ctx.fill();
-      // Little feet + bright dark eye
-      ctx.fillStyle = "#c8868a";
-      ctx.fillRect(38, 108, 10, 5); ctx.fillRect(74, 108, 10, 5);
+      ctx.beginPath(); ctx.arc(42, 38, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(19, 54, 5, 2.5); ctx.fillRect(37, 54, 5, 2.5);
+      ctx.fillStyle = "#111"; ctx.fillRect(48, 43, 2, 2);
+    }, true, true);
+
+    return { brick, floor, ceiling, poster, startTex, smileyTex, ratTex };
+  }
+
+  function buildMazeTexturesHD(gl) {
+    // High-definition 512x512 mipmapped + anisotropic filtered textures for 3D Maze (HD)!
+    const ext = gl.getExtension ? (gl.getExtension("EXT_texture_filter_anisotropic") || gl.getExtension("WEBKIT_EXT_texture_filter_anisotropic")) : null;
+    const max = ext && gl.getParameter ? Math.min(8, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4) : 1;
+    const aniso = ext ? { ext, max } : null;
+
+    const brick = makeTexture(gl, 512, (ctx, S) => {
+      ctx.fillStyle = "#b8b0a3";
+      ctx.fillRect(0, 0, S, S);
+      const r = rng(199801);
+      // Fine mortar sand speckle
+      for (let i = 0; i < 6000; i++) {
+        ctx.fillStyle = r() > 0.5 ? "rgba(65,58,48,0.22)" : "rgba(245,240,232,0.24)";
+        ctx.fillRect(r() * S, r() * S, 2, 2);
+      }
+      const rows = 8, cols = 4, bh = S / rows, bw = S / cols;
+      for (let row = 0; row < rows; row++) {
+        const off = (row % 2) * (bw * 0.5);
+        for (let col = -1; col <= cols; col++) {
+          const v = r();
+          const cr = Math.round(142 + v * 68);
+          const cg = Math.round(38 + v * 34);
+          const cb = Math.round(24 + v * 22);
+          const x = Math.round(col * bw + off) + 5, y = Math.round(row * bh) + 5;
+          const w = Math.round(bw) - 10, h = Math.round(bh) - 10;
+          // Recessed mortar contact shadow
+          ctx.fillStyle = "rgba(38,22,16,0.45)";
+          ctx.fillRect(x - 1, y + 2, w + 3, h + 1);
+          const bg = ctx.createLinearGradient(x, y, x, y + h);
+          bg.addColorStop(0, `rgb(${Math.min(255, cr + 20)},${Math.min(255, cg + 16)},${Math.min(255, cb + 14)})`);
+          bg.addColorStop(1, `rgb(${Math.max(0, cr - 22)},${Math.max(0, cg - 14)},${Math.max(0, cb - 10)})`);
+          ctx.fillStyle = bg;
+          ctx.fillRect(x, y, w, h);
+          ctx.fillStyle = "rgba(255,210,180,0.20)";
+          ctx.fillRect(x + 2, y + 2, w - 4, 3);
+          ctx.fillStyle = "rgba(25,8,4,0.28)";
+          ctx.fillRect(x + 2, y + h - 5, w - 4, 3);
+          for (let g = 0; g < 65; g++) {
+            ctx.fillStyle = r() > 0.45 ? "rgba(60,10,5,0.20)" : "rgba(255,190,150,0.14)";
+            ctx.fillRect(x + r() * (w - 4), y + r() * (h - 4), 2 + r() * 5, 1 + r() * 2);
+          }
+        }
+      }
+    }, false, false, aniso);
+
+    const floor = makeTexture(gl, 512, (ctx, S) => {
+      ctx.fillStyle = "#8a5a28";
+      ctx.fillRect(0, 0, S, S);
+      const r = rng(199802);
+      const planks = 6, pw = S / planks;
+      for (let p = 0; p < planks; p++) {
+        const x0 = Math.round(p * pw);
+        const w = Math.ceil(pw);
+        const shade = (p % 2 === 0 ? 10 : -8) + Math.round((r() - 0.5) * 18);
+        const baseR = 166 + shade, baseG = 112 + Math.round(shade * 0.7), baseB = 56 + Math.round(shade * 0.4);
+        ctx.fillStyle = `rgb(${baseR},${baseG},${baseB})`;
+        ctx.fillRect(x0, 0, w, S);
+        for (let y = 0; y < S; y++) {
+          const gr = Math.sin(y * 0.065 + p * 2.1) * 12 + Math.sin(y * 0.21 + p * 0.7) * 6;
+          ctx.fillStyle = gr > 0 ? `rgba(232,178,108,${(gr / 48).toFixed(2)})` : `rgba(88,48,14,${(-gr / 44).toFixed(2)})`;
+          ctx.fillRect(x0 + 2, y, w - 4, 1);
+        }
+        // Subtle cathedral oak grain ring & bevel seam
+        ctx.strokeStyle = "rgba(74,38,10,0.22)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(x0 + w * 0.5, (p * 113 + 90) % S, w * 0.22, 68, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = "#4c2c10";
+        ctx.fillRect(x0, 0, 2, S);
+        ctx.fillStyle = "rgba(255,220,175,0.16)";
+        ctx.fillRect(x0 + 2, 0, 2, S);
+        const jointY = ((p * 179 + 64) % S);
+        ctx.fillStyle = "#4c2c10";
+        ctx.fillRect(x0, jointY, w, 2);
+      }
+    }, false, false, aniso);
+
+    const ceiling = makeTexture(gl, 512, (ctx, S) => {
+      ctx.fillStyle = "#b8bcc2";
+      ctx.fillRect(0, 0, S, S);
+      const r = rng(199803);
+      for (let i = 0; i < 8500; i++) {
+        ctx.fillStyle = r() > 0.38 ? "rgba(70,74,80,0.28)" : "rgba(250,252,255,0.34)";
+        ctx.fillRect(r() * S, r() * S, 2 + (r() > 0.85 ? 2 : 0), 2);
+      }
+      // Suspended T-bar grid
+      ctx.fillStyle = "#6c7078";
+      ctx.fillRect(0, 0, S, 8); ctx.fillRect(0, 0, 8, S);
+      ctx.fillRect(0, S / 2 - 4, S, 8); ctx.fillRect(S / 2 - 4, 0, 8, S);
+      ctx.fillStyle = "rgba(255,255,255,0.45)";
+      ctx.fillRect(8, 8, S / 2 - 12, 3);
+      ctx.fillRect(S / 2 + 4, 8, S / 2 - 8, 3);
+      // Recessed warm fluorescent panel in quadrant
+      ctx.fillStyle = "#828890";
+      ctx.fillRect(S / 2 + 28, 28, S / 2 - 56, S / 2 - 56);
+      const lg = ctx.createRadialGradient(S * 0.75, S * 0.25, 16, S * 0.75, S * 0.25, 120);
+      lg.addColorStop(0, "#ffffff"); lg.addColorStop(0.7, "#eef4ff"); lg.addColorStop(1, "#c8d6e6");
+      ctx.fillStyle = lg;
+      ctx.fillRect(S / 2 + 38, 38, S / 2 - 76, S / 2 - 76);
+    }, false, false, aniso);
+
+    const poster = makeTexture(gl, 512, (ctx, S) => {
+      ctx.fillStyle = "#b8b0a3"; ctx.fillRect(0, 0, S, S);
+      ctx.fillStyle = "#a83420";
+      for (let y = 0; y < S; y += 64) ctx.fillRect(0, y + 5, S, 54);
+      // Shadow + ornate wood/gold frame
+      ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.fillRect(72, 82, S - 128, S - 144);
+      ctx.fillStyle = "#3a2210"; ctx.fillRect(64, 72, S - 128, S - 144);
+      ctx.fillStyle = "#d8ad48"; ctx.fillRect(76, 84, S - 152, S - 168);
+      const px0 = 90, py0 = 98, pw = S - 180, ph = S - 196;
+      const img = ctx.createImageData(pw, ph);
+      for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) {
+        const cr = -0.68 + (x / pw - 0.5) * 2.45, ci = (y / ph - 0.5) * 2.1;
+        let zx = 0, zy = 0, it = 0;
+        while (zx * zx + zy * zy < 16 && it < 48) { const t = zx * zx - zy * zy + cr; zy = 2 * zx * zy + ci; zx = t; it++; }
+        const p = (y * pw + x) * 4;
+        if (it >= 48) { img.data[p] = 6; img.data[p + 1] = 4; img.data[p + 2] = 18; }
+        else {
+          const s = it + 1 - Math.log(Math.log(Math.hypot(zx, zy))) / Math.log(2);
+          img.data[p] = Math.round(128 + 127 * Math.sin(s * 0.34));
+          img.data[p + 1] = Math.round(128 + 127 * Math.sin(s * 0.34 + 2.1));
+          img.data[p + 2] = Math.round(128 + 127 * Math.sin(s * 0.34 + 4.2));
+        }
+        img.data[p + 3] = 255;
+      }
+      ctx.putImageData(img, px0, py0);
+    }, false, false, aniso);
+
+    const startTex = makeTexture(gl, 256, (ctx, S) => {
+      ctx.clearRect(0, 0, S, S);
+      const bg = ctx.createLinearGradient(0, 68, 0, 172);
+      bg.addColorStop(0, "#243b94"); bg.addColorStop(1, "#0f1c4c");
+      ctx.fillStyle = bg; ctx.fillRect(20, 68, S - 40, 104);
+      ctx.strokeStyle = "#ffd848"; ctx.lineWidth = 8; ctx.strokeRect(24, 72, S - 48, 96);
+      ctx.fillStyle = "#ffffff"; ctx.font = "bold 52px Arial, sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("START", S / 2, 122);
+    }, true, false);
+
+    const smileyTex = makeTexture(gl, 256, (ctx, S) => {
+      ctx.clearRect(0, 0, S, S);
+      const g = ctx.createRadialGradient(S * 0.42, S * 0.38, 12, S / 2, S / 2, 98);
+      g.addColorStop(0, "#fff280"); g.addColorStop(0.7, "#ffcf14"); g.addColorStop(1, "#d99200");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(S / 2, S / 2, 96, 0, Math.PI * 2); ctx.fill();
+      ctx.lineWidth = 8; ctx.strokeStyle = "#221a00"; ctx.stroke();
       ctx.fillStyle = "#111";
-      ctx.beginPath(); ctx.arc(97, 87, 2.6, 0, Math.PI * 2); ctx.fill();
-    }, true);
+      ctx.beginPath(); ctx.ellipse(S / 2 - 32, S / 2 - 22, 11, 15, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(S / 2 + 32, S / 2 - 22, 11, 15, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.lineWidth = 10; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.arc(S / 2, S / 2 + 4, 52, 0.24, Math.PI - 0.24); ctx.stroke();
+    }, true, false);
+
+    const ratTex = makeTexture(gl, 256, (ctx, S) => {
+      ctx.clearRect(0, 0, S, S);
+      ctx.strokeStyle = "#d99498"; ctx.lineWidth = 9; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(36, 196); ctx.quadraticCurveTo(8, 172, 24, 148); ctx.stroke();
+      const bg = ctx.createRadialGradient(110, 178, 10, 116, 188, 66);
+      bg.addColorStop(0, "#9ea2aa"); bg.addColorStop(1, "#4e5058");
+      ctx.fillStyle = bg;
+      ctx.beginPath(); ctx.ellipse(116, 188, 60, 34, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(184, 180, 32, 24, 0.15, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#5c5e64"; ctx.beginPath(); ctx.arc(168, 152, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#dfa0a4"; ctx.beginPath(); ctx.arc(168, 152, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(216, 182, 6.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#d28c90";
+      ctx.fillRect(76, 216, 20, 10); ctx.fillRect(148, 216, 20, 10);
+      ctx.fillStyle = "#0a0a0a"; ctx.beginPath(); ctx.arc(194, 174, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(196, 172, 2, 0, Math.PI * 2); ctx.fill();
+    }, true, false);
 
     return { brick, floor, ceiling, poster, startTex, smileyTex, ratTex };
   }
@@ -1199,6 +1359,7 @@
         uShininess: getU("uShininess"), uSpecStrength: getU("uSpecStrength"),
         uAmbient: getU("uAmbient"), uUseVertColor: getU("uUseVertColor"),
         uUseTex: getU("uUseTex"), uTex: getU("uTex"), uUnlitTex: getU("uUnlitTex"),
+        uFogDensity: getU("uFogDensity"), uFogColor: getU("uFogColor"),
         uPalTint: getU("uPalTint"), uMono: getU("uMono"),
         uChrome: getU("uChrome"), uAlpha: getU("uAlpha")
       };
@@ -1212,6 +1373,7 @@
       this.spriteQuad = makeMesh(gl, buildQuadSprite());
       this.flower = buildFlowerBoxStatic(gl, 16);
       this.tex = buildMazeTextures(gl);
+      this.texHD = null;
       this.maze = buildMazeWorld(gl);
 
       this.pipeSeedIdx = 0;
@@ -1270,13 +1432,17 @@
       gl.uniform3fv(this.loc.uPalTint, pal.tint);
       gl.uniform1f(this.loc.uMono, pal.mono);
       gl.uniform1f(this.loc.uUnlitTex, 0.0);
+      gl.uniform1f(this.loc.uFogDensity, 0.0);
+      gl.uniform3f(this.loc.uFogColor, 0, 0, 0);
       gl.enable(gl.DEPTH_TEST);
 
-      m4.perspectiveInto(this.projMat, mode === "maze3d" ? 1.12 : 0.76, this.aspect || 1.333, 0.08, 80);
+      const isMaze = mode === "maze3d" || mode === "maze3d_hd";
+      m4.perspectiveInto(this.projMat, isMaze ? 1.12 : 0.76, this.aspect || 1.333, 0.08, 80);
       gl.uniformMatrix4fv(this.loc.uProj, false, this.projMat);
 
       if (mode === "pipes3d") this.renderPipes(t, pal);
-      else if (mode === "maze3d") this.renderMaze(t, pal);
+      else if (mode === "maze3d") this.renderMaze(t, pal, false);
+      else if (mode === "maze3d_hd") this.renderMaze(t, pal, true);
       else if (mode === "flowerbox3d") this.renderFlowerBox(t, pal);
       else if (mode === "flyingobjects3d") this.renderFlyingObjects(t, pal);
       else if (mode === "text3d") this.renderText3D(t, pal, clockText || "OpenGL");
@@ -1386,10 +1552,14 @@
       }
     }
 
-    // 2. Authentic Win95 ssmaze.scr: Discrete center-line walk, crisp 90/180 stationary turns, zero fog, zero head-bob, light-mortar brick, oak floor, rats & polyhedron gravity flips!
-    renderMaze(t, pal) {
+    // 2. Dual-mode 3D Maze:
+    //    - isHD=false (`maze3d`): pixel-perfect 1995 ssmaze.scr (64x64 NEAREST, zero fog, flat GL_MODULATE)
+    //    - isHD=true (`maze3d_hd`): 512x512 mipmapped+anisotropic textures, dual-light Blinn-Phong, warm corridor fog & chrome polyhedra
+    renderMaze(t, pal, isHD) {
       const gl = this.gl;
       const mz = this.maze;
+      if (isHD && !this.texHD) this.texHD = buildMazeTexturesHD(gl);
+      const texSet = isHD ? this.texHD : this.tex;
       const localT = (t * 2.15) % mz.totalDur;
 
       // Binary search current action in timeline
@@ -1401,7 +1571,6 @@
       }
       const act = mz.actions[lo];
       const u = Math.max(0, Math.min(1, (localT - act.t0) / Math.max(1e-4, act.dur)));
-      // Smooth ease only on stationary turns/flips; linear constant-speed glide on straight walks!
       const ease = u * u * (3 - 2 * u);
 
       let cx, cz, ang, roll;
@@ -1425,19 +1594,28 @@
 
       gl.uniformMatrix4fv(this.loc.uView, false, m4.lookAtInto(this.viewMat, eye, target, up));
       gl.uniform3fv(this.loc.uCamPos, eye);
-      gl.uniform3f(this.loc.uLightPos, cx, 0.85, cz);
-      gl.uniform3f(this.loc.uLight2Pos, cx + Math.cos(ang) * 2.0, 0.3, cz + Math.sin(ang) * 2.0);
+      gl.uniform3f(this.loc.uLightPos, cx, 0.90, cz);
+      gl.uniform3f(this.loc.uLight2Pos, cx + Math.cos(ang) * 2.4, 0.85, cz + Math.sin(ang) * 2.4);
 
-      // Fullbright OpenGL 1.1 GL_MODULATE textures (zero dark fog, bright red brick + grey mortar + oak floor!)
-      bindAndDraw(gl, this.loc, mz.walls, this.idMat, [1, 1, 1], { tex: this.tex.brick, unlitTex: true });
-      if (mz.posters) {
-        bindAndDraw(gl, this.loc, mz.posters, this.idMat, [1, 1, 1], { tex: this.tex.poster, unlitTex: true });
+      if (isHD) {
+        gl.uniform1f(this.loc.uFogDensity, 0.14);
+        gl.uniform3f(this.loc.uFogColor, 0.06, 0.05, 0.05);
+        bindAndDraw(gl, this.loc, mz.walls, this.idMat, [1, 1, 1], { tex: texSet.brick, unlitTex: false, shininess: 18, spec: 0.10, ambient: 0.44 });
+        if (mz.posters) {
+          bindAndDraw(gl, this.loc, mz.posters, this.idMat, [1, 1, 1], { tex: texSet.poster, unlitTex: false, shininess: 38, spec: 0.28, ambient: 0.48 });
+        }
+        bindAndDraw(gl, this.loc, mz.floor, this.idMat, [0.98, 0.96, 0.94], { tex: texSet.floor, unlitTex: false, shininess: 36, spec: 0.24, ambient: 0.44 });
+        bindAndDraw(gl, this.loc, mz.ceiling, this.idMat, [0.96, 0.98, 1.0], { tex: texSet.ceiling, unlitTex: false, shininess: 12, spec: 0.08, ambient: 0.56 });
+      } else {
+        gl.uniform1f(this.loc.uFogDensity, 0.0);
+        bindAndDraw(gl, this.loc, mz.walls, this.idMat, [1, 1, 1], { tex: texSet.brick, unlitTex: true });
+        if (mz.posters) {
+          bindAndDraw(gl, this.loc, mz.posters, this.idMat, [1, 1, 1], { tex: texSet.poster, unlitTex: true });
+        }
+        bindAndDraw(gl, this.loc, mz.floor, this.idMat, [0.96, 0.96, 0.96], { tex: texSet.floor, unlitTex: true });
+        bindAndDraw(gl, this.loc, mz.ceiling, this.idMat, [0.94, 0.94, 0.96], { tex: texSet.ceiling, unlitTex: true });
       }
-      bindAndDraw(gl, this.loc, mz.floor, this.idMat, [0.96, 0.96, 0.96], { tex: this.tex.floor, unlitTex: true });
-      bindAndDraw(gl, this.loc, mz.ceiling, this.idMat, [0.94, 0.94, 0.96], { tex: this.tex.ceiling, unlitTex: true });
 
-      // Billboard camera-facing sprites (START banner, Happy Face goal, scurrying Rats)
-      // Camera looks along (cos(ang), 0, sin(ang)), so ry = -ang - PI/2 points sprite +Z toward camera un-mirrored!
       const billYaw = -ang - Math.PI * 0.5;
       const drawBillboard = (bx, by, bz, sx, sy, tex, keepFloorUpright) => {
         if (Math.hypot(bx - cx, bz - cz) < 0.28) return;
@@ -1445,8 +1623,8 @@
         bindAndDraw(gl, this.loc, this.spriteQuad, this.tmpMat, [1, 1, 1], { tex, unlitTex: true });
       };
 
-      drawBillboard(mz.startBanner.x, 0.50, mz.startBanner.z, 0.64, 0.56, this.tex.startTex, false);
-      drawBillboard(mz.smiley.x, 0.50 + Math.sin(t * 4.5) * 0.03, mz.smiley.z, 0.52, 0.52, this.tex.smileyTex, false);
+      drawBillboard(mz.startBanner.x, 0.50, mz.startBanner.z, 0.64, 0.56, texSet.startTex, false);
+      drawBillboard(mz.smiley.x, 0.50 + Math.sin(t * 4.5) * 0.03, mz.smiley.z, 0.52, 0.52, texSet.smileyTex, false);
 
       for (let rIdx = 0; rIdx < mz.ratPaths.length; rIdx++) {
         const path = mz.ratPaths[rIdx];
@@ -1456,14 +1634,14 @@
         const c0 = path[i0], c1 = path[Math.min(path.length - 1, i0 + 1)];
         const rx = (c0[0] + (c1[0] - c0[0]) * rf) + 0.5;
         const rz = (c0[1] + (c1[1] - c0[1]) * rf) + 0.5;
-        drawBillboard(rx, 0.18, rz, 0.42, 0.36, this.tex.ratTex, true);
+        drawBillboard(rx, 0.18, rz, 0.42, 0.36, texSet.ratTex, true);
       }
 
-      // Faceted spinning gray rock polyhedra (gravity-flip triggers)
       for (const mk of mz.markers) {
         if (Math.hypot(mk.x - cx, mk.z - cz) < 0.25) continue;
         m4.fromEulerTranslateScaleInto(this.tmpMat, mk.x, 0.50, mk.z, t * 2.4 + mk.idx, t * 3.6 + mk.idx, 0, 1, 1, 1);
-        bindAndDraw(gl, this.loc, this.icosaMesh, this.tmpMat, [0.72, 0.75, 0.80], { shininess: 64, spec: 0.75, ambient: 0.36 });
+        bindAndDraw(gl, this.loc, this.icosaMesh, this.tmpMat, isHD ? [0.82, 0.88, 0.96] : [0.72, 0.75, 0.80],
+          isHD ? { shininess: 128, spec: 1.0, ambient: 0.32, chrome: true } : { shininess: 64, spec: 0.75, ambient: 0.36 });
       }
     }
 

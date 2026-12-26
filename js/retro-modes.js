@@ -9,7 +9,8 @@
   const LIST = [
     // Win95 OpenGL 3D (5)
     { id: "pipes3d", label: "3D Pipes", pack: "Win95 3D" },
-    { id: "maze3d", label: "3D Maze", pack: "Win95 3D" },
+    { id: "maze3d", label: "3D Maze (Original)", pack: "Win95 3D" },
+    { id: "maze3d_hd", label: "3D Maze (HD)", pack: "Win95 3D" },
     { id: "flowerbox3d", label: "3D FlowerBox", pack: "Win95 3D" },
     { id: "flyingobjects3d", label: "3D Flying Objects", pack: "Win95 3D" },
     { id: "text3d", label: "3D Text", pack: "Win95 3D" },
@@ -616,8 +617,8 @@
     const cx = w * 0.5, cy = h * 0.5;
     const minS = Math.min(w, h);
 
-    // Lightweight 2D Canvas fallbacks for the 5 Win95 3D modes (only used if WebGL is unavailable)
-    if (mode === "pipes3d" || mode === "maze3d" || mode === "flowerbox3d" || mode === "flyingobjects3d" || mode === "text3d") {
+    // Lightweight 2D Canvas fallbacks for the Win95 3D modes (only used if WebGL is unavailable)
+    if (mode === "pipes3d" || mode === "maze3d" || mode === "maze3d_hd" || mode === "flowerbox3d" || mode === "flyingobjects3d" || mode === "text3d") {
       ctx.fillStyle = shaded(palKey, 0, 1);
       ctx.font = `bold ${Math.max(12, Math.round(minS * 0.09))}px 'Times New Roman', serif`;
       ctx.textAlign = "center";

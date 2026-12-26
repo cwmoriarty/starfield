@@ -1,7 +1,7 @@
 /* Starfield — Period-correct Windows 95 Display Properties (desk.cpl) controller
  * Only authentic 1995 behavior:
  *   - Miniature live preview inside the beige CRT monitor mockup
- *   - Screen Saver dropdown (74 savers), Settings... dialog, Preview button, Wait minutes
+ *   - Screen Saver dropdown (92 savers), Settings... dialog, Preview button, Wait minutes
  *   - Full-screen Preview hides cursor immediately; ANY mouse move, click, or keypress exits Preview
  *   - Idle Wait timer automatically launches Preview just like Windows 95
  */
@@ -22,12 +22,17 @@
     label: m.label
   }));
 
+  const MS_PLUS98_MODES = (window.StarfieldMSPlus98?.LIST || []).map((m) => ({
+    id: m.id,
+    label: m.label
+  }));
+
   const MACOS_PPC_MODES = (window.StarfieldMacOSPPC?.LIST || []).map((m) => ({
     id: m.id,
     label: m.label
   }));
 
-  const ALL_MODES = CORE_MODES.concat(EXTRA_MODES, MACOS_PPC_MODES);
+  const ALL_MODES = CORE_MODES.concat(EXTRA_MODES, MS_PLUS98_MODES, MACOS_PPC_MODES);
   const MODE_IDS = new Set(ALL_MODES.map((m) => m.id));
 
   const PALETTES = {
@@ -142,7 +147,7 @@
   ];
   const tri = (v) => { const m = ((v % 2) + 2) % 2; return m <= 1 ? m : 2 - m; };
   const horizonAlpha = (z) => (z > 0.96 ? 0.25 : z > 0.92 ? 0.5 : z > 0.88 ? 0.75 : 1.0);
-  const WIN95_GL_IDS = new Set(["pipes3d", "maze3d", "flowerbox3d", "flyingobjects3d", "text3d"]);
+  const WIN95_GL_IDS = new Set(["pipes3d", "maze3d", "maze3d_hd", "flowerbox3d", "flyingobjects3d", "text3d"]);
 
   // DOM Elements
   const displayWin = document.getElementById("display-dialog");
@@ -247,6 +252,8 @@
   let fullH = window.innerHeight;
   let lastFullGL = null;
   let lastMiniGL = null;
+  let lastFullGLMode = "";
+  let lastMiniGLMode = "";
   const reduceMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   // Populate dropdowns
@@ -310,9 +317,23 @@
     btnApply.disabled = !isDirty();
   }
 
+  function resizeGLTarget(glEngine, canvas, w, h, mode) {
+    if (!glEngine || !glEngine.isSupported() || w <= 0 || h <= 0) return;
+    if (mode === "maze3d") {
+      // Pixel-perfect 1995 Win95 ssmaze.scr internal resolution (~320x240, nearest-neighbor upscaled)
+      const pixelH = h < 320 ? Math.max(120, Math.round(h)) : 240;
+      const pixelW = Math.max(160, Math.round(pixelH * (w / h)));
+      canvas.classList.add("pixelated");
+      glEngine.resize(pixelW, pixelH, 1);
+    } else {
+      canvas.classList.remove("pixelated");
+      const maxDpr = mode === "maze3d_hd" ? 2 : 1.5;
+      glEngine.resize(w, h, Math.min(window.devicePixelRatio || 1, maxDpr));
+    }
+  }
+
   function resizeCanvases() {
     const dpr2D = Math.min(window.devicePixelRatio || 1, 2);
-    const dprGL = Math.min(window.devicePixelRatio || 1, 1.5);
     // Mini monitor canvas (cached so zero layout reflow inside rAF!)
     const mr = miniScreen.getBoundingClientRect();
     if (mr.width > 0 && mr.height > 0) {
@@ -321,7 +342,8 @@
       mini2DCanvas.width = Math.round(miniW * dpr2D);
       mini2DCanvas.height = Math.round(miniH * dpr2D);
       mini2DCtx.setTransform(dpr2D, 0, 0, dpr2D, 0, 0);
-      if (miniGL && miniGL.isSupported()) miniGL.resize(miniW, miniH, dprGL);
+      resizeGLTarget(miniGL, miniGLCanvas, miniW, miniH, draft.mode);
+      lastMiniGLMode = draft.mode;
     }
     // Full preview canvas
     fullW = window.innerWidth;
@@ -329,7 +351,8 @@
     full2DCanvas.width = Math.round(fullW * dpr2D);
     full2DCanvas.height = Math.round(fullH * dpr2D);
     full2DCtx.setTransform(dpr2D, 0, 0, dpr2D, 0, 0);
-    if (fullGL && fullGL.isSupported()) fullGL.resize(fullW, fullH, dprGL);
+    resizeGLTarget(fullGL, fullGLCanvas, fullW, fullH, draft.mode);
+    lastFullGLMode = draft.mode;
   }
 
   // Preallocated scratch buckets (zero per-frame allocations)
@@ -445,6 +468,8 @@
       }
     } else if (window.StarfieldClassicsHD && window.StarfieldClassicsHD.draw(s.mode, ctx, w, h, elapsed, s.palette)) {
       // Drawn by high-fidelity module
+    } else if (window.StarfieldMSPlus98 && window.StarfieldMSPlus98.draw(s.mode, ctx, w, h, elapsed, s.palette)) {
+      // Drawn by Microsoft Plus! 95 / Plus! 98 / Windows 98 module
     } else if (window.StarfieldMacOSPPC && window.StarfieldMacOSPPC.draw(s.mode, ctx, w, h, elapsed, s.palette, s.useTime ? formatClockSeconds() : "")) {
       // Drawn by Mac OS X 10.0-10.5 PowerPC module
     } else if (window.StarfieldRetroModes) {
@@ -466,6 +491,10 @@
         full2DCanvas.hidden = useGL;
       }
       if (useGL) {
+        if (lastFullGLMode !== s.mode) {
+          lastFullGLMode = s.mode;
+          resizeGLTarget(fullGL, fullGLCanvas, fullW, fullH, s.mode);
+        }
         fullGL.render(s.mode, elapsed, s.palette, textLabel);
       } else {
         draw2D(full2DCtx, fullW, fullH, s);
@@ -478,6 +507,10 @@
         mini2DCanvas.hidden = useGL;
       }
       if (useGL) {
+        if (lastMiniGLMode !== s.mode) {
+          lastMiniGLMode = s.mode;
+          resizeGLTarget(miniGL, miniGLCanvas, miniW, miniH, s.mode);
+        }
         miniGL.render(s.mode, elapsed, s.palette, textLabel);
       } else if (miniW > 0 && miniH > 0) {
         draw2D(mini2DCtx, miniW, miniH, s);
