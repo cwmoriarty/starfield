@@ -26,9 +26,10 @@
     return img;
   }
 
+  let useSmoothBlit = true;
   function blit(dstCtx, w, h, smooth) {
     dstCtx.save();
-    dstCtx.imageSmoothingEnabled = smooth;
+    dstCtx.imageSmoothingEnabled = useSmoothBlit && smooth;
     dstCtx.drawImage(offCanvas, 0, 0, w, h);
     dstCtx.restore();
   }
@@ -234,7 +235,8 @@
 
   let tvSeed = 0x1995CAFE;
 
-  function draw(mode, ctx, w, h, elapsed, palKey) {
+  function draw(mode, ctx, w, h, elapsed, palKey, isHD) {
+    useSmoothBlit = isHD !== false;
     // Note: elapsed advances at 0.22 * speedStep per real second (~1.0 in 4.54s at Normal speed)
     const realSec = elapsed / 0.22;
     const t = elapsed * 0.42;

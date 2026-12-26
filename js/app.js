@@ -1,7 +1,7 @@
 /* Starfield — Period-correct Windows 95 Display Properties (desk.cpl) controller
  * Only authentic 1995 behavior:
  *   - Miniature live preview inside the beige CRT monitor mockup
- *   - Screen Saver dropdown (92 savers), Settings... dialog, Preview button, Wait minutes
+ *   - Screen Saver dropdown (91 savers), Settings... dialog, Preview button, Wait minutes
  *   - Full-screen Preview hides cursor immediately; ANY mouse move, click, or keypress exits Preview
  *   - Idle Wait timer automatically launches Preview just like Windows 95
  */
@@ -147,7 +147,7 @@
   ];
   const tri = (v) => { const m = ((v % 2) + 2) % 2; return m <= 1 ? m : 2 - m; };
   const horizonAlpha = (z) => (z > 0.96 ? 0.25 : z > 0.92 ? 0.5 : z > 0.88 ? 0.75 : 1.0);
-  const WIN95_GL_IDS = new Set(["pipes3d", "maze3d", "maze3d_hd", "flowerbox3d", "flyingobjects3d", "text3d"]);
+  const WIN95_GL_IDS = new Set(["pipes3d", "maze3d", "flowerbox3d", "flyingobjects3d", "text3d"]);
 
   // DOM Elements
   const displayWin = document.getElementById("display-dialog");
@@ -181,6 +181,7 @@
   const btnStart = document.getElementById("btn-start");
 
   const settingsDialog = document.getElementById("settings-dialog");
+  const optRender = document.getElementById("opt-render");
   const optPalette = document.getElementById("opt-palette");
   const optDensity = document.getElementById("opt-density");
   const optSpeed = document.getElementById("opt-speed");
@@ -200,6 +201,7 @@
 
   const DEFAULTS = {
     mode: "pipes3d",
+    renderMode: "original",
     palette: "ega",
     density: "normal",
     speedStep: 2,
@@ -215,10 +217,19 @@
       if (raw && typeof raw === "object") s = { ...s, ...raw };
     } catch {}
     const h = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-    if (h.has("mode") && MODE_IDS.has(h.get("mode"))) s.mode = h.get("mode");
+    if (h.has("mode")) {
+      const hm = h.get("mode");
+      if (hm === "maze3d_hd") { s.mode = "maze3d"; s.renderMode = "hd"; }
+      else if (MODE_IDS.has(hm)) s.mode = hm;
+    }
+    if (h.has("render") && (h.get("render") === "original" || h.get("render") === "hd")) {
+      s.renderMode = h.get("render");
+    }
     if (h.has("palette") && PALETTES[h.get("palette")]) s.palette = h.get("palette");
     if (h.has("scanlines")) s.scanlines = h.get("scanlines") === "1";
+    if (s.mode === "maze3d_hd") { s.mode = "maze3d"; s.renderMode = "hd"; }
     if (!MODE_IDS.has(s.mode)) s.mode = "pipes3d";
+    if (s.renderMode !== "hd") s.renderMode = "original";
     if (!PALETTES[s.palette]) s.palette = "ega";
     return s;
   }
@@ -227,6 +238,7 @@
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch {}
     const h = new URLSearchParams();
     h.set("mode", s.mode);
+    if (s.renderMode === "hd") h.set("render", "hd");
     if (s.palette !== "ega") h.set("palette", s.palette);
     if (s.scanlines) h.set("scanlines", "1");
     window.history.replaceState(null, "", `#${h.toString()}`);
@@ -252,8 +264,6 @@
   let fullH = window.innerHeight;
   let lastFullGL = null;
   let lastMiniGL = null;
-  let lastFullGLMode = "";
-  let lastMiniGLMode = "";
   const reduceMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const MODE_META = {
@@ -261,8 +271,7 @@
     starfield: ["W95", "Starfield Simulation"],
     mystify: ["W95", "Mystify Your Mind"],
     pipes3d: ["W95", "3D Pipes"],
-    maze3d: ["W95", "3D Maze (Original)"],
-    maze3d_hd: ["W95", "3D Maze (HD)"],
+    maze3d: ["W95", "3D Maze"],
     flowerbox3d: ["W95", "3D FlowerBox"],
     flyingobjects3d: ["W95", "3D Flying Objects"],
     text3d: ["W95", "3D Text"],
@@ -360,7 +369,7 @@
   const PLATFORM_FOLDERS = [
     {
       label: "Windows 95 (W95)",
-      ids: ["pipes3d", "maze3d", "maze3d_hd", "flowerbox3d", "flyingobjects3d", "text3d", "starfield", "mystify", "marquee", "bezier"]
+      ids: ["pipes3d", "maze3d", "flowerbox3d", "flyingobjects3d", "text3d", "starfield", "mystify", "marquee", "bezier"]
     },
     {
       label: "Microsoft Plus! 95 (P95)",
@@ -441,6 +450,7 @@
   function isDirty() {
     return (
       draft.mode !== applied.mode ||
+      draft.renderMode !== applied.renderMode ||
       draft.palette !== applied.palette ||
       draft.density !== applied.density ||
       draft.speedStep !== applied.speedStep ||
@@ -453,6 +463,7 @@
   function syncControls() {
     optEffect.value = draft.mode;
     optWait.value = draft.waitMin;
+    if (optRender) optRender.value = draft.renderMode;
     optPalette.value = draft.palette;
     optDensity.value = draft.density;
     optSpeed.value = draft.speedStep;
@@ -463,42 +474,62 @@
     btnApply.disabled = !isDirty();
   }
 
-  function resizeGLTarget(glEngine, canvas, w, h, mode) {
+  function compute2DTarget(w, h, mode, renderMode) {
+    if (renderMode === "hd") {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      return { bw: Math.round(w * dpr), bh: Math.round(h * dpr), lw: w, lh: h, dpr, pixelated: false };
+    }
+    // Global Original (Pixel-Perfect): native era resolution upscaled crisp nearest-neighbor
+    const baseH = mode.startsWith("osx_") ? 480 : 240;
+    const pixelH = h < baseH ? Math.max(120, Math.round(h)) : baseH;
+    const pixelW = Math.max(160, Math.round(pixelH * (w / Math.max(1, h))));
+    return { bw: pixelW, bh: pixelH, lw: pixelW, lh: pixelH, dpr: 1, pixelated: true };
+  }
+
+  function resize2DTarget(canvas, ctx, w, h, mode, renderMode) {
+    if (w <= 0 || h <= 0) return { lw: w, lh: h };
+    const spec = compute2DTarget(w, h, mode, renderMode);
+    canvas.width = spec.bw;
+    canvas.height = spec.bh;
+    canvas.classList.toggle("pixelated", spec.pixelated);
+    ctx.setTransform(spec.dpr, 0, 0, spec.dpr, 0, 0);
+    ctx.imageSmoothingEnabled = !spec.pixelated;
+    return { lw: spec.lw, lh: spec.lh };
+  }
+
+  function resizeGLTarget(glEngine, canvas, w, h, mode, renderMode) {
     if (!glEngine || !glEngine.isSupported() || w <= 0 || h <= 0) return;
-    if (mode === "maze3d") {
-      // Pixel-perfect 1995 Win95 ssmaze.scr internal resolution (~320x240, nearest-neighbor upscaled)
+    if (renderMode === "original") {
       const pixelH = h < 320 ? Math.max(120, Math.round(h)) : 240;
-      const pixelW = Math.max(160, Math.round(pixelH * (w / h)));
+      const pixelW = Math.max(160, Math.round(pixelH * (w / Math.max(1, h))));
       canvas.classList.add("pixelated");
       glEngine.resize(pixelW, pixelH, 1);
     } else {
       canvas.classList.remove("pixelated");
-      const maxDpr = mode === "maze3d_hd" ? 2 : 1.5;
+      const maxDpr = mode === "maze3d" ? 2 : 1.5;
       glEngine.resize(w, h, Math.min(window.devicePixelRatio || 1, maxDpr));
     }
   }
 
+  let miniDrawW = 212, miniDrawH = 152, fullDrawW = window.innerWidth, fullDrawH = window.innerHeight;
+  let lastMiniKey = "", lastFullKey = "";
+
   function resizeCanvases() {
-    const dpr2D = Math.min(window.devicePixelRatio || 1, 2);
-    // Mini monitor canvas (cached so zero layout reflow inside rAF!)
     const mr = miniScreen.getBoundingClientRect();
     if (mr.width > 0 && mr.height > 0) {
       miniW = mr.width;
       miniH = mr.height;
-      mini2DCanvas.width = Math.round(miniW * dpr2D);
-      mini2DCanvas.height = Math.round(miniH * dpr2D);
-      mini2DCtx.setTransform(dpr2D, 0, 0, dpr2D, 0, 0);
-      resizeGLTarget(miniGL, miniGLCanvas, miniW, miniH, draft.mode);
-      lastMiniGLMode = draft.mode;
+      const ms = resize2DTarget(mini2DCanvas, mini2DCtx, miniW, miniH, draft.mode, draft.renderMode);
+      miniDrawW = ms.lw; miniDrawH = ms.lh;
+      resizeGLTarget(miniGL, miniGLCanvas, miniW, miniH, draft.mode, draft.renderMode);
+      lastMiniKey = `${draft.mode}|${draft.renderMode}`;
     }
-    // Full preview canvas
     fullW = window.innerWidth;
     fullH = window.innerHeight;
-    full2DCanvas.width = Math.round(fullW * dpr2D);
-    full2DCanvas.height = Math.round(fullH * dpr2D);
-    full2DCtx.setTransform(dpr2D, 0, 0, dpr2D, 0, 0);
-    resizeGLTarget(fullGL, fullGLCanvas, fullW, fullH, draft.mode);
-    lastFullGLMode = draft.mode;
+    const fs = resize2DTarget(full2DCanvas, full2DCtx, fullW, fullH, draft.mode, draft.renderMode);
+    fullDrawW = fs.lw; fullDrawH = fs.lh;
+    resizeGLTarget(fullGL, fullGLCanvas, fullW, fullH, draft.mode, draft.renderMode);
+    lastFullKey = `${draft.mode}|${draft.renderMode}`;
   }
 
   // Preallocated scratch buckets (zero per-frame allocations)
@@ -612,7 +643,7 @@
         }
         ctx.stroke();
       }
-    } else if (window.StarfieldClassicsHD && window.StarfieldClassicsHD.draw(s.mode, ctx, w, h, elapsed, s.palette)) {
+    } else if (window.StarfieldClassicsHD && window.StarfieldClassicsHD.draw(s.mode, ctx, w, h, elapsed, s.palette, s.renderMode === "hd")) {
       // Drawn by high-fidelity module
     } else if (window.StarfieldMSPlus98 && window.StarfieldMSPlus98.draw(s.mode, ctx, w, h, elapsed, s.palette)) {
       // Drawn by Microsoft Plus! 95 / Plus! 98 / Windows 98 module
@@ -626,6 +657,8 @@
 
   function renderActiveTarget() {
     const s = draft;
+    const isHD = s.renderMode === "hd";
+    const key = `${s.mode}|${s.renderMode}`;
     const textLabel = s.useTime ? formatClockSeconds() : "OpenGL";
     const wantGL = WIN95_GL_IDS.has(s.mode);
 
@@ -636,14 +669,16 @@
         fullGLCanvas.hidden = !useGL;
         full2DCanvas.hidden = useGL;
       }
+      if (lastFullKey !== key) {
+        lastFullKey = key;
+        const fs = resize2DTarget(full2DCanvas, full2DCtx, fullW, fullH, s.mode, s.renderMode);
+        fullDrawW = fs.lw; fullDrawH = fs.lh;
+        resizeGLTarget(fullGL, fullGLCanvas, fullW, fullH, s.mode, s.renderMode);
+      }
       if (useGL) {
-        if (lastFullGLMode !== s.mode) {
-          lastFullGLMode = s.mode;
-          resizeGLTarget(fullGL, fullGLCanvas, fullW, fullH, s.mode);
-        }
-        fullGL.render(s.mode, elapsed, s.palette, textLabel);
+        fullGL.render(s.mode, elapsed, s.palette, textLabel, isHD);
       } else {
-        draw2D(full2DCtx, fullW, fullH, s);
+        draw2D(full2DCtx, fullDrawW, fullDrawH, s);
       }
     } else if (!windowMinimized) {
       const useGL = wantGL && miniGL && miniGL.isSupported();
@@ -652,14 +687,16 @@
         miniGLCanvas.hidden = !useGL;
         mini2DCanvas.hidden = useGL;
       }
+      if (lastMiniKey !== key) {
+        lastMiniKey = key;
+        const ms = resize2DTarget(mini2DCanvas, mini2DCtx, miniW, miniH, s.mode, s.renderMode);
+        miniDrawW = ms.lw; miniDrawH = ms.lh;
+        resizeGLTarget(miniGL, miniGLCanvas, miniW, miniH, s.mode, s.renderMode);
+      }
       if (useGL) {
-        if (lastMiniGLMode !== s.mode) {
-          lastMiniGLMode = s.mode;
-          resizeGLTarget(miniGL, miniGLCanvas, miniW, miniH, s.mode);
-        }
-        miniGL.render(s.mode, elapsed, s.palette, textLabel);
-      } else if (miniW > 0 && miniH > 0) {
-        draw2D(mini2DCtx, miniW, miniH, s);
+        miniGL.render(s.mode, elapsed, s.palette, textLabel, isHD);
+      } else if (miniDrawW > 0 && miniDrawH > 0) {
+        draw2D(mini2DCtx, miniDrawW, miniDrawH, s);
       }
     }
   }
@@ -792,13 +829,17 @@
   });
 
   const applySubDraftLive = () => {
+    const prevRender = draft.renderMode;
+    if (optRender) draft.renderMode = optRender.value === "hd" ? "hd" : "original";
     draft.palette = optPalette.value;
     draft.density = optDensity.value;
     draft.speedStep = Number(optSpeed.value) || 2;
     draft.scanlines = optScanlines.checked;
     draft.useTime = optUseTime.checked;
     syncControls();
+    if (draft.renderMode !== prevRender) resizeCanvases();
   };
+  if (optRender) optRender.addEventListener("change", applySubDraftLive);
   optPalette.addEventListener("change", applySubDraftLive);
   optDensity.addEventListener("change", applySubDraftLive);
   optSpeed.addEventListener("input", applySubDraftLive);

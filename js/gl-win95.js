@@ -1420,7 +1420,7 @@
       this.aspect = this.canvas.width / this.canvas.height;
     }
 
-    render(mode, elapsed, palKey, clockText) {
+    render(mode, elapsed, palKey, clockText, isHD) {
       const gl = this.gl;
       if (!gl) return false;
       const pal = GL_PAL[palKey] || GL_PAL.ega;
@@ -1441,7 +1441,7 @@
       gl.uniformMatrix4fv(this.loc.uProj, false, this.projMat);
 
       if (mode === "pipes3d") this.renderPipes(t, pal);
-      else if (mode === "maze3d") this.renderMaze(t, pal, false);
+      else if (mode === "maze3d") this.renderMaze(t, pal, Boolean(isHD));
       else if (mode === "maze3d_hd") this.renderMaze(t, pal, true);
       else if (mode === "flowerbox3d") this.renderFlowerBox(t, pal);
       else if (mode === "flyingobjects3d") this.renderFlyingObjects(t, pal);
