@@ -915,19 +915,15 @@ canvas.pixelated {
   display: none;
 }
 
-.scanlines-layer {
+.aa-canvas {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
   pointer-events: none;
-  background: repeating-linear-gradient(
-    to bottom,
-    transparent 0px,
-    transparent 2px,
-    rgba(0, 0, 0, 0.36) 2px,
-    rgba(0, 0, 0, 0.36) 4px
-  );
 }
 
-.scanlines-layer[hidden] {
+.aa-canvas[hidden] {
   display: none;
 }

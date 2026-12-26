@@ -63,7 +63,7 @@
                 <div class="monitor-screen" id="mini-screen">
                   <canvas id="mini-gl-canvas" hidden></canvas>
                   <canvas id="mini-2d-canvas"></canvas>
-                  <div id="mini-scanlines" class="scanlines-layer" hidden></div>
+                  <canvas id="mini-aa-canvas" class="aa-canvas" hidden></canvas>
                 </div>
               </div>
               <div class="monitor-chin">
@@ -159,6 +159,12 @@
             </div>
           </div>
           <div class="sub-field">
+            <label for="opt-aa">Antialiasing:</label>
+            <div class="win95-select-wrap">
+              <select id="opt-aa" class="win95-select"></select>
+            </div>
+          </div>
+          <div class="sub-field">
             <label for="opt-palette">Color palette:</label>
             <div class="win95-select-wrap">
               <select id="opt-palette" class="win95-select"></select>
@@ -186,10 +192,6 @@
 
         <fieldset class="win95-group">
           <legend>Options</legend>
-          <label class="win95-check">
-            <input type="checkbox" id="opt-scanlines">
-            <span>CRT scanlines</span>
-          </label>
           <label class="win95-check">
             <input type="checkbox" id="opt-usetime">
             <span>Use current time in 3D Text / Marquee</span>
@@ -233,10 +235,11 @@
   <div id="preview-stage" class="preview-stage" hidden>
     <canvas id="full-gl-canvas" hidden></canvas>
     <canvas id="full-2d-canvas"></canvas>
-    <div id="full-scanlines" class="scanlines-layer" hidden></div>
+    <canvas id="full-aa-canvas" class="aa-canvas" hidden></canvas>
   </div>
 
   <script src="js/gl-win95.js"></script>
+  <script src="js/aa-shaders.js"></script>
   <script src="js/classics-hd.js"></script>
   <script src="js/ms-plus98.js"></script>
   <script src="js/macos-ppc.js"></script>
