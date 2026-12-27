@@ -246,7 +246,7 @@
   const DEFAULTS = {
     uiTheme: "win95",
     mode: "pipes3d",
-    renderMode: "original",
+    renderMode: "hd",
     aaMode: "none",
     palette: "ega",
     density: "normal",
@@ -298,7 +298,7 @@
     if (s.mode === "maze3d_hd") { s.mode = "maze3d"; s.renderMode = "hd"; }
     if (!UI_THEME_SET.has(s.uiTheme)) s.uiTheme = "win95";
     if (!MODE_IDS.has(s.mode)) s.mode = "pipes3d";
-    if (s.renderMode !== "hd") s.renderMode = "original";
+    if (s.renderMode !== "original" && s.renderMode !== "hd") s.renderMode = "hd";
     if (!AA_IDS.has(s.aaMode)) s.aaMode = "none";
     if (!PALETTES[s.palette]) s.palette = "ega";
     s.customText = typeof s.customText === "string" ? s.customText.slice(0, 24) : "";
@@ -311,7 +311,7 @@
     const h = new URLSearchParams();
     h.set("mode", s.mode);
     if (s.uiTheme && s.uiTheme !== "win95") h.set("ui", s.uiTheme);
-    if (s.renderMode === "hd") h.set("render", "hd");
+    if (s.renderMode === "original") h.set("render", "original");
     if (s.aaMode && s.aaMode !== "none") h.set("aa", s.aaMode);
     if (s.palette !== "ega") h.set("palette", s.palette);
     if (s.density && s.density !== "normal") h.set("density", s.density);
@@ -1013,7 +1013,9 @@
     ctx.fillStyle = "#000000";
     ctx.fillRect(0, 0, w, h);
 
-    if (s.mode === "starfield") {
+    if (isHD && window.StarfieldHiDefShowcase && window.StarfieldHiDefShowcase.draw(s.mode, ctx, w, h, el, s.palette, s.density)) {
+      // Drawn by commercial-grade Hi-Def showcase renderer
+    } else if (s.mode === "starfield") {
       // Authentic Win95 ssstars.scr: crisp white square pixels (1x1 -> 4x4) on pure #000
       const count = DENSITY_STARS[s.density] || 360;
       starBuckets[0].length = 0; starBuckets[1].length = 0; starBuckets[2].length = 0; starBuckets[3].length = 0;
