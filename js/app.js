@@ -42,7 +42,12 @@
     label: m.label
   }));
 
-  const ALL_MODES = CORE_MODES.concat(EXTRA_MODES, MS_PLUS98_MODES, MACOS_PPC_MODES, THIRD_PARTY_MODES, DEMOSCENE_MODES);
+  const PLATFORM_COMPLETE_MODES = (window.StarfieldPlatformComplete?.LIST || []).map((m) => ({
+    id: m.id,
+    label: m.label
+  }));
+
+  const ALL_MODES = CORE_MODES.concat(EXTRA_MODES, MS_PLUS98_MODES, MACOS_PPC_MODES, THIRD_PARTY_MODES, DEMOSCENE_MODES, PLATFORM_COMPLETE_MODES);
   const MODE_IDS = new Set(ALL_MODES.map((m) => m.id));
 
   const PALETTES = {
@@ -157,7 +162,12 @@
   ];
   const tri = (v) => { const m = ((v % 2) + 2) % 2; return m <= 1 ? m : 2 - m; };
   const horizonAlpha = (z) => (z > 0.96 ? 0.25 : z > 0.92 ? 0.5 : z > 0.88 ? 0.75 : 1.0);
-  const WIN95_GL_IDS = new Set(["pipes3d", "maze3d", "flowerbox3d", "flyingobjects3d", "text3d"]);
+  const WIN95_GL_IDS = new Set([
+    "pipes3d", "maze3d", "flowerbox3d", "flyingobjects3d", "text3d",
+    "sgi_gears", "sgi_atlantis", "beos_teapot", "sgi_hypercube", "sgi_electropaint",
+    "x11_sproingies", "x11_glplanet", "x11_rubik", "x11_moebius", "x11_superquadrics",
+    "next_swirl", "next_polyhedra"
+  ]);
 
   // DOM Elements
   const displayWin = document.getElementById("display-dialog");
@@ -353,6 +363,7 @@
     text3d: ["W95", "3D Text"],
     marquee: ["W95", "Marquee"],
     bezier: ["W95", "Bezier"],
+    win95_flyingwindows: ["W95", "Flying Windows"],
     // Microsoft Plus! for Windows 95 (P95)
     plus95_golden: ["P95", "The Golden Era"],
     plus95_davinci: ["P95", "Leonardo da Vinci"],
@@ -366,12 +377,20 @@
     plus95_60s: ["P95", "The 60's USA"],
     plus95_jungle: ["P95", "Jungle"],
     plus95_travel: ["P95", "Travel"],
+    plus95_sports: ["P95", "Sports"],
     // Windows 98 & Plus! 98 (W98 / P98)
     win98_flag: ["W98", "Flying Windows 98"],
+    win98_channels: ["W98", "Channel Screen Saver"],
     win98_leaves: ["P98", "Falling Leaves"],
     win98_geometry: ["P98", "Geometry"],
     win98_organic: ["P98", "Organic Art"],
     win98_scifi: ["P98", "Science Fiction"],
+    plus98_architecture: ["P98", "Architecture"],
+    plus98_baseball: ["P98", "Baseball"],
+    plus98_cityscape: ["P98", "Cityscape"],
+    plus98_jazz: ["P98", "Jazz"],
+    plus98_rocknroll: ["P98", "Rock 'n' Roll"],
+    plus98_worldtraveler: ["P98", "World Traveler"],
     // Classic Mac OS (OS9)
     apples: ["OS9", "Flying Apples"],
     fishtank: ["OS9", "Fish Tank"],
@@ -395,6 +414,10 @@
     osx_shell: ["OS10.5", "Shell"],
     osx_wordoftheday: ["OS10.5", "Word of the Day"],
     osx_papershadow: ["OS10.5", "Paper Shadow"],
+    osx_mosaic: ["OS10.4", "Mosaic"],
+    osx_shiftingtiles: ["OS10.5", "Shifting Tiles"],
+    osx_message: ["OS10.5", "Floating Message"],
+    osx_reflections: ["OS10.5", "Reflections"],
     // DOS / Amiga / Arcade / 1991–1998 Classics
     warp: ["DOS", "Warp Drive"],
     fire: ["DOS", "Fire"],
@@ -452,6 +475,12 @@
     ad_lunatic: ["AD", "Lunatic Fringe"],
     ad_baddog: ["AD", "Bad Dog"],
     ad_aquarium: ["AD", "Tropical Reef"],
+    ad_globe: ["AD", "Globe"],
+    ad_worms: ["AD", "Can of Worms"],
+    ad_satori: ["AD", "Satori"],
+    ad_nocturnes: ["AD", "Nocturnes"],
+    ad_hallofmirrors: ["AD", "Hall of Mirrors"],
+    ad_ray: ["AD", "Ray (Chrome Spheres)"],
     // Unix / XScreenSaver / SGI / NeXT / BeOS
     x11_boids: ["X11", "Flocking Boids"],
     x11_substrate: ["X11", "Substrate"],
@@ -462,10 +491,17 @@
     x11_coral: ["X11", "Coral Growth"],
     x11_glmatrix: ["X11", "GLMatrix"],
     x11_voronoi: ["X11", "Voronoi Cells"],
+    x11_sproingies: ["X11", "Sproingies"],
+    x11_glplanet: ["X11", "GLPlanet"],
+    x11_rubik: ["X11", "Rubik's Cube"],
+    x11_moebius: ["X11", "Moebius"],
+    x11_superquadrics: ["X11", "Superquadrics"],
     sgi_gears: ["SGI", "Gears (glxgears)"],
     sgi_atlantis: ["SGI", "Atlantis"],
     sgi_hypercube: ["SGI", "4D Hypercube"],
+    sgi_electropaint: ["SGI", "ElectroPaint"],
     next_swirl: ["NeXT", "BackSpace Cube"],
+    next_polyhedra: ["NeXT", "Polyhedra"],
     beos_teapot: ["BeOS", "Utah Teapot 3D"],
     // Commodore 64 / Amiga / Atari ST
     c64_10print: ["C64", "10 PRINT Maze"],
@@ -509,15 +545,15 @@
   const PLATFORM_FOLDERS = [
     {
       label: "Windows 95 (W95)",
-      ids: ["pipes3d", "maze3d", "flowerbox3d", "flyingobjects3d", "text3d", "starfield", "mystify", "marquee", "bezier"]
+      ids: ["pipes3d", "maze3d", "flowerbox3d", "flyingobjects3d", "text3d", "starfield", "win95_flyingwindows", "mystify", "marquee", "bezier"]
     },
     {
       label: "Microsoft Plus! 95 (P95)",
-      ids: ["plus95_golden", "plus95_davinci", "plus95_science", "plus95_mystery", "plus95_nature", "plus95_insidepc", "plus95_space", "plus95_underwater", "plus95_danger", "plus95_60s", "plus95_jungle", "plus95_travel"]
+      ids: ["plus95_golden", "plus95_davinci", "plus95_science", "plus95_mystery", "plus95_nature", "plus95_insidepc", "plus95_space", "plus95_underwater", "plus95_danger", "plus95_60s", "plus95_jungle", "plus95_travel", "plus95_sports"]
     },
     {
       label: "Windows 98 & Plus! 98 (W98 / P98)",
-      ids: ["win98_flag", "win98_leaves", "win98_geometry", "win98_organic", "win98_scifi"]
+      ids: ["win98_flag", "win98_channels", "win98_leaves", "win98_geometry", "win98_organic", "win98_scifi", "plus98_architecture", "plus98_baseball", "plus98_cityscape", "plus98_jazz", "plus98_rocknroll", "plus98_worldtraveler"]
     },
     {
       label: "Classic Mac OS (OS9)",
@@ -525,15 +561,15 @@
     },
     {
       label: "Mac OS X PowerPC (OS10.0-10.5)",
-      ids: ["osx_computername", "osx_abstract", "osx_cosmos", "osx_beach", "osx_forest", "osx_floatingapple", "osx_flurry", "osx_naturepatterns", "osx_spectrum", "osx_rss", "osx_itunes", "osx_arabesque", "osx_shell", "osx_wordoftheday", "osx_papershadow"]
+      ids: ["osx_computername", "osx_abstract", "osx_cosmos", "osx_beach", "osx_forest", "osx_floatingapple", "osx_flurry", "osx_naturepatterns", "osx_spectrum", "osx_rss", "osx_itunes", "osx_mosaic", "osx_arabesque", "osx_shell", "osx_wordoftheday", "osx_papershadow", "osx_shiftingtiles", "osx_message", "osx_reflections"]
     },
     {
       label: "After Dark & Sierra (AD / W31)",
-      ids: ["ad_toasters", "sierra_castaway", "ad_daredevil", "ad_hardrain", "ad_starrynight", "ad_mowingman", "ad_spotlight", "ad_stringart", "ad_lunatic", "ad_baddog", "ad_aquarium"]
+      ids: ["ad_toasters", "sierra_castaway", "ad_daredevil", "ad_hardrain", "ad_starrynight", "ad_mowingman", "ad_spotlight", "ad_stringart", "ad_lunatic", "ad_baddog", "ad_aquarium", "ad_globe", "ad_worms", "ad_satori", "ad_nocturnes", "ad_hallofmirrors", "ad_ray"]
     },
     {
       label: "Unix / SGI / NeXT / BeOS",
-      ids: ["x11_boids", "x11_substrate", "x11_truchet", "x11_penrose", "x11_pyro", "x11_rorschach", "x11_coral", "x11_glmatrix", "x11_voronoi", "sgi_gears", "sgi_atlantis", "sgi_hypercube", "next_swirl", "beos_teapot"]
+      ids: ["sgi_gears", "sgi_atlantis", "sgi_electropaint", "sgi_hypercube", "x11_sproingies", "x11_glplanet", "x11_rubik", "x11_moebius", "x11_superquadrics", "x11_glmatrix", "x11_boids", "x11_substrate", "x11_truchet", "x11_penrose", "x11_pyro", "x11_rorschach", "x11_coral", "x11_voronoi", "next_swirl", "next_polyhedra", "beos_teapot"]
     },
     {
       label: "C64 / Amiga / Atari ST",
@@ -1122,6 +1158,8 @@
       if (!useCpuQuant) applyPhosphorTint(ctx, w, h, s.palette);
     } else if (window.StarfieldDemoscene && window.StarfieldDemoscene.draw(s.mode, ctx, w, h, el, isHD, s.density)) {
       if (!useCpuQuant) applyPhosphorTint(ctx, w, h, s.palette);
+    } else if (window.StarfieldPlatformComplete && window.StarfieldPlatformComplete.draw(s.mode, ctx, w, h, el, s.palette, customLabel, isHD, s.density)) {
+      if (!useCpuQuant) applyPhosphorTint(ctx, w, h, s.palette);
     } else if (window.StarfieldRetroModes) {
       const clockStr = s.mode === "bouncingclock" ? formatClockSeconds() : customLabel;
       window.StarfieldRetroModes.draw(s.mode, ctx, w, h, el, s.palette, clockStr, isHD, s.density);
@@ -1381,7 +1419,7 @@
       return;
     }
 
-    // Global Up / Down / PageUp / PageDown scrolling through all 150 screensavers (works in all 6 UIs AND in full-screen Preview!)
+    // Global Up / Down / PageUp / PageDown scrolling through all 176 screensavers (works in all 6 UIs AND in full-screen Preview!)
     if (!modalOpen && !inTextField && !e.altKey && !e.ctrlKey && !e.metaKey) {
       if (e.key === "ArrowUp") {
         e.preventDefault();

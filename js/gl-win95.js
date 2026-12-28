@@ -138,7 +138,11 @@
   };
 
   // -------- OpenGL 1.1 Fixed-Function Equivalent Shaders --------
+  // Supports BOTH exact 1995-1998 OpenGL 1.1 Per-Vertex Gouraud Shading (GL_SMOOTH, uGouraud=1)
+  // with eye-space GL_SPHERE_MAP reflection & GL_DITHER ordered Bayer quantization (Original mode),
+  // AND per-pixel Blinn-Phong shading + smooth reflections (Hi-Def mode).
   const VS = `
+    precision mediump float;
     attribute vec3 aPos;
     attribute vec3 aNorm;
     attribute vec2 aUV;
@@ -146,16 +150,52 @@
     uniform mat4 uProj;
     uniform mat4 uView;
     uniform mat4 uModel;
+    uniform vec3 uColor;
+    uniform vec3 uCamPos;
+    uniform vec3 uLightPos;
+    uniform vec3 uLight2Pos;
+    uniform float uShininess;
+    uniform float uSpecStrength;
+    uniform float uAmbient;
+    uniform float uUseVertColor;
+    uniform float uChrome;
+    uniform float uGouraud;
     varying vec3 vWorldPos;
     varying vec3 vNorm;
     varying vec2 vUV;
     varying vec3 vCol;
+    varying vec3 vGouraudLit;
+    varying vec2 vSphereUV;
     void main() {
       vec4 wp = uModel * vec4(aPos, 1.0);
       vWorldPos = wp.xyz;
-      vNorm = normalize(mat3(uModel) * aNorm);
+      vec3 wn = normalize(mat3(uModel) * aNorm);
+      vNorm = wn;
       vUV = aUV;
       vCol = aCol;
+
+      // OpenGL 1.1 GL_SPHERE_MAP eye-space spherical environment map coordinates
+      vec3 eyePos = (uView * wp).xyz;
+      vec3 eyeNorm = normalize(mat3(uView) * wn);
+      vec3 uVec = normalize(eyePos);
+      vec3 rVec = reflect(uVec, eyeNorm);
+      float m = 2.0 * sqrt(rVec.x * rVec.x + rVec.y * rVec.y + (rVec.z + 1.0) * (rVec.z + 1.0) + 0.0001);
+      vSphereUV = vec2(rVec.x / m + 0.5, rVec.y / m + 0.5);
+
+      // Authentic 1995 OpenGL 1.1 GL_SMOOTH per-vertex Gouraud lighting (GL_LIGHT0 + GL_LIGHT_MODEL_AMBIENT)
+      if (uGouraud > 0.5) {
+        vec3 V = normalize(uCamPos - wp.xyz);
+        vec3 N = dot(wn, V) >= 0.0 ? wn : -wn;
+        vec3 L1 = normalize(uLightPos - wp.xyz);
+        vec3 base = mix(uColor, aCol, uUseVertColor);
+        float diff1 = max(dot(N, L1), 0.0);
+        vec3 H1 = normalize(L1 + V);
+        float spec1 = pow(max(dot(N, H1), 0.0), max(4.0, uShininess * 0.65)) * uSpecStrength;
+        vGouraudLit = base * (uAmbient + diff1 * 0.86) + vec3(spec1 * 0.92);
+      } else {
+        vGouraudLit = vec3(1.0);
+      }
+
       gl_Position = uProj * uView * wp;
     }
   `;
@@ -166,6 +206,8 @@
     varying vec3 vNorm;
     varying vec2 vUV;
     varying vec3 vCol;
+    varying vec3 vGouraudLit;
+    varying vec2 vSphereUV;
     uniform vec3 uColor;
     uniform vec3 uCamPos;
     uniform vec3 uLightPos;
@@ -184,6 +226,7 @@
     uniform float uChrome;
     uniform float uAlpha;
     uniform float uDither;
+    uniform float uGouraud;
 
     float bayer4(vec2 p) {
       vec2 m = floor(mod(p, 4.0));
@@ -208,6 +251,14 @@
       return 5.0 / 16.0;
     }
 
+    vec3 evalSphereMap(vec2 suv) {
+      float band = 0.5 + 0.5 * sin(suv.y * 12.56 + suv.x * 3.14);
+      float sky = smoothstep(0.36, 0.64, suv.y);
+      vec3 groundCol = vec3(0.20, 0.16, 0.12);
+      vec3 skyCol = vec3(0.95, 0.97, 1.0);
+      return mix(groundCol, skyCol, sky * 0.72 + band * 0.28);
+    }
+
     void main() {
       vec4 texel = vec4(1.0);
       if (uUseTex > 0.5) {
@@ -219,6 +270,14 @@
       if (uUnlitTex > 0.5) {
         // Authentic Win95 ssmaze.scr GL_MODULATE fullbright texture look
         lit = texel.rgb * uColor;
+      } else if (uGouraud > 0.5) {
+        // Exact 1995 OpenGL 1.1 GL_SMOOTH interpolated vertex lighting + GL_SPHERE_MAP
+        lit = vGouraudLit * texel.rgb;
+        if (uChrome > 0.5) {
+          vec3 env = evalSphereMap(vSphereUV);
+          vec3 base = mix(uColor, vCol, uUseVertColor);
+          lit = mix(lit, env * mix(vec3(1.0), base, 0.45), 0.58);
+        }
       } else {
         vec3 N = normalize(vNorm);
         if (!gl_FrontFacing) N = -N;
@@ -228,10 +287,7 @@
 
         vec3 base = mix(uColor, vCol, uUseVertColor) * texel.rgb;
         if (uChrome > 0.5) {
-          vec3 R = reflect(-V, N);
-          float band = 0.5 + 0.5 * sin(R.y * 5.0 + R.x * 1.6);
-          float horizon = smoothstep(-0.18, 0.28, R.y);
-          vec3 env = mix(vec3(0.16, 0.13, 0.10), vec3(0.96, 0.98, 1.0), horizon * 0.72 + band * 0.28);
+          vec3 env = evalSphereMap(vSphereUV);
           base = mix(base, env * mix(vec3(1.0), base, 0.52), 0.62);
         }
 
@@ -294,6 +350,9 @@
     gl.attachShader(p, compileShader(gl, gl.VERTEX_SHADER, VS));
     gl.attachShader(p, compileShader(gl, gl.FRAGMENT_SHADER, FS));
     gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      console.error(gl.getProgramInfoLog(p));
+    }
     return p;
   }
 
@@ -488,8 +547,8 @@
     pushTube(spout, (t) => 0.11 * (1 - t * 0.52), 12);
     const handle = [];
     for (let i = 0; i <= 14; i++) {
-      const a = -0.95 + (i / 14) * 2.15;
-      handle.push([-0.32 - Math.cos(a) * 0.26, 0.04 + Math.sin(a) * 0.22, 0]);
+      const a = -1.25 + (i / 14) * 2.55;
+      handle.push([-0.24 - Math.cos(a) * 0.28, 0.03 + Math.sin(a) * 0.22, 0]);
     }
     pushTube(handle, () => 0.046, 10);
     return { pos, norm, uv, indices };
@@ -530,6 +589,177 @@
       uv: [0, 1,  1, 1,  1, 0,  0, 0],
       indices: [0, 1, 2, 0, 2, 3]
     };
+  }
+
+  // Authentic Brian Paul 1995 glxgears.c involute 3D gear builder (exact teeth, bevels, bore & flat normals)
+  function buildGLGear(innerR, outerR, width, teeth, toothDepth) {
+    const r0 = innerR, r1 = outerR - toothDepth * 0.5, r2 = outerR + toothDepth * 0.5;
+    const da = (2 * Math.PI) / teeth / 4;
+    const hz = width * 0.5;
+    const pos = [], norm = [], indices = [];
+    const pushQuad = (a, b, c, d, nx, ny, nz) => {
+      const k = pos.length / 3;
+      pos.push(...a, ...b, ...c, ...d);
+      norm.push(nx, ny, nz, nx, ny, nz, nx, ny, nz, nx, ny, nz);
+      indices.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    };
+    const pushTri = (a, b, c, nx, ny, nz) => {
+      const k = pos.length / 3;
+      pos.push(...a, ...b, ...c);
+      norm.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+      indices.push(k, k + 1, k + 2);
+    };
+    for (let i = 0; i < teeth; i++) {
+      const a0 = (i * 2 * Math.PI) / teeth;
+      const a1 = a0 + da, a2 = a0 + 2 * da, a3 = a0 + 3 * da, a4 = ((i + 1) * 2 * Math.PI) / teeth;
+      const p = (r, a, z) => [r * Math.cos(a), r * Math.sin(a), z];
+      // Front face ring & tooth (+Z)
+      pushQuad(p(r0, a0, hz), p(r1, a0, hz), p(r1, a3, hz), p(r0, a3, hz), 0, 0, 1);
+      pushQuad(p(r0, a3, hz), p(r1, a3, hz), p(r1, a4, hz), p(r0, a4, hz), 0, 0, 1);
+      pushQuad(p(r1, a0, hz), p(r2, a1, hz), p(r2, a2, hz), p(r1, a3, hz), 0, 0, 1);
+      // Back face ring & tooth (-Z)
+      pushQuad(p(r0, a3, -hz), p(r1, a3, -hz), p(r1, a0, -hz), p(r0, a0, -hz), 0, 0, -1);
+      pushQuad(p(r0, a4, -hz), p(r1, a4, -hz), p(r1, a3, -hz), p(r0, a3, -hz), 0, 0, -1);
+      pushQuad(p(r1, a3, -hz), p(r2, a2, -hz), p(r2, a1, -hz), p(r1, a0, -hz), 0, 0, -1);
+      // Outer tooth flanks (exact flat outward normals)
+      const segs = [
+        [p(r1, a0, hz), p(r2, a1, hz), p(r2, a1, -hz), p(r1, a0, -hz)],
+        [p(r2, a1, hz), p(r2, a2, hz), p(r2, a2, -hz), p(r2, a1, -hz)],
+        [p(r2, a2, hz), p(r1, a3, hz), p(r1, a3, -hz), p(r2, a2, -hz)],
+        [p(r1, a3, hz), p(r1, a4, hz), p(r1, a4, -hz), p(r1, a3, -hz)]
+      ];
+      for (const [q0, q1, q2, q3] of segs) {
+        const dx = q1[0] - q0[0], dy = q1[1] - q0[1];
+        const l = Math.hypot(dx, dy) || 1;
+        pushQuad(q0, q1, q2, q3, dy / l, -dx / l, 0);
+      }
+      // Inner cylinder bore
+      const bm = (a0 + a4) * 0.5;
+      pushQuad(p(r0, a4, hz), p(r0, a0, hz), p(r0, a0, -hz), p(r0, a4, -hz), -Math.cos(bm), -Math.sin(bm), 0);
+    }
+    return { pos, norm, indices };
+  }
+
+  function buildUnitCube(r = 0.5, faceCols = null) {
+    const pos = [], norm = [], uv = [], col = [], indices = [];
+    const faces = [
+      [[0,0,1],  [[-r,-r,r],[r,-r,r],[r,r,r],[-r,r,r]]],
+      [[0,0,-1], [[r,-r,-r],[-r,-r,-r],[-r,r,-r],[r,r,-r]]],
+      [[1,0,0],  [[r,-r,r],[r,-r,-r],[r,r,-r],[r,r,r]]],
+      [[-1,0,0], [[-r,-r,-r],[-r,-r,r],[-r,r,r],[-r,r,-r]]],
+      [[0,1,0],  [[-r,r,r],[r,r,r],[r,r,-r],[-r,r,-r]]],
+      [[0,-1,0], [[-r,-r,-r],[r,-r,-r],[r,-r,r],[-r,-r,r]]]
+    ];
+    faces.forEach(([n, pts], f) => {
+      const b = pos.length / 3;
+      const c = faceCols ? faceCols[f % faceCols.length] : [1, 1, 1];
+      const uvs = [[0,0],[1,0],[1,1],[0,1]];
+      pts.forEach((p, i) => {
+        pos.push(...p); norm.push(...n); uv.push(...uvs[i]); col.push(...c);
+      });
+      indices.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    });
+    return { pos, norm, uv, col, indices };
+  }
+
+  // 3D Helical Coil Spring mesh for XScreenSaver/SGI Sproingies!
+  function buildSproingieCoil(turns = 3.5, segs = 96, ringSegs = 8) {
+    const pos = [], norm = [], indices = [];
+    for (let i = 0; i <= segs; i++) {
+      const u = i / segs;
+      const a = u * Math.PI * 2 * turns;
+      const R = 0.24 + 0.12 * Math.sin(u * Math.PI);
+      const y = u * 1.15;
+      const cx = Math.cos(a) * R, cz = Math.sin(a) * R;
+      const rx = Math.cos(a), rz = Math.sin(a);
+      const rTube = 0.068;
+      for (let j = 0; j <= ringSegs; j++) {
+        const b = (j / ringSegs) * Math.PI * 2;
+        const cb = Math.cos(b), sb = Math.sin(b);
+        const nx = rx * cb, ny = sb, nz = rz * cb;
+        pos.push(cx + nx * rTube, y + ny * rTube, cz + nz * rTube);
+        norm.push(nx, ny, nz);
+      }
+    }
+    const st = ringSegs + 1;
+    for (let i = 0; i < segs; i++) {
+      for (let j = 0; j < ringSegs; j++) {
+        const a = i * st + j, b = a + st;
+        indices.push(a, b, a + 1, b, b + 1, a + 1);
+      }
+    }
+    return { pos, norm, indices };
+  }
+
+  // Procedural 256x128 Earth planet texture for XScreenSaver GLPlanet
+  function buildPlanetTexture(gl, nearest) {
+    return makeTexture(gl, 256, (ctx, S) => {
+      const img = ctx.createImageData(S, S);
+      const d = img.data;
+      const hash = (ix, iy) => {
+        let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263);
+        n = Math.imul(n ^ (n >>> 13), 1274126177);
+        return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+      };
+      const vn = (x, y) => {
+        const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+        const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+        const a = hash(ix, iy), b = hash(ix + 1, iy), c = hash(ix, iy + 1), e = hash(ix + 1, iy + 1);
+        return a + (b - a) * ux + (c - a) * uy + (a - b - c + e) * ux * uy;
+      };
+      const fbm = (x, y) => vn(x, y) * 0.5 + vn(x * 2.04, y * 2.04) * 0.25 + vn(x * 4.1, y * 4.1) * 0.125 + vn(x * 8.2, y * 8.2) * 0.0625;
+      for (let y = 0; y < S; y++) {
+        const lat = (y / S - 0.5) * Math.PI;
+        for (let x = 0; x < S; x++) {
+          const lon = (x / S) * Math.PI * 2;
+          const px = Math.cos(lon) * Math.cos(lat) * 2.4 + 4.1;
+          const py = Math.sin(lon) * Math.cos(lat) * 2.4 + 2.3;
+          const pz = Math.sin(lat) * 2.4;
+          const land = fbm(px + pz * 0.65, py - pz * 0.55);
+          const polar = Math.abs(lat) > 1.22 + (land - 0.5) * 0.22;
+          let R, G, B;
+          if (polar) { R = 236; G = 242; B = 248; }
+          else if (land > 0.50) {
+            const el = Math.min(1, (land - 0.50) * 3.5);
+            const arid = Math.abs(lat) < 0.55 ? Math.max(0, Math.min(1, (fbm(px * 1.8, py * 1.8) - 0.42) * 2.8)) : 0;
+            R = 52 + arid * 125 + el * 72; G = 128 + arid * 44 + el * 50; B = 48 + arid * 32 + el * 36;
+          } else {
+            const sh = Math.max(0, (land - 0.43) / 0.07);
+            R = 14 + sh * 28; G = 68 + sh * 82; B = 152 + sh * 58;
+          }
+          const cl = Math.max(0, Math.min(1, (fbm(px * 2.1 + 7.2, py * 2.1 + pz * 1.4) - 0.55) * 3.8));
+          R = R * (1 - cl * 0.78) + 248 * cl * 0.78;
+          G = G * (1 - cl * 0.78) + 250 * cl * 0.78;
+          B = B * (1 - cl * 0.78) + 255 * cl * 0.78;
+          const idx = (y * S + x) * 4;
+          d[idx] = Math.min(255, Math.round(R));
+          d[idx + 1] = Math.min(255, Math.round(G));
+          d[idx + 2] = Math.min(255, Math.round(B));
+          d[idx + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    }, false, nearest);
+  }
+
+  // Faceted Platonic Octahedron & Dodecahedron for NeXT Polyhedra
+  function buildOctahedron(r = 1.0) {
+    const v = [[0,r,0],[0,-r,0],[r,0,0],[-r,0,0],[0,0,r],[0,0,-r]];
+    const f = [[0,4,2],[0,2,5],[0,5,3],[0,3,4],[1,2,4],[1,5,2],[1,3,5],[1,4,3]];
+    const cols = [[0.92,0.22,0.20],[0.20,0.82,0.34],[0.22,0.48,0.95],[0.96,0.82,0.16],[0.18,0.84,0.86],[0.88,0.24,0.82],[0.95,0.52,0.16],[0.78,0.82,0.90]];
+    const pos = [], norm = [], col = [], indices = [];
+    f.forEach(([a, b, c], i) => {
+      const va = v[a], vb = v[b], vc = v[c];
+      const ux = vb[0]-va[0], uy = vb[1]-va[1], uz = vb[2]-va[2];
+      const wx = vc[0]-va[0], wy = vc[1]-va[1], wz = vc[2]-va[2];
+      let nx = uy*wz - uz*wy, ny = uz*wx - ux*wz, nz = ux*wy - uy*wx;
+      const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+      pos.push(...va, ...vb, ...vc);
+      norm.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+      col.push(...cols[i], ...cols[i], ...cols[i]);
+      indices.push(i * 3, i * 3 + 1, i * 3 + 2);
+    });
+    return { pos, norm, col, indices };
   }
 
   // -------- Authentic Procedural Win95 ssmaze.scr & HD Textures --------
@@ -1449,7 +1679,8 @@
         uUseTex: getU("uUseTex"), uTex: getU("uTex"), uUnlitTex: getU("uUnlitTex"),
         uFogDensity: getU("uFogDensity"), uFogColor: getU("uFogColor"),
         uPalTint: getU("uPalTint"), uMono: getU("uMono"),
-        uChrome: getU("uChrome"), uAlpha: getU("uAlpha"), uDither: getU("uDither")
+        uChrome: getU("uChrome"), uAlpha: getU("uAlpha"), uDither: getU("uDither"),
+        uGouraud: getU("uGouraud")
       };
 
       // Offscreen non-MSAA software-style FBO for crisp aliased polygon edges in Original Win95 mode
@@ -1472,6 +1703,20 @@
       this.cyl = makeMesh(gl, buildCylinder(20, 0.17, 0.88, false));
       this.flange = makeMesh(gl, buildCylinder(20, 0.25, 0.14, true));
       this.sphere = makeMesh(gl, buildSphere(15, 22, 0.255));
+      this.unitSphere = makeMesh(gl, buildSphere(24, 32, 1.0));
+      this.unitCyl = makeMesh(gl, buildCylinder(12, 0.045, 1.0, false));
+      this.unitCube = makeMesh(gl, buildUnitCube(0.5));
+      this.nextCube = makeMesh(gl, buildUnitCube(0.85, [
+        [0.14, 0.14, 0.16], [0.92, 0.22, 0.22], [0.18, 0.76, 0.30],
+        [0.20, 0.48, 0.96], [0.96, 0.82, 0.14], [0.86, 0.24, 0.80]
+      ]));
+      this.octa = makeMesh(gl, buildOctahedron(1.15));
+      this.gearRed = makeMesh(gl, buildGLGear(0.50, 2.0, 0.50, 20, 0.35));
+      this.gearGreen = makeMesh(gl, buildGLGear(0.25, 1.0, 1.0, 10, 0.35));
+      this.gearBlue = makeMesh(gl, buildGLGear(0.65, 1.0, 0.25, 10, 0.35));
+      this.coil = makeMesh(gl, buildSproingieCoil());
+      this.planetTexRetro = null;
+      this.planetTexHD = null;
       this.teapot = makeMesh(gl, buildTeapot());
       this.icosa = buildIcosahedron(0.24);
       this.icosaMesh = makeMesh(gl, this.icosa);
@@ -1493,12 +1738,12 @@
       this.dynUV = gl.createBuffer();
       this.dynCol = gl.createBuffer();
       this.dynIdx = gl.createBuffer();
-      this._dynPosArr = new Float32Array(3600);
-      this._dynNormArr = new Float32Array(3600);
-      this._dynColArr = new Float32Array(3600);
+      this._dynPosArr = new Float32Array(12000);
+      this._dynNormArr = new Float32Array(12000);
+      this._dynColArr = new Float32Array(12000);
       this._dynColArr.fill(1);
-      this._dynUVArr = new Float32Array(2400);
-      this._dynIdxArr = new Uint16Array(7200);
+      this._dynUVArr = new Float32Array(8000);
+      this._dynIdxArr = new Uint16Array(24000);
 
       this.projMat = new Float32Array(16);
       this.viewMat = new Float32Array(16);
@@ -1579,11 +1824,14 @@
       gl.viewport(0, 0, this.canvas.width, this.canvas.height);
 
       gl.useProgram(this.prog);
-      gl.clearColor(0, 0, 0, 1);
+      const isAtlantis = mode === "sgi_atlantis";
+      if (isAtlantis) gl.clearColor(0.0, 0.36, 0.64, 1.0);
+      else gl.clearColor(0, 0, 0, 1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.uniform3fv(this.loc.uPalTint, pal.tint);
       gl.uniform1f(this.loc.uMono, pal.mono);
       gl.uniform1f(this.loc.uDither, isHD ? 0.0 : 1.0);
+      gl.uniform1f(this.loc.uGouraud, isHD ? 0.0 : 1.0);
       gl.uniform1f(this.loc.uUnlitTex, 0.0);
       gl.uniform1f(this.loc.uFogDensity, 0.0);
       gl.uniform3f(this.loc.uFogColor, 0, 0, 0);
@@ -1600,6 +1848,18 @@
       else if (mode === "flowerbox3d") this.renderFlowerBox(t, pal, dens);
       else if (mode === "flyingobjects3d") this.renderFlyingObjects(t, pal);
       else if (mode === "text3d") this.renderText3D(t, pal, clockText || "OpenGL");
+      else if (mode === "sgi_gears") this.renderGears(t, pal);
+      else if (mode === "sgi_atlantis") this.renderAtlantis(t, pal, Boolean(isHD));
+      else if (mode === "beos_teapot") this.renderBeOSTeapot(t, pal);
+      else if (mode === "sgi_hypercube") this.renderHypercube(t, pal);
+      else if (mode === "sgi_electropaint") this.renderElectroPaint(t, pal);
+      else if (mode === "x11_sproingies") this.renderSproingies(t, pal);
+      else if (mode === "x11_glplanet") this.renderGLPlanet(t, pal, Boolean(isHD));
+      else if (mode === "x11_rubik") this.renderRubik(t, pal);
+      else if (mode === "x11_moebius") this.renderMoebius(t, pal);
+      else if (mode === "x11_superquadrics") this.renderSuperquadrics(t, pal);
+      else if (mode === "next_swirl") this.renderNextCube(t, pal);
+      else if (mode === "next_polyhedra") this.renderNextPolyhedra(t, pal);
       else drawn = false;
 
       if (useRetroFBO) {
@@ -1842,6 +2102,7 @@
       const by = (tri(t * 0.37 + 0.31) * 2 - 1) * Math.max(0.15, halfH - margin);
 
       const m = 1.25 * Math.sin(t * 1.85);
+      const shapeIdx = Math.floor(t / 12.0) % 5; // All 5 official Win95 ssflwbox.scr shapes: Cube, Pyramids, Cylinder, Spring, Tetrahedron
       const fb = density === "low" ? this.flowerLow : density === "high" ? this.flowerHigh : this.flower;
       const N = fb.N, stride = N + 1, vPerFace = stride * stride;
       const posArr = fb.posArr, normArr = fb.normArr;
@@ -1855,21 +2116,46 @@
         [[1,0,0],[0,0,1],[0,-1,0]]
       ];
 
-      const evalFace = (u, v, ax, out, off) => {
+      const evalFace = (u, v, ax, out, off, f) => {
         const [au, av, an] = ax;
         const cx0 = au[0]*u + av[0]*v + an[0];
         const cy0 = au[1]*u + av[1]*v + an[1];
         const cz0 = au[2]*u + av[2]*v + an[2];
         const r = Math.hypot(cx0, cy0, cz0) || 1;
-        // At m = 0 -> disp = 0 -> 100% exact flat Cube!
-        // At m > 0 -> cosine bell pushes face centers out into round petals while corners pull slightly in!
-        // At m < 0 -> face centers pull deep inward while 8 cube corners jut out as sharp spikes!
-        const bell = Math.cos(u * Math.PI * 0.5) * Math.cos(v * Math.PI * 0.5);
-        const disp = m * (bell * 1.28 - (u*u + v*v) * 0.22);
-        const k = 0.82 * (1 + disp / r);
-        out[off]     = cx0 * k;
-        out[off + 1] = cy0 * k;
-        out[off + 2] = cz0 * k;
+        let x, y, z;
+        if (shapeIdx === 0) {
+          // 0. Cube <-> Flower <-> Star
+          const bell = Math.cos(u * Math.PI * 0.5) * Math.cos(v * Math.PI * 0.5);
+          const k = 0.82 * (1 + m * (bell * 1.28 - (u*u + v*v) * 0.22) / r);
+          x = cx0 * k; y = cy0 * k; z = cz0 * k;
+        } else if (shapeIdx === 1) {
+          // 1. Pyramids (6-sided starburst octahedron morph)
+          const pyr = (1 - Math.abs(u)) * (1 - Math.abs(v));
+          const k = 0.78 * (0.85 + 0.45 * pyr + m * (pyr * 1.45 - 0.32));
+          x = cx0 * k / Math.pow(r, 0.35); y = cy0 * k / Math.pow(r, 0.35); z = cz0 * k / Math.pow(r, 0.35);
+        } else if (shapeIdx === 2) {
+          // 2. Cylinder (smooth rounded barrel blooming into radial ribs)
+          const radXZ = Math.hypot(cx0, cz0) || 1;
+          const rib = Math.sin(Math.atan2(cz0, cx0) * 6.0) * 0.26 * m;
+          const bulge = 1.0 + Math.cos(cy0 * Math.PI * 0.5) * m * 0.48 + rib;
+          x = (cx0 / radXZ) * (0.86 + (radXZ - 1) * 0.15) * bulge;
+          y = cy0 * (0.98 - m * 0.16);
+          z = (cz0 / radXZ) * (0.86 + (radXZ - 1) * 0.15) * bulge;
+        } else if (shapeIdx === 3) {
+          // 3. Spring / Toroidal Twist
+          const ang = Math.atan2(cz0, cx0);
+          const tw = ang + cy0 * 1.8 * m;
+          const rad = 0.78 + 0.32 * Math.cos(cy0 * Math.PI * 1.5 + m * 2.0);
+          x = Math.cos(tw) * rad * (0.72 + Math.abs(u) * 0.28);
+          y = cy0 * 1.05;
+          z = Math.sin(tw) * rad * (0.72 + Math.abs(v) * 0.28);
+        } else {
+          // 4. Tetrahedron / Spiked Crystal
+          const tet = Math.max(Math.abs(cx0 + cy0 + cz0), Math.abs(cx0 - cy0 - cz0), Math.abs(-cx0 + cy0 - cz0), Math.abs(-cx0 - cy0 + cz0));
+          const k = (1.15 / Math.max(0.55, tet)) * (1.0 + m * (0.42 * Math.cos(u * Math.PI) * Math.cos(v * Math.PI)));
+          x = cx0 * k * 0.92; y = cy0 * k * 0.92; z = cz0 * k * 0.92;
+        }
+        out[off] = x; out[off + 1] = y; out[off + 2] = z;
       };
 
       for (let f = 0; f < 6; f++) {
@@ -1879,7 +2165,7 @@
           const u = -1 + (2 * i) / N;
           for (let j = 0; j <= N; j++) {
             const v = -1 + (2 * j) / N;
-            evalFace(u, v, ax, posArr, (fBase + i * stride + j) * 3);
+            evalFace(u, v, ax, posArr, (fBase + i * stride + j) * 3, f);
           }
         }
         // Smooth per-vertex normals via grid tangent cross product (zero flat-quad faceting!)
@@ -1951,7 +2237,7 @@
       const bx = (tri(t * 0.42) * 2 - 1) * Math.max(0.15, halfW - 1.55);
       const by = (tri(t * 0.33 + 0.21) * 2 - 1) * Math.max(0.15, halfH - 1.25);
 
-      const phase = Math.floor(t / 10.0) % 3;
+      const phase = Math.floor(t / 9.0) % 5; // All 5 official Win95 ss3dfo.scr styles: Windows Logo, Ribbon, Explode, 2-D Splash, Twist!
       const pos = this._dynPosArr, norm = this._dynNormArr, col = this._dynColArr, idx = this._dynIdxArr;
       let vp = 0, ip = 0, vc = 0;
 
@@ -2038,7 +2324,7 @@
         }
         m4.fromEulerTranslateScaleInto(this.tmpMat, bx, by, 0, Math.sin(t * 0.9) * 0.45, t * 0.95, 0.35, 1, 1, 1);
         this.drawDynamicTyped(vp, ip, this.tmpMat, [1, 1, 1], { vertColor: true, chrome: true, shininess: 110, spec: 0.95, ambient: 0.28 });
-      } else {
+      } else if (phase === 2) {
         // Authentic ss3dfo "Explode": faceted metallic icosphere breathing/exploding outward along face normals!
         const burst = Math.pow(Math.max(0, Math.sin(t * 2.6)), 1.8) * 1.15;
         const rv = this.icosa.rawVerts, rf = this.icosa.rawFaces;
@@ -2066,6 +2352,60 @@
         }
         m4.fromEulerTranslateScaleInto(this.tmpMat, bx, by, 0, t * 1.2, t * 1.6, 0, 1, 1, 1);
         this.drawDynamicTyped(vp, ip, this.tmpMat, [1, 1, 1], { vertColor: true, chrome: true, shininess: 120, spec: 1.0, ambient: 0.28 });
+      } else if (phase === 3) {
+        // Authentic ss3dfo "2-D Splash": rippling iridescent 3D sinusoidal water-drop sheet!
+        const nx = 26, ny = 26, st = nx + 1;
+        for (let j = 0; j <= ny; j++) {
+          const v = (j / ny - 0.5) * 2.8;
+          for (let i = 0; i <= nx; i++) {
+            const u = (i / nx - 0.5) * 2.8;
+            const r = Math.hypot(u, v);
+            const z = Math.cos(r * 5.2 - t * 6.5) * Math.exp(-r * 0.65) * 0.68;
+            const dzdr = (-5.2 * Math.sin(r * 5.2 - t * 6.5) - 0.65 * Math.cos(r * 5.2 - t * 6.5)) * Math.exp(-r * 0.65) * 0.68;
+            const invR = r > 1e-4 ? 1 / r : 0;
+            const dx = dzdr * u * invR, dy = dzdr * v * invR;
+            const nl = Math.hypot(dx, dy, 1);
+            pos[vp] = u; pos[vp + 1] = v; pos[vp + 2] = z;
+            norm[vp] = -dx / nl; norm[vp + 1] = -dy / nl; norm[vp + 2] = 1 / nl;
+            const hue = 0.5 + 0.5 * Math.sin(r * 2.4 - t * 2.0);
+            col[vp] = 0.14 + hue * 0.45; col[vp + 1] = 0.52 + hue * 0.36; col[vp + 2] = 0.96;
+            vp += 3; vc++;
+          }
+        }
+        for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+          const a = j * st + i, d = a + st;
+          idx[ip++] = a; idx[ip++] = d; idx[ip++] = a + 1;
+          idx[ip++] = d; idx[ip++] = d + 1; idx[ip++] = a + 1;
+        }
+        m4.fromEulerTranslateScaleInto(this.tmpMat, bx * 0.5, by * 0.5, 0, -0.82 + Math.sin(t * 0.6) * 0.25, Math.cos(t * 0.5) * 0.4, t * 0.25, 1, 1, 1);
+        this.drawDynamicTyped(vp, ip, this.tmpMat, [1, 1, 1], { vertColor: true, shininess: 112, spec: 0.95, ambient: 0.26 });
+      } else {
+        // Authentic ss3dfo "Twist": twisting multi-striped Möbius torus ribbon!
+        const uSegs = 48, vSegs = 10, st = vSegs + 1;
+        for (let i = 0; i <= uSegs; i++) {
+          const u = (i / uSegs) * Math.PI * 2;
+          const twist = u * 1.5 + t * 2.2;
+          const R = 1.05;
+          for (let j = 0; j <= vSegs; j++) {
+            const v = (j / vSegs - 0.5) * 0.72;
+            const ct = Math.cos(twist), stw = Math.sin(twist);
+            const rr = R + v * ct;
+            const x = rr * Math.cos(u), y = v * stw, z = rr * Math.sin(u);
+            const nx = -stw * Math.cos(u), ny = ct, nz = -stw * Math.sin(u);
+            pos[vp] = x; pos[vp + 1] = y; pos[vp + 2] = z;
+            norm[vp] = nx; norm[vp + 1] = ny; norm[vp + 2] = nz;
+            const stripe = ((i >> 1) & 1) === 0;
+            col[vp] = stripe ? 0.94 : 0.16; col[vp + 1] = stripe ? 0.22 : 0.76; col[vp + 2] = stripe ? 0.58 : 0.94;
+            vp += 3; vc++;
+          }
+        }
+        for (let i = 0; i < uSegs; i++) for (let j = 0; j < vSegs; j++) {
+          const a = i * st + j, d = a + st;
+          idx[ip++] = a; idx[ip++] = d; idx[ip++] = a + 1;
+          idx[ip++] = d; idx[ip++] = d + 1; idx[ip++] = a + 1;
+        }
+        m4.fromEulerTranslateScaleInto(this.tmpMat, bx * 0.7, by * 0.7, 0, t * 0.75, t * 1.05, t * 0.4, 1, 1, 1);
+        this.drawDynamicTyped(vp, ip, this.tmpMat, [1, 1, 1], { vertColor: true, shininess: 96, spec: 0.92, ambient: 0.26 });
       }
     }
 
@@ -2119,9 +2459,13 @@
 
       const bx = (tri(t * 0.24) * 2 - 1) * 0.65 * Math.min(1.4, aspect);
       const by = (tri(t * 0.19 + 0.4) * 2 - 1) * 0.55;
-      const ry = Math.sin(t * 1.45) * 0.62;
-      const rx = Math.sin(t * 0.92) * 0.24;
-      const rz = Math.cos(t * 0.64) * 0.08;
+      // Cycle authentic Win95 sstext3d.scr motion styles: See-Saw, Spin, Wobble, Tumble
+      const spinStyle = Math.floor(t / 12.0) % 4;
+      let rx, ry, rz;
+      if (spinStyle === 0) { rx = Math.sin(t * 0.92) * 0.24; ry = Math.sin(t * 1.45) * 0.68; rz = Math.cos(t * 0.64) * 0.08; }
+      else if (spinStyle === 1) { rx = 0.18; ry = t * 1.45; rz = 0.0; }
+      else if (spinStyle === 2) { rx = Math.sin(t * 1.8) * 0.45; ry = Math.cos(t * 1.8) * 0.45; rz = Math.sin(t * 1.2) * 0.24; }
+      else { rx = t * 0.95; ry = t * 1.25; rz = t * 0.55; }
       m4.fromEulerTranslateScaleInto(this.tmpMat, bx, by, 0, rx, ry, rz, spanScale, spanScale, spanScale);
 
       let curX = -totalAdv * 0.5;
@@ -2176,6 +2520,473 @@
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.dynIdx);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this._dynIdxArr.subarray(0, idxLen), gl.DYNAMIC_DRAW);
       gl.drawElements(gl.TRIANGLES, idxLen, gl.UNSIGNED_SHORT, 0);
+    }
+
+    // 6. Authentic 1995 SGI/Mesa glxgears (Brian Paul): Red 20-tooth, Green 10-tooth, Blue 10-tooth meshing gears!
+    renderGears(t, pal) {
+      const gl = this.gl;
+      const eye = this.tmpEye, target = this.tmpTarget, up = this.tmpUp;
+      const camYaw = Math.sin(t * 0.55) * 0.62;
+      const camPitch = 0.34 + Math.cos(t * 0.42) * 0.22;
+      const dist = 12.2;
+      eye[0] = Math.sin(camYaw) * Math.cos(camPitch) * dist;
+      eye[1] = Math.sin(camPitch) * dist;
+      eye[2] = Math.cos(camYaw) * Math.cos(camPitch) * dist;
+      target[0] = 0.2; target[1] = 0.2; target[2] = 0;
+      up[0] = 0; up[1] = 1; up[2] = 0;
+      gl.uniformMatrix4fv(this.loc.uView, false, m4.lookAtInto(this.viewMat, eye, target, up));
+      gl.uniform3fv(this.loc.uCamPos, eye);
+      gl.uniform3f(this.loc.uLightPos, 5.0, 5.0, 10.0);
+      gl.uniform3f(this.loc.uLight2Pos, -6.0, -4.0, 6.0);
+
+      const angle = t * 2.2;
+      // Red gear (20 teeth) at (-1.5, -1.0, 0)
+      m4.fromEulerTranslateScaleInto(this.tmpMat, -1.5, -1.0, 0, 0, 0, angle, 1, 1, 1);
+      bindAndDraw(gl, this.loc, this.gearRed, this.tmpMat, [0.84, 0.12, 0.12], { shininess: 48, spec: 0.55, ambient: 0.24 });
+      // Green gear (10 teeth, -2x speed) at (1.6, -1.0, 0)
+      m4.fromEulerTranslateScaleInto(this.tmpMat, 1.6, -1.0, 0, 0, 0, -2.0 * angle - 0.16, 1, 1, 1);
+      bindAndDraw(gl, this.loc, this.gearGreen, this.tmpMat, [0.12, 0.80, 0.24], { shininess: 48, spec: 0.55, ambient: 0.24 });
+      // Blue gear (10 teeth, -2x speed) at (-1.55, 2.1, 0)
+      m4.fromEulerTranslateScaleInto(this.tmpMat, -1.55, 2.1, 0, 0, 0, -2.0 * angle - 0.44, 1, 1, 1);
+      bindAndDraw(gl, this.loc, this.gearBlue, this.tmpMat, [0.18, 0.36, 0.92], { shininess: 48, spec: 0.55, ambient: 0.24 });
+    }
+
+    // 7. Authentic 1994 SGI IRIX OpenGL Atlantis: Articulated 3D Whale, Sharks & Dolphins in OpenGL GL_FOG!
+    renderAtlantis(t, pal, isHD) {
+      const gl = this.gl;
+      const eye = this.tmpEye, target = this.tmpTarget, up = this.tmpUp;
+      eye[0] = Math.sin(t * 0.25) * 4.5; eye[1] = 1.4 + Math.cos(t * 0.3) * 0.8; eye[2] = 12.5;
+      target[0] = 0; target[1] = 0; target[2] = 0;
+      up[0] = 0; up[1] = 1; up[2] = 0;
+      gl.uniformMatrix4fv(this.loc.uView, false, m4.lookAtInto(this.viewMat, eye, target, up));
+      gl.uniform3fv(this.loc.uCamPos, eye);
+      gl.uniform3f(this.loc.uLightPos, 0, 18, 8);
+      gl.uniform3f(this.loc.uLight2Pos, -8, -4, 6);
+      gl.uniform1f(this.loc.uFogDensity, 0.052);
+      gl.uniform3f(this.loc.uFogColor, 0.0, 0.36, 0.64);
+
+      const drawSwimmer = (cx, cy, cz, yaw, scale, len, colTop, colBot, phase, isWhale) => {
+        const pos = this._dynPosArr, norm = this._dynNormArr, col = this._dynColArr, idx = this._dynIdxArr;
+        let vp = 0, ip = 0, vc = 0;
+        const segs = 14, rings = 10, st = rings + 1;
+        for (let i = 0; i <= segs; i++) {
+          const u = i / segs; // 0 = nose, 1 = tail fluke
+          const z0 = (0.5 - u) * len;
+          const wag = Math.sin(t * (isWhale ? 2.4 : 4.8) - u * 4.2 + phase) * u * u * 0.55;
+          const profile = u < 0.25 ? Math.sin((u / 0.25) * Math.PI * 0.5)
+            : u < 0.82 ? Math.cos(((u - 0.25) / 0.57) * Math.PI * 0.46)
+            : 0.14 + (u - 0.82) * 2.2;
+          const rx = scale * profile * (u > 0.84 ? (isWhale ? 2.4 : 0.55) : 0.78);
+          const ry = scale * profile * (u > 0.84 ? (isWhale ? 0.35 : 2.2) : 0.92);
+          for (let j = 0; j <= rings; j++) {
+            const a = (j / rings) * Math.PI * 2;
+            const ca = Math.cos(a), sa = Math.sin(a);
+            const sx = ca * rx + (isWhale ? 0 : wag);
+            const sy = sa * ry + (isWhale ? wag * 0.75 : 0);
+            pos[vp] = sx; pos[vp + 1] = sy; pos[vp + 2] = z0;
+            norm[vp] = ca; norm[vp + 1] = sa; norm[vp + 2] = 0.12;
+            const c = sa > -0.15 ? colTop : colBot;
+            col[vp] = c[0]; col[vp + 1] = c[1]; col[vp + 2] = c[2];
+            vp += 3; vc++;
+          }
+        }
+        for (let i = 0; i < segs; i++) for (let j = 0; j < rings; j++) {
+          const a = i * st + j, b = a + st;
+          idx[ip++] = a; idx[ip++] = b; idx[ip++] = a + 1;
+          idx[ip++] = b; idx[ip++] = b + 1; idx[ip++] = a + 1;
+        }
+        // Dorsal fin & pectoral flippers
+        const addFin = (fx0, fy0, fz0, fx1, fy1, fz1, fx2, fy2, fz2, nx, ny, nz, c) => {
+          const b = vc;
+          pos[vp] = fx0; pos[vp+1] = fy0; pos[vp+2] = fz0; norm[vp] = nx; norm[vp+1] = ny; norm[vp+2] = nz; col[vp] = c[0]; col[vp+1] = c[1]; col[vp+2] = c[2]; vp += 3;
+          pos[vp] = fx1; pos[vp+1] = fy1; pos[vp+2] = fz1; norm[vp] = nx; norm[vp+1] = ny; norm[vp+2] = nz; col[vp] = c[0]; col[vp+1] = c[1]; col[vp+2] = c[2]; vp += 3;
+          pos[vp] = fx2; pos[vp+1] = fy2; pos[vp+2] = fz2; norm[vp] = nx; norm[vp+1] = ny; norm[vp+2] = nz; col[vp] = c[0]; col[vp+1] = c[1]; col[vp+2] = c[2]; vp += 3;
+          idx[ip++] = b; idx[ip++] = b + 1; idx[ip++] = b + 2; vc += 3;
+        };
+        if (!isWhale) {
+          addFin(0, scale * 0.72, len * 0.14, 0, scale * 1.65, -len * 0.08, 0, scale * 0.55, -len * 0.16, 1, 0, 0, colTop);
+        }
+        for (const sgn of [-1, 1]) {
+          addFin(sgn * scale * 0.5, -scale * 0.1, len * 0.16, sgn * scale * (isWhale ? 2.5 : 1.7), -scale * 0.45, -len * 0.08, sgn * scale * 0.45, -scale * 0.15, -len * 0.06, 0, 1, 0, colTop);
+        }
+        m4.fromEulerTranslateScaleInto(this.tmpMat, cx, cy, cz, 0, yaw, 0, 1, 1, 1);
+        this.drawDynamicTyped(vp, ip, this.tmpMat, [1, 1, 1], { vertColor: true, shininess: 46, spec: 0.48, ambient: 0.34 });
+      };
+
+      // Humpback Whale orbiting deep center
+      const wa = t * 0.38;
+      drawSwimmer(Math.cos(wa) * 4.2, -0.6 + Math.sin(t * 0.5) * 0.6, Math.sin(wa) * 4.2 - 1.5, -wa, 0.78, 5.4, [0.24, 0.34, 0.48], [0.76, 0.84, 0.90], 0, true);
+      // 4 Great White Sharks circling
+      for (let s = 0; s < 4; s++) {
+        const sa = -t * (0.62 + s * 0.08) + s * 1.57;
+        const rad = 3.2 + (s % 2) * 1.8;
+        drawSwimmer(Math.cos(sa) * rad, 1.4 - s * 0.7 + Math.sin(t + s) * 0.4, Math.sin(sa) * rad, -sa + Math.PI, 0.38, 2.7, [0.46, 0.54, 0.62], [0.88, 0.92, 0.95], s * 1.4, false);
+      }
+      // 2 playful Dolphins high above
+      for (let d = 0; d < 2; d++) {
+        const da = t * 0.95 + d * Math.PI;
+        drawSwimmer(Math.cos(da) * 3.8, 2.2 + Math.sin(t * 1.4 + d) * 0.45, Math.sin(da) * 2.8, -da, 0.28, 2.0, [0.38, 0.56, 0.74], [0.85, 0.92, 0.96], d * 2.1, true);
+      }
+    }
+
+    // 8. Authentic 1998 BeOS GLTeapot: Classic bouncing/spinning Martin Newell Utah Teapot!
+    renderBeOSTeapot(t, pal) {
+      const gl = this.gl;
+      const eye = this.tmpEye, target = this.tmpTarget, up = this.tmpUp;
+      eye[0] = 0; eye[1] = 0.6; eye[2] = 4.6;
+      target[0] = 0; target[1] = 0; target[2] = 0;
+      up[0] = 0; up[1] = 1; up[2] = 0;
+      gl.uniformMatrix4fv(this.loc.uView, false, m4.lookAtInto(this.viewMat, eye, target, up));
+      gl.uniform3fv(this.loc.uCamPos, eye);
+      gl.uniform3f(this.loc.uLightPos, 6, 8, 9);
+      gl.uniform3f(this.loc.uLight2Pos, -6, -5, 5);
+      const bx = (tri(t * 0.28) * 2 - 1) * 0.85;
+      const by = (tri(t * 0.22 + 0.3) * 2 - 1) * 0.45;
+      m4.fromEulerTranslateScaleInto(this.tmpMat, bx, by, 0, 0.22 + Math.sin(t * 0.85) * 0.38, t * 1.35, Math.cos(t * 0.55) * 0.16, 2.35, 2.35, 2.35);
+      bindAndDraw(gl, this.loc, this.teapot, this.tmpMat, [0.36, 0.68, 1.0], { chrome: false, shininess: 112, spec: 1.0, ambient: 0.34 });
+    }
+
+    // 9. Authentic SGI 4D Hypercube (Tesseract rendered with Z-buffered shaded OpenGL struts & spheres!)
+    renderHypercube(t, pal) {
+      const gl = this.gl;
+      const eye = this.tmpEye, target = this.tmpTarget, up = this.tmpUp;
+      eye[0] = 0; eye[1] = 0; eye[2] = 6.2;
+      target[0] = 0; target[1] = 0; target[2] = 0; up[0] = 0; up[1] = 1; up[2] = 0;
+      gl.uniformMatrix4fv(this.loc.uView, false, m4.lookAtInto(this.viewMat, eye, target, up));
+      gl.uniform3fv(this.loc.uCamPos, eye);
+      gl.uniform3f(this.loc.uLightPos, 6, 8, 9);
+      gl.uniform3f(this.loc.uLight2Pos, -6, -6, 6);
+
+      const aXW = t * 0.95, aYW = t * 0.68, aXZ = t * 0.52;
+      const cXW = Math.cos(aXW), sXW = Math.sin(aXW);
+      const cYW = Math.cos(aYW), sYW = Math.sin(aYW);
+      const cXZ = Math.cos(aXZ), sXZ = Math.sin(aXZ);
+      const verts = [];
+      for (let i = 0; i < 16; i++) {
+        let x = (i & 1) ? 1 : -1, y = (i & 2) ? 1 : -1, z = (i & 4) ? 1 : -1, w = (i & 8) ? 1 : -1;
+        let nx = x * cXW - w * sXW, nw = x * sXW + w * cXW; x = nx; w = nw;
+        let ny = y * cYW - w * sYW; nw = y * sYW + w * cYW; y = ny; w = nw;
+        nx = x * cXZ - z * sXZ; let nz = x * sXZ + z * cXZ; x = nx; z = nz;
+        const p4 = 2.4 / (3.2 - w);
+        verts.push([x * p4, y * p4, z * p4, w]);
+      }
+      // 16 Corner spheres
+      for (let i = 0; i < 16; i++) {
+        const v = verts[i];
+        m4.fromEulerTranslateScaleInto(this.tmpMat, v[0], v[1], v[2], 0, 0, 0, 0.36, 0.36, 0.36);
+        bindAndDraw(gl, this.loc, this.sphere, this.tmpMat, v[3] > 0 ? [0.96, 0.78, 0.18] : [0.22, 0.84, 0.96], { shininess: 96, spec: 0.9, ambient: 0.28 });
+      }
+      // 32 Connecting 3D cylinders
+      for (let i = 0; i < 16; i++) {
+        for (let b = 0; b < 4; b++) {
+          const j = i ^ (1 << b);
+          if (j <= i) continue;
+          const a = verts[i], c = verts[j];
+          const dx = c[0] - a[0], dy = c[1] - a[1], dz = c[2] - a[2];
+          const len = Math.hypot(dx, dy, dz);
+          if (len < 1e-4) continue;
+          const align = m4.fromAlignY(dx, dy, dz);
+          const sc = m4.scale(1, len, 1);
+          const tr = m4.translate(a[0], a[1], a[2]);
+          m4.mulInto(this.tmpMat2, tr, align);
+          m4.mulInto(this.tmpMat, this.tmpMat2, sc);
+          const col = b === 3 ? [0.94, 0.28, 0.62] : [0.24, 0.64, 0.98];
+          bindAndDraw(gl, this.loc, this.unitCyl, this.tmpMat, col, { shininess: 88, spec: 0.85, ambient: 0.28 });
+        }
+      }
+    }
+
+    // 10. Official 1991 SGI IRIX ElectroPaint: Flowing luminous 3D OpenGL ribbon trail sweeping through depth!
+    renderElectroPaint(t, pal) {
+      const gl = this.gl;
+      const eye = this.tmpEye, target = this.tmpTarget, up = this.tmpUp;
+      eye[0] = 0; eye[1] = 0; eye[2] = 7.4;
+      target[0] = 0; target[1] = 0; target[2] = 0; up[0] = 0; up[1] = 1; up[2] = 0;
+      gl.uniformMatrix4fv(this.loc.uView, false, m4.lookAtInto(this.viewMat, eye, target, up));
+      gl.uniform3fv(this.loc.uCamPos, eye);
+      gl.uniform3f(this.loc.uLightPos, 6, 8, 10);
+      gl.uniform3f(this.loc.uLight2Pos, -6, -6, 6);
+
+      const pos = this._dynPosArr, norm = this._dynNormArr, col = this._dynColArr, idx = this._dynIdxArr;
+      let vp = 0, ip = 0, vc = 0;
+      const ribbons = 4, segs = 72;
+      for (let r = 0; r < ribbons; r++) {
+        const b = vc;
+        const ph = r * 1.57;
+        for (let i = 0; i <= segs; i++) {
+          const u = i / segs;
+          const tt = t * 1.45 - u * 3.8 + ph;
+          const cx = Math.sin(tt * 1.3 + r) * 2.8 + Math.cos(tt * 2.1) * 0.7;
+          const cy = Math.cos(tt * 1.1 - r * 0.7) * 1.9 + Math.sin(tt * 2.4) * 0.5;
+          const cz = Math.sin(tt * 0.85 + r * 1.2) * 2.4;
+          const twist = tt * 2.2 + u * 5.0;
+          const hw = 0.24 * Math.sin(u * Math.PI);
+          const wx = Math.cos(twist) * hw, wy = Math.sin(twist) * hw;
+          const fade = 0.25 + 0.75 * (1 - u);
+          const hue = (t * 0.18 + u * 0.75 + r * 0.25) % 1;
+          const h6 = hue * 6;
+          const rr = Math.max(0, Math.min(1, Math.abs(h6 - 3) - 1)) * fade;
+          const gg = Math.max(0, Math.min(1, 2 - Math.abs(h6 - 2))) * fade;
+          const bb = Math.max(0, Math.min(1, 2 - Math.abs(h6 - 4))) * fade;
+          const nx = -Math.sin(twist), ny = Math.cos(twist), nz = 0.45;
+          const nl = Math.hypot(nx, ny, nz);
+          pos[vp] = cx - wx; pos[vp+1] = cy - wy; pos[vp+2] = cz;
+          norm[vp] = nx/nl; norm[vp+1] = ny/nl; norm[vp+2] = nz/nl;
+          col[vp] = rr; col[vp+1] = gg; col[vp+2] = bb; vp += 3;
+          pos[vp] = cx + wx; pos[vp+1] = cy + wy; pos[vp+2] = cz;
+          norm[vp] = nx/nl; norm[vp+1] = ny/nl; norm[vp+2] = nz/nl;
+          col[vp] = rr; col[vp+1] = gg; col[vp+2] = bb; vp += 3;
+          vc += 2;
+        }
+        for (let i = 0; i < segs; i++) {
+          const a = b + i * 2;
+          idx[ip++] = a; idx[ip++] = a + 1; idx[ip++] = a + 2;
+          idx[ip++] = a + 1; idx[ip++] = a + 3; idx[ip++] = a + 2;
+        }
+      }
+      this.drawDynamicTyped(vp, ip, this.idMat, [1, 1, 1], { vertColor: true, shininess: 72, spec: 0.85, ambient: 0.45 });
+    }
+
+    // 11. Iconic 1996 SGI/XScreenSaver Sproingies: Colorful 3D helical springs hopping down an infinite isometric staircase!
+    renderSproingies(t, pal) {
+      const gl = this.gl;
+      const eye = this.tmpEye, target = this.tmpTarget, up = this.tmpUp;
+      eye[0] = 8.2; eye[1] = 8.4; eye[2] = 8.2;
+      target[0] = 0; target[1] = -0.8; target[2] = 0; up[0] = 0; up[1] = 1; up[2] = 0;
+      gl.uniformMatrix4fv(this.loc.uView, false, m4.lookAtInto(this.viewMat, eye, target, up));
+      gl.uniform3fv(this.loc.uCamPos, eye);
+      gl.uniform3f(this.loc.uLightPos, 10, 16, 10);
+      gl.uniform3f(this.loc.uLight2Pos, -8, 4, 8);
+
+      const scroll = (t * 0.95) % 1.0;
+      // Infinite diagonal Q*bert-style staircase cubes scrolling smoothly!
+      for (let step = -5; step <= 6; step++) {
+        for (let row = -3; row <= 3; row++) {
+          const sx = step + row - scroll;
+          const sy = -(step - scroll) * 0.92;
+          const sz = step - row - scroll;
+          const checker = ((step + row + 20) & 1) === 0;
+          const col = checker ? [0.68, 0.72, 0.80] : [0.36, 0.42, 0.54];
+          m4.fromEulerTranslateScaleInto(this.tmpMat, sx, sy - 0.5, sz, 0, 0, 0, 0.98, 0.98, 0.98);
+          bindAndDraw(gl, this.loc, this.unitCube, this.tmpMat, col, { shininess: 32, spec: 0.35, ambient: 0.30 });
+        }
+      }
+
+      // 5 colorful bouncing helical Sproingie coils squashing & leaping down the steps!
+      const coilCols = [[0.96, 0.22, 0.20], [0.20, 0.88, 0.34], [0.98, 0.82, 0.14], [0.22, 0.78, 0.96], [0.92, 0.28, 0.86]];
+      for (let k = 0; k < 5; k++) {
+        const hopProg = (t * 1.45 + k * 0.37) % 1.0;
+        const stepIdx = -3 + k * 1.5;
+        const row = (k - 2);
+        const hopArc = Math.sin(hopProg * Math.PI);
+        const squash = hopProg < 0.18 ? (0.58 + (hopProg / 0.18) * 0.42) : (1.0 + hopArc * 0.32);
+        const sx = stepIdx + row + hopProg - scroll;
+        const sy = -(stepIdx + hopProg - scroll) * 0.92 + hopArc * 1.35;
+        const sz = stepIdx - row + hopProg - scroll;
+        m4.fromEulerTranslateScaleInto(this.tmpMat, sx, sy, sz, 0, t * 2.5 + k, 0, 1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash));
+        bindAndDraw(gl, this.loc, this.coil, this.tmpMat, coilCols[k], { shininess: 96, spec: 0.92, ambient: 0.28 });
+      }
+    }
+
+    // 12. Official XScreenSaver GLPlanet: Spinning 3D Textured Earth Globe with Crisp OpenGL Terminator!
+    renderGLPlanet(t, pal, isHD) {
+      const gl = this.gl;
+      if (isHD && !this.planetTexHD) this.planetTexHD = buildPlanetTexture(gl, false);
+      if (!isHD && !this.planetTexRetro) this.planetTexRetro = buildPlanetTexture(gl, true);
+      const eye = this.tmpEye, target = this.tmpTarget, up = this.tmpUp;
+      eye[0] = 0; eye[1] = 0; eye[2] = 4.2;
+      target[0] = 0; target[1] = 0; target[2] = 0; up[0] = 0; up[1] = 1; up[2] = 0;
+      gl.uniformMatrix4fv(this.loc.uView, false, m4.lookAtInto(this.viewMat, eye, target, up));
+      gl.uniform3fv(this.loc.uCamPos, eye);
+      gl.uniform3f(this.loc.uLightPos, 9, 5, 11);
+      gl.uniform3f(this.loc.uLight2Pos, -8, -4, 4);
+      m4.fromEulerTranslateScaleInto(this.tmpMat, 0, 0, 0, 0.32, t * 0.68, -0.22, 1.38, 1.38, 1.38);
+      bindAndDraw(gl, this.loc, this.unitSphere, this.tmpMat, [1, 1, 1], {
+        tex: isHD ? this.planetTexHD : this.planetTexRetro, shininess: 32, spec: 0.42, ambient: 0.22
+      });
+    }
+
+    // 13. Official XScreenSaver Rubik: 3x3x3 Rubik's Cube Executing Smooth Animated 90-Degree Face Twists!
+    renderRubik(t, pal) {
+      const gl = this.gl;
+      const eye = this.tmpEye, target = this.tmpTarget, up = this.tmpUp;
+      eye[0] = 0; eye[1] = 0; eye[2] = 7.2;
+      target[0] = 0; target[1] = 0; target[2] = 0; up[0] = 0; up[1] = 1; up[2] = 0;
+      gl.uniformMatrix4fv(this.loc.uView, false, m4.lookAtInto(this.viewMat, eye, target, up));
+      gl.uniform3fv(this.loc.uCamPos, eye);
+      gl.uniform3f(this.loc.uLightPos, 7, 9, 10);
+      gl.uniform3f(this.loc.uLight2Pos, -7, -5, 6);
+
+      const movePeriod = 1.6;
+      const moveIdx = Math.floor(t / movePeriod);
+      const u = (t % movePeriod) / movePeriod;
+      const ease = u < 0.72 ? (u / 0.72) * (u / 0.72) * (3 - 2 * (u / 0.72)) : 1.0;
+      const axis = moveIdx % 3;
+      const layer = ((moveIdx * 7) % 3) - 1;
+      const twistAng = ease * Math.PI * 0.5 * ((moveIdx & 1) ? 1 : -1);
+
+      const cubeRot = m4.fromEulerTranslateScaleInto(new Float32Array(16), 0, 0, 0, t * 0.58, t * 0.82, t * 0.32, 1, 1, 1);
+      const stickerCols = [[0.92,0.14,0.12],[0.96,0.52,0.08],[0.12,0.74,0.24],[0.14,0.36,0.92],[0.96,0.96,0.96],[0.96,0.84,0.12]];
+      const sp = 0.72;
+      for (let ix = -1; ix <= 1; ix++) for (let iy = -1; iy <= 1; iy++) for (let iz = -1; iz <= 1; iz++) {
+        const inSlice = (axis === 0 && ix === layer) || (axis === 1 && iy === layer) || (axis === 2 && iz === layer);
+        let lx = ix * sp, ly = iy * sp, lz = iz * sp;
+        let sMat = this.idMat;
+        if (inSlice) {
+          sMat = axis === 0 ? m4.rotX(twistAng) : axis === 1 ? m4.rotY(twistAng) : m4.rotZ(twistAng);
+        }
+        const local = m4.mul(sMat, m4.mul(m4.translate(lx, ly, lz), m4.scale(0.66, 0.66, 0.66)));
+        m4.mulInto(this.tmpMat, cubeRot, local);
+        bindAndDraw(gl, this.loc, this.unitCube, this.tmpMat, [0.10, 0.10, 0.12], { shininess: 64, spec: 0.55, ambient: 0.24 });
+
+        // Colored outer face stickers (slightly raised beveled tiles)
+        const faces = [
+          [iz === 1,  [0, 0, 0.34], [0.54, 0.54, 0.04], stickerCols[0]],
+          [iz === -1, [0, 0, -0.34],[0.54, 0.54, 0.04], stickerCols[1]],
+          [ix === 1,  [0.34, 0, 0], [0.04, 0.54, 0.54], stickerCols[2]],
+          [ix === -1, [-0.34, 0, 0],[0.04, 0.54, 0.54], stickerCols[3]],
+          [iy === 1,  [0, 0.34, 0], [0.54, 0.04, 0.54], stickerCols[4]],
+          [iy === -1, [0, -0.34, 0],[0.54, 0.04, 0.54], stickerCols[5]]
+        ];
+        for (const [show, off, sc, col] of faces) {
+          if (!show) continue;
+          const stLocal = m4.mul(sMat, m4.mul(m4.translate(lx + off[0], ly + off[1], lz + off[2]), m4.scale(sc[0], sc[1], sc[2])));
+          m4.mulInto(this.tmpMat, cubeRot, stLocal);
+          bindAndDraw(gl, this.loc, this.unitCube, this.tmpMat, col, { shininess: 92, spec: 0.80, ambient: 0.26 });
+        }
+      }
+    }
+
+    // 14. Official XScreenSaver Moebius: Twisted 3D OpenGL Möbius Ring with Orbiting Gear Teeth!
+    renderMoebius(t, pal) {
+      const gl = this.gl;
+      const eye = this.tmpEye, target = this.tmpTarget, up = this.tmpUp;
+      eye[0] = 0; eye[1] = 0; eye[2] = 6.2;
+      target[0] = 0; target[1] = 0; target[2] = 0; up[0] = 0; up[1] = 1; up[2] = 0;
+      gl.uniformMatrix4fv(this.loc.uView, false, m4.lookAtInto(this.viewMat, eye, target, up));
+      gl.uniform3fv(this.loc.uCamPos, eye);
+      gl.uniform3f(this.loc.uLightPos, 6, 8, 10);
+      gl.uniform3f(this.loc.uLight2Pos, -6, -6, 6);
+
+      const pos = this._dynPosArr, norm = this._dynNormArr, col = this._dynColArr, idx = this._dynIdxArr;
+      let vp = 0, ip = 0, vc = 0;
+      const uSegs = 64, vSegs = 10, st = vSegs + 1;
+      for (let i = 0; i <= uSegs; i++) {
+        const u = (i / uSegs) * Math.PI * 2;
+        const halfU = u * 0.5;
+        const R = 1.65;
+        for (let j = 0; j <= vSegs; j++) {
+          const v = (j / vSegs - 0.5) * 0.88;
+          const ch = Math.cos(halfU), sh = Math.sin(halfU);
+          const rr = R + v * ch;
+          pos[vp] = rr * Math.cos(u); pos[vp + 1] = v * sh; pos[vp + 2] = rr * Math.sin(u);
+          norm[vp] = -sh * Math.cos(u); norm[vp + 1] = ch; norm[vp + 2] = -sh * Math.sin(u);
+          const checker = ((i >> 1) + (j >> 1)) & 1;
+          col[vp] = checker ? 0.90 : 0.24; col[vp + 1] = checker ? 0.68 : 0.52; col[vp + 2] = checker ? 0.24 : 0.88;
+          vp += 3; vc++;
+        }
+      }
+      for (let i = 0; i < uSegs; i++) for (let j = 0; j < vSegs; j++) {
+        const a = i * st + j, d = a + st;
+        idx[ip++] = a; idx[ip++] = d; idx[ip++] = a + 1;
+        idx[ip++] = d; idx[ip++] = d + 1; idx[ip++] = a + 1;
+      }
+      const rotMat = m4.fromEulerTranslateScaleInto(new Float32Array(16), 0, 0, 0, 0.55 + Math.sin(t * 0.6) * 0.35, t * 0.72, t * 0.28, 1, 1, 1);
+      this.drawDynamicTyped(vp, ip, rotMat, [1, 1, 1], { vertColor: true, shininess: 96, spec: 0.92, ambient: 0.28 });
+
+      // 4 meshing gears riding along the Möbius centerline!
+      for (let g = 0; g < 4; g++) {
+        const u = (t * 0.85 + g * Math.PI * 0.5) % (Math.PI * 2);
+        const gx = Math.cos(u) * 1.65, gz = Math.sin(u) * 1.65;
+        const local = m4.fromEulerTranslateScaleInto(new Float32Array(16), gx, 0, gz, u * 0.5, -u, t * 3.5 * (g % 2 ? 1 : -1), 0.34, 0.34, 0.34);
+        m4.mulInto(this.tmpMat, rotMat, local);
+        bindAndDraw(gl, this.loc, this.gearGreen, this.tmpMat, g % 2 ? [0.92, 0.32, 0.24] : [0.22, 0.84, 0.44], { shininess: 88, spec: 0.85, ambient: 0.28 });
+      }
+    }
+
+    // 15. Official XScreenSaver Superquadrics: Morphing OpenGL 3D Superellipsoids!
+    renderSuperquadrics(t, pal) {
+      const gl = this.gl;
+      const eye = this.tmpEye, target = this.tmpTarget, up = this.tmpUp;
+      eye[0] = 0; eye[1] = 0; eye[2] = 5.4;
+      target[0] = 0; target[1] = 0; target[2] = 0; up[0] = 0; up[1] = 1; up[2] = 0;
+      gl.uniformMatrix4fv(this.loc.uView, false, m4.lookAtInto(this.viewMat, eye, target, up));
+      gl.uniform3fv(this.loc.uCamPos, eye);
+      gl.uniform3f(this.loc.uLightPos, 6, 8, 10);
+      gl.uniform3f(this.loc.uLight2Pos, -6, -5, 6);
+
+      const spow = (v, e) => (v < 0 ? -Math.pow(-v, e) : Math.pow(v, e));
+      const e1 = 0.35 + (0.5 + 0.5 * Math.sin(t * 0.85)) * 2.15;
+      const e2 = 0.35 + (0.5 + 0.5 * Math.cos(t * 0.65)) * 2.15;
+      const pos = this._dynPosArr, norm = this._dynNormArr, col = this._dynColArr, idx = this._dynIdxArr;
+      let vp = 0, ip = 0, vc = 0;
+      const lat = 26, lon = 34, st = lon + 1;
+      for (let i = 0; i <= lat; i++) {
+        const eta = (i / lat - 0.5) * Math.PI;
+        const ce = Math.cos(eta), se = Math.sin(eta);
+        for (let j = 0; j <= lon; j++) {
+          const omg = (j / lon - 0.5) * Math.PI * 2;
+          const co = Math.cos(omg), so = Math.sin(omg);
+          const x = spow(ce, e1) * spow(co, e2) * 1.45;
+          const y = spow(se, e1) * 1.45;
+          const z = spow(ce, e1) * spow(so, e2) * 1.45;
+          let nx = spow(ce, 2 - e1) * spow(co, 2 - e2);
+          let ny = spow(se, 2 - e1);
+          let nz = spow(ce, 2 - e1) * spow(so, 2 - e2);
+          const nl = Math.hypot(nx, ny, nz) || 1;
+          pos[vp] = x; pos[vp + 1] = y; pos[vp + 2] = z;
+          norm[vp] = nx / nl; norm[vp + 1] = ny / nl; norm[vp + 2] = nz / nl;
+          col[vp] = 0.5 + 0.45 * Math.sin(t * 0.7 + eta * 1.4);
+          col[vp + 1] = 0.5 + 0.45 * Math.cos(t * 0.5 + omg * 1.0);
+          col[vp + 2] = 0.78;
+          vp += 3; vc++;
+        }
+      }
+      for (let i = 0; i < lat; i++) for (let j = 0; j < lon; j++) {
+        const a = i * st + j, d = a + st;
+        idx[ip++] = a; idx[ip++] = d; idx[ip++] = a + 1;
+        idx[ip++] = d; idx[ip++] = d + 1; idx[ip++] = a + 1;
+      }
+      m4.fromEulerTranslateScaleInto(this.tmpMat, 0, 0, 0, t * 0.9, t * 1.25, t * 0.4, 1, 1, 1);
+      this.drawDynamicTyped(vp, ip, this.tmpMat, [1, 1, 1], { vertColor: true, shininess: 108, spec: 0.94, ambient: 0.26 });
+    }
+
+    // 16. Official NeXTSTEP BackSpace Cube: Spinning glossy 3D NeXT multi-colored face cube!
+    renderNextCube(t, pal) {
+      const gl = this.gl;
+      const eye = this.tmpEye, target = this.tmpTarget, up = this.tmpUp;
+      eye[0] = 0; eye[1] = 0; eye[2] = 5.4;
+      target[0] = 0; target[1] = 0; target[2] = 0; up[0] = 0; up[1] = 1; up[2] = 0;
+      gl.uniformMatrix4fv(this.loc.uView, false, m4.lookAtInto(this.viewMat, eye, target, up));
+      gl.uniform3fv(this.loc.uCamPos, eye);
+      gl.uniform3f(this.loc.uLightPos, 6, 8, 9);
+      gl.uniform3f(this.loc.uLight2Pos, -6, -5, 6);
+      const bx = (tri(t * 0.34) * 2 - 1) * 1.15;
+      const by = (tri(t * 0.26 + 0.3) * 2 - 1) * 0.65;
+      m4.fromEulerTranslateScaleInto(this.tmpMat, bx, by, 0, t * 0.95, t * 1.25, t * 0.45, 1, 1, 1);
+      bindAndDraw(gl, this.loc, this.nextCube, this.tmpMat, [1, 1, 1], { vertColor: true, shininess: 102, spec: 0.88, ambient: 0.26 });
+    }
+
+    // 17. Official NeXTSTEP BackSpace Polyhedra: Cycling faceted 3D Platonic solids!
+    renderNextPolyhedra(t, pal) {
+      const gl = this.gl;
+      const eye = this.tmpEye, target = this.tmpTarget, up = this.tmpUp;
+      eye[0] = 0; eye[1] = 0; eye[2] = 5.6;
+      target[0] = 0; target[1] = 0; target[2] = 0; up[0] = 0; up[1] = 1; up[2] = 0;
+      gl.uniformMatrix4fv(this.loc.uView, false, m4.lookAtInto(this.viewMat, eye, target, up));
+      gl.uniform3fv(this.loc.uCamPos, eye);
+      gl.uniform3f(this.loc.uLightPos, 6, 8, 9);
+      gl.uniform3f(this.loc.uLight2Pos, -6, -5, 6);
+      const bx = (tri(t * 0.32) * 2 - 1) * 1.1;
+      const by = (tri(t * 0.24 + 0.4) * 2 - 1) * 0.6;
+      const which = Math.floor(t / 8.0) % 2;
+      if (which === 0) {
+        m4.fromEulerTranslateScaleInto(this.tmpMat, bx, by, 0, t * 1.05, t * 1.38, t * 0.48, 1.15, 1.15, 1.15);
+        bindAndDraw(gl, this.loc, this.octa, this.tmpMat, [1, 1, 1], { vertColor: true, shininess: 96, spec: 0.90, ambient: 0.26 });
+      } else {
+        m4.fromEulerTranslateScaleInto(this.tmpMat, bx, by, 0, t * 1.05, t * 1.38, t * 0.48, 4.6, 4.6, 4.6);
+        bindAndDraw(gl, this.loc, this.icosaMesh, this.tmpMat, [0.32, 0.78, 0.96], { chrome: true, shininess: 112, spec: 0.96, ambient: 0.28 });
+      }
     }
   }
 
