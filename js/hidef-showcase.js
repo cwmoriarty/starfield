@@ -280,67 +280,194 @@
     ctx.restore();
   }
 
-  // Evaluate 3D sculpted SereneScreen-style live-rock reef arch & twin coral bommies (100% smooth-unioned organic rock!)
+  // Giant Tridacna Reef Clam with fluted calcium shell valves & iridescent electric-blue velvet mantle!
+  function drawTridacnaClam(ctx, cx, cy, scale) {
+    ctx.save();
+    // Contact shadow grounding clam onto sunlit rock shelf
+    ctx.fillStyle = "rgba(2, 10, 24, 0.58)";
+    ctx.beginPath(); ctx.ellipse(cx, cy + scale * 0.24, scale * 0.72, scale * 0.24, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Fluted cream-ivory calcareous lower shell valve
+    const shG = ctx.createLinearGradient(cx, cy - scale * 0.15, cx, cy + scale * 0.32);
+    shG.addColorStop(0.0, "#efe6cf"); shG.addColorStop(0.55, "#b6aa8c"); shG.addColorStop(1.0, "#4c4a42");
+    ctx.fillStyle = shG;
+    ctx.beginPath();
+    ctx.moveTo(cx - scale * 0.62, cy - scale * 0.04);
+    ctx.quadraticCurveTo(cx - scale * 0.45, cy + scale * 0.34, cx, cy + scale * 0.30);
+    ctx.quadraticCurveTo(cx + scale * 0.45, cy + scale * 0.34, cx + scale * 0.62, cy - scale * 0.04);
+    ctx.closePath();
+    ctx.fill();
+
+    // Vertical shell flute ribs
+    ctx.strokeStyle = "rgba(52, 46, 36, 0.42)";
+    ctx.lineWidth = Math.max(1, scale * 0.045);
+    for (let r = -3; r <= 3; r++) {
+      ctx.beginPath();
+      ctx.moveTo(cx + r * scale * 0.14, cy - scale * 0.02);
+      ctx.lineTo(cx + r * scale * 0.09, cy + scale * 0.28);
+      ctx.stroke();
+    }
+
+    // Luminous iridescent electric-cobalt & turquoise ruffled mantle
+    ctx.beginPath();
+    for (let i = 0; i <= 28; i++) {
+      const f = i / 28;
+      const x = cx - scale * 0.64 + f * scale * 1.28;
+      const wave = Math.sin(f * Math.PI * 7.0) * scale * 0.08;
+      const arch = Math.sin(f * Math.PI) * scale * 0.26;
+      const y = cy - arch + wave;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.quadraticCurveTo(cx, cy + scale * 0.18, cx - scale * 0.64, cy);
+    ctx.closePath();
+    const mG = ctx.createLinearGradient(cx, cy - scale * 0.32, cx, cy + scale * 0.12);
+    mG.addColorStop(0.0, "#3cf4ff");
+    mG.addColorStop(0.45, "#145ef5");
+    mG.addColorStop(1.0, "#0b1952");
+    ctx.fillStyle = mG;
+    ctx.fill();
+
+    // Iridescent cyan mantle spots & glowing rim
+    ctx.strokeStyle = "rgba(156, 255, 255, 0.72)";
+    ctx.lineWidth = Math.max(1, scale * 0.036);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Clustered jewel-like Zoanthid soft coral polyp carpet hugging rock contours
+  function drawZoanthidColony(ctx, cx, cy, rx, ry, innerRGB, rimRGB, r) {
+    ctx.save();
+    // Dark porous calcareous live-rock encrusting mat grounding the polyp bed naturally!
+    const mat = ctx.createRadialGradient(cx, cy, rx * 0.1, cx, cy, rx * 1.15);
+    mat.addColorStop(0.0, "rgba(6, 16, 26, 0.72)");
+    mat.addColorStop(0.7, "rgba(10, 22, 34, 0.42)");
+    mat.addColorStop(1.0, "rgba(10, 22, 34, 0)");
+    ctx.fillStyle = mat;
+    ctx.beginPath(); ctx.ellipse(cx, cy + ry * 0.12, rx * 1.16, ry * 1.18, 0, 0, Math.PI * 2); ctx.fill();
+
+    for (let i = 0; i < 24; i++) {
+      const a = r() * Math.PI * 2;
+      const dist = Math.sqrt(r());
+      const px = cx + Math.cos(a) * rx * dist;
+      const py = cy + Math.sin(a) * ry * dist;
+      const pr = Math.max(1.8, rx * (0.09 + r() * 0.06));
+
+      ctx.fillStyle = "rgba(2, 10, 22, 0.52)";
+      ctx.beginPath(); ctx.arc(px + 0.8, py + 1.0, pr * 1.14, 0, Math.PI * 2); ctx.fill();
+      const g = ctx.createRadialGradient(px, py, pr * 0.12, px, py, pr);
+      g.addColorStop(0.0, `rgb(${innerRGB[0]},${innerRGB[1]},${innerRGB[2]})`);
+      g.addColorStop(0.55, `rgb(${rimRGB[0]},${rimRGB[1]},${rimRGB[2]})`);
+      g.addColorStop(1.0, `rgb(${Math.max(0, rimRGB[0] - 90)},${Math.max(0, rimRGB[1] - 80)},${Math.max(0, rimRGB[2] - 60)})`);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Textured crimson reef starfish resting naturally on bright coral sand (perspective foreshortened!)
+  function drawReefStarfish(ctx, cx, cy, scale) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(1.0, 0.44); // lies flat on the receding coral sand plane!
+    ctx.rotate(0.28);
+
+    const traceStar = (ox, oy, radMul) => {
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        const bend = i % 2 === 0 ? Math.sin(i * 1.7) * 0.08 : 0;
+        const rad = scale * radMul * (i % 2 === 0 ? 1.0 : 0.34);
+        const px = ox + Math.cos(a + bend) * rad;
+        const py = oy + Math.sin(a + bend) * rad;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    traceStar(scale * 0.08, scale * 0.16, 1.04);
+    ctx.fillStyle = "rgba(8, 22, 36, 0.34)";
+    ctx.fill();
+
+    traceStar(0, 0, 1.0);
+    const g = ctx.createRadialGradient(-scale * 0.15, -scale * 0.15, scale * 0.05, 0, 0, scale);
+    g.addColorStop(0.0, "#ff7644"); g.addColorStop(0.55, "#d4341e"); g.addColorStop(1.0, "#6c140e");
+    ctx.fillStyle = g;
+    ctx.fill();
+
+    // Fine pale calcareous tubercles along dorsal arms
+    ctx.fillStyle = "rgba(255, 224, 186, 0.62)";
+    for (let arm = 0; arm < 5; arm++) {
+      const a = (arm / 5) * Math.PI * 2;
+      for (let d = 1; d <= 4; d++) {
+        const dist = scale * (0.18 + d * 0.16);
+        ctx.beginPath(); ctx.arc(Math.cos(a) * dist, Math.sin(a) * dist, Math.max(0.8, scale * 0.045), 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  // Evaluate 3D sculpted ASYMMETRIC SereneScreen-style live-rock coral reef pinnacle & grotto arch!
   function evalReefField(nx, ny, seed) {
-    // Asymmetric twin coral bommies + rugged natural limestone arch bridge
-    const dLeftMain  = Math.hypot((nx - 0.14) * 1.18, (ny - 0.67) * 1.68);
-    const dLeftPeak  = Math.hypot((nx - 0.24) * 1.50, (ny - 0.56) * 1.90);
-    const dRightMain = Math.hypot((nx - 0.85) * 1.16, (ny - 0.63) * 1.60);
-    const dRightPeak = Math.hypot((nx - 0.72) * 1.48, (ny - 0.53) * 1.88);
-    const dArchTop   = Math.hypot((nx - 0.46) * 1.25, (ny - 0.59) * 2.85);
-    const dLeftBase  = Math.hypot((nx - 0.31) * 1.55, (ny - 0.78) * 2.75);
-    const dRightBase = Math.hypot((nx - 0.61) * 1.50, (ny - 0.77) * 2.65);
+    // True rule-of-thirds asymmetric aquascape (ZERO bilateral symmetry!):
+    // Towering coral pinnacle on left-center (0.26, 0.50), rocky left terrace (0.08, 0.64),
+    // sweeping natural limestone arch over a jagged right-of-center grotto (0.58, 0.72),
+    // descending into a lower sunlit coral outcrop on the far right (0.87, 0.66).
+    const dPeakMain   = Math.hypot((nx - 0.26) * 1.18, (ny - 0.56) * 1.50);
+    const dLeftSpire  = Math.hypot((nx - 0.15) * 1.45, (ny - 0.50) * 1.80);
+    const dLeftFlank  = Math.hypot((nx - 0.06) * 1.18, (ny - 0.69) * 1.72);
+    const dMidRidge   = Math.hypot((nx - 0.44) * 1.38, (ny - 0.63) * 2.25);
+    const dArchBridge = Math.hypot((nx - 0.60) * 1.32, (ny - 0.60) * 2.95);
+    const dRightShelf = Math.hypot((nx - 0.85) * 1.16, (ny - 0.67) * 1.75);
+    const dRightCrown = Math.hypot((nx - 0.77) * 1.58, (ny - 0.58) * 2.10);
 
-    // Seamless organic smooth-max union (ZERO flat geometric seams between boulders!)
-    let baseMound = smax(0.40 - dLeftMain, 0.28 - dLeftPeak, 0.11);
-    baseMound = smax(baseMound, 0.42 - dRightMain, 0.11);
-    baseMound = smax(baseMound, 0.30 - dRightPeak, 0.11);
-    baseMound = smax(baseMound, 0.23 - dArchTop, 0.14);
-    baseMound = smax(baseMound, 0.23 - dLeftBase, 0.10);
-    baseMound = smax(baseMound, 0.24 - dRightBase, 0.10);
+    let baseMound = smax(0.42 - dPeakMain, 0.29 - dLeftSpire, 0.11);
+    baseMound = smax(baseMound, 0.34 - dLeftFlank, 0.10);
+    baseMound = smax(baseMound, 0.28 - dMidRidge, 0.12);
+    baseMound = smax(baseMound, 0.24 - dArchBridge, 0.13);
+    baseMound = smax(baseMound, 0.36 - dRightShelf, 0.11);
+    baseMound = smax(baseMound, 0.26 - dRightCrown, 0.10);
 
-    // Craggy asymmetric natural cave opening eroded underneath the central arch!
-    const caveCrag = (fbm(nx * 13.0 + seed, ny * 13.0 + 2.4, 3) - 0.5) * 0.15
-      + (ridgedFbm(nx * 20.0 + 4.1, ny * 20.0, 2) - 0.45) * 0.06;
-    const dCave = Math.hypot((nx - 0.455) * 2.45 + (ny - 0.72) * 0.35, (ny - 0.745) * 3.35) + caveCrag;
-    const caveCut = smoothstep(0.28, 0.13, dCave) * 0.42;
+    // Jagged asymmetric eroded underwater grotto tunnel right-of-center (x = 0.58)
+    const caveCrag = (fbm(nx * 14.0 + seed, ny * 14.0 + 2.4, 3) - 0.5) * 0.16
+      + (ridgedFbm(nx * 22.0 + 4.1, ny * 22.0, 2) - 0.45) * 0.07;
+    const dCave = Math.hypot((nx - 0.575) * 2.45 + (ny - 0.72) * 0.42, (ny - 0.745) * 3.30) + caveCrag;
+    const caveCut = smoothstep(0.28, 0.12, dCave) * 0.46;
 
-    // Mask reef cleanly above the foreground bright coral sand floor (`ny <= 0.855`)
+    // Mask reef cleanly above the sweeping foreground coral sand floor (`ny <= 0.855`)
     const sandMask = smoothstep(0.875, 0.775, ny);
     const core = (baseMound - caveCut) * sandMask - (1 - sandMask) * 0.12;
 
-    // Keep FBM displacement strictly attached to rock mass (ZERO floating speckles!)
     const attach = smoothstep(-0.04, 0.12, core);
     if (attach <= 0.001) return { field: core, strata: 0, crag: 0, grain: 0, brain: 0 };
 
-    const warp = fbm(nx * 4.5 + seed, ny * 4.5, 3) * 0.18;
-    const strata = fbm(nx * 5.5 + warp + seed, ny * 11.5 - warp * 0.5, 4);
-    const crag = ridgedFbm(nx * 9.5 + seed * 1.7, ny * 9.5 + warp, 4);
-    const grain = fbm(nx * 42.0 + seed * 3.1, ny * 42.0, 2);
+    const warp = fbm(nx * 4.8 + seed, ny * 4.8, 3) * 0.18;
+    const strata = fbm(nx * 6.0 + warp + seed, ny * 12.5 - warp * 0.5, 4);
+    const crag = ridgedFbm(nx * 10.5 + seed * 1.7, ny * 10.5 + warp, 4);
+    const grain = fbm(nx * 48.0 + seed * 3.1, ny * 48.0, 2);
 
-    // Prominent sunlit Meandroid Brain Coral heads embedded seamlessly into reef pockets
-    const dBrain1 = Math.hypot((nx - 0.30) * 3.3, (ny - 0.735) * 4.7);
-    const dBrain2 = Math.hypot((nx - 0.65) * 3.7, (ny - 0.725) * 5.1);
-    const brain1 = Math.max(0, 0.19 - dBrain1);
-    const brain2 = Math.max(0, 0.16 - dBrain2);
+    // Asymmetric embedded Meandroid Brain Coral boulders (varied scale & height!)
+    const dBrain1 = Math.hypot((nx - 0.25) * 3.0, (ny - 0.735) * 4.4);
+    const dBrain2 = Math.hypot((nx - 0.76) * 4.2, (ny - 0.695) * 5.8);
+    const brain1 = Math.max(0, 0.20 - dBrain1);
+    const brain2 = Math.max(0, 0.15 - dBrain2);
     const brainDome = Math.max(brain1, brain2);
     let brainMaze = 0;
     if (brainDome > 0.005) {
-      const bw = fbm(nx * 22.0 + seed, ny * 22.0 + seed, 3) * 4.4;
-      brainMaze = Math.sin((nx * 62.0 + ny * 38.0) + bw * 2.9) * 0.5 + 0.5;
+      const bw = fbm(nx * 24.0 + seed, ny * 24.0 + seed, 3) * 4.6;
+      brainMaze = Math.sin((nx * 66.0 + ny * 40.0) + bw * 2.9) * 0.5 + 0.5;
       brainMaze = brainMaze * brainMaze * smoothstep(0.005, 0.032, brainDome);
     }
 
     const field = core
-      + attach * ((strata - 0.48) * 0.125 + (crag - 0.42) * 0.095 + (grain - 0.5) * 0.022)
-      + brainDome * 0.58 + brainMaze * 0.030;
+      + attach * ((strata - 0.48) * 0.13 + (crag - 0.42) * 0.10 + (grain - 0.5) * 0.026)
+      + brainDome * 0.58 + brainMaze * 0.032;
 
     return { field, strata, crag, grain, brain: brainDome > 0.015 ? (0.35 + brainMaze * 0.65) : 0 };
   }
 
   function buildPhotorealReefLayers(w, h, isTropicalReef) {
-    const rw = Math.min(760, Math.max(480, Math.round(w * 0.68)));
-    const rh = Math.max(270, Math.round((rw * h) / Math.max(1, w)));
+    // High-resolution 960x540 cached reef layer for razor-sharp limestone & sand detail on 1080p/Retina displays!
+    const rw = Math.min(960, Math.max(560, Math.round(w * 0.78)));
+    const rh = Math.max(315, Math.round((rw * h) / Math.max(1, w)));
     const key = `${rw}x${rh}|${isTropicalReef ? 1 : 0}`;
     if (reefCache.key === key && reefCache.bgCanvas) return reefCache;
 
@@ -353,12 +480,9 @@
     const d = img.data;
     const seed = isTropicalReef ? 19.3 : 5.7;
 
-    // Caustic illumination mask at 224x126 for real-time 60fps shimmering sunlight caustics!
     const cw = reefCache.causticW, ch = reefCache.causticH;
     const cmask = new Float32Array(cw * ch);
-
-    // Overhead metal-halide aquarium light vector (slightly upper-left)
-    const lx = -0.22, ly = -0.84, lz = 0.50;
+    const lx = -0.24, ly = -0.84, lz = 0.49;
 
     for (let y = 0; y < rh; y++) {
       const ny = y / rh;
@@ -366,103 +490,94 @@
         const nx = x / rw;
         const idx = (y * rw + x) * 4;
 
-        // 1. Vibrant SereneScreen Caribbean Reef Water Column (luminous cyan-blue top -> deep cobalt depth)
-        const lampDist = Math.hypot((nx - 0.50) * 0.95, ny * 1.05);
+        // 1. Vibrant SereneScreen Caribbean Reef Water Column (overhead halide shimmer right-of-center!)
+        const lampDist = Math.hypot((nx - 0.56) * 0.92, ny * 1.04);
         const lamp = Math.max(0, 1.0 - lampDist * 0.88);
         const lampSq = lamp * lamp;
-        let R = (isTropicalReef ? 8 : 6)  + (1 - ny) * (isTropicalReef ? 26 : 20) + lampSq * 46;
-        let G = (isTropicalReef ? 54 : 44) + (1 - ny) * (isTropicalReef ? 116 : 104) + lampSq * 98;
-        let B = (isTropicalReef ? 102 : 90) + (1 - ny) * (isTropicalReef ? 118 : 112) + lampSq * 74;
+        let R = (isTropicalReef ? 8 : 6)  + (1 - ny) * (isTropicalReef ? 26 : 20) + lampSq * 48;
+        let G = (isTropicalReef ? 56 : 46) + (1 - ny) * (isTropicalReef ? 118 : 106) + lampSq * 102;
+        let B = (isTropicalReef ? 104 : 92) + (1 - ny) * (isTropicalReef ? 118 : 112) + lampSq * 76;
 
-        // Subtle atmospheric distant reef silhouettes veiled in deep turquoise-blue water haze
-        const farRidge = 0.50 + Math.sin(nx * 5.2 + 0.8) * 0.08 + (fbm(nx * 4.2 + seed, 1.8, 3) - 0.5) * 0.16;
+        // Distant atmospheric reef silhouettes veiled in deep turquoise-blue water haze
+        const farRidge = 0.49 + Math.sin(nx * 4.6 + 1.4) * 0.09 + (fbm(nx * 4.4 + seed, 1.8, 3) - 0.5) * 0.16;
         if (ny > farRidge && ny < 0.84) {
           const farTex = 0.78 + 0.22 * fbm(nx * 14.0, ny * 14.0, 2);
-          const blend = smoothstep(farRidge, farRidge + 0.018, ny) * 0.42;
+          const blend = smoothstep(farRidge, farRidge + 0.018, ny) * 0.40;
           R = R * (1 - blend) + (4 * farTex) * blend;
           G = G * (1 - blend) + (34 * farTex) * blend;
-          B = B * (1 - blend) + (70 * farTex) * blend;
+          B = B * (1 - blend) + (72 * farTex) * blend;
         }
 
-        // Deep dark-indigo cave interior glow inside asymmetric eroded reef archway
-        const dCaveBg = Math.hypot((nx - 0.455) * 2.45 + (ny - 0.72) * 0.35, (ny - 0.74) * 3.35);
+        // Deep dark-indigo grotto interior inside asymmetric archway (x = 0.575)
+        const dCaveBg = Math.hypot((nx - 0.575) * 2.45 + (ny - 0.72) * 0.42, (ny - 0.74) * 3.30);
         if (dCaveBg < 0.32) {
-          const dark = smoothstep(0.32, 0.11, dCaveBg) * 0.76;
+          const dark = smoothstep(0.32, 0.11, dCaveBg) * 0.78;
           R *= (1 - dark); G *= (1 - dark * 0.84); B *= (1 - dark * 0.66);
         }
 
         let causticStrength = 0.0;
 
-        // 2. Per-pixel 3D Normal-Mapped & Self-Shadowed Live-Rock Coral Reef Arch!
+        // 2. Per-pixel 3D Normal-Mapped & Self-Shadowed Live-Rock Coral Reef Pinnacle & Arch!
         const rf = evalReefField(nx, ny, seed);
         if (rf.field > 0.0) {
-          const eps = 0.0028;
+          const eps = 0.0024;
           const rxH = evalReefField(nx + eps, ny, seed).field;
           const ryH = evalReefField(nx, ny + eps, seed).field;
           let gx = (rf.field - rxH) / eps;
           let gy = (rf.field - ryH) / eps;
-          let gz = 4.2; // crisp stony micro-relief without clay-blobby distortion!
+          let gz = 4.0;
           const invLen = 1.0 / Math.hypot(gx, gy, gz);
           gx *= invLen; gy *= invLen; gz *= invLen;
 
           const ndl = Math.max(0, gx * lx + gy * ly + gz * lz);
-
-          // 3-step directional self-shadow march toward the overhead aquarium lamp!
           let shadow = 1.0;
           for (let st = 1; st <= 3; st++) {
             const sDist = st * 0.014;
             const sH = evalReefField(nx + lx * sDist * 0.7, ny + ly * sDist, seed).field;
             if (sH > rf.field + st * 0.012) shadow -= 0.22;
           }
-          shadow = clamp(shadow, 0.34, 1.0);
+          shadow = clamp(shadow, 0.32, 1.0);
 
-          // High-frequency porous calcium-carbonate pitting & micro-crevice AO
-          const microGrit = (hash2(x, y) - 0.5) * 16.0;
+          const microGrit = (hash2(x, y) - 0.5) * 18.0;
           const pore = smoothstep(0.18, 0.72, rf.strata * 0.55 + rf.crag * 0.45);
-          const cavity = clamp(0.36 + pore * 0.64, 0.30, 1.0);
-          const diff = (0.20 + 0.84 * ndl * shadow) * cavity;
+          const cavity = clamp(0.34 + pore * 0.66, 0.28, 1.0);
+          const diff = (0.19 + 0.85 * ndl * shadow) * cavity;
 
-          // Base porous limestone reef rock color
-          let rBase = 148 + rf.grain * 38 + microGrit;
-          let gBase = 136 + rf.grain * 32 + microGrit * 0.9;
-          let bBase = 114 + rf.grain * 24 + microGrit * 0.7;
+          let rBase = 150 + rf.grain * 40 + microGrit;
+          let gBase = 138 + rf.grain * 34 + microGrit * 0.9;
+          let bBase = 114 + rf.grain * 26 + microGrit * 0.7;
 
           if (rf.brain > 0.05) {
-            // Vivid sunlit golden-olive Meandroid Brain Coral labyrinth ridges!
             const ridge = clamp((rf.brain - 0.35) / 0.65, 0, 1);
-            rBase = 62 + ridge * 192;
-            gBase = 104 + ridge * 144;
+            rBase = 62 + ridge * 194;
+            gBase = 104 + ridge * 146;
             bBase = 48 + ridge * 58;
           } else {
-            // Warm sand dusting settled on flat sunlit top ledges!
-            const sandDust = smoothstep(0.38, 0.78, -gy) * shadow * 0.62;
+            const sandDust = smoothstep(0.36, 0.76, -gy) * shadow * 0.64;
             if (sandDust > 0.01) {
-              rBase = rBase * (1 - sandDust) + 216 * sandDust;
-              gBase = gBase * (1 - sandDust) + 202 * sandDust;
-              bBase = bBase * (1 - sandDust) + 164 * sandDust;
+              rBase = rBase * (1 - sandDust) + 218 * sandDust;
+              gBase = gBase * (1 - sandDust) + 204 * sandDust;
+              bBase = bBase * (1 - sandDust) + 166 * sandDust;
             }
-            // Encrusted plum-rose Coralline Algae patches
-            const coralline = smoothstep(0.55, 0.76, fbm(nx * 8.5 + 3.1, ny * 8.5 + 1.4, 3)) * 0.78;
+            const coralline = smoothstep(0.54, 0.75, fbm(nx * 8.5 + 3.1, ny * 8.5 + 1.4, 3)) * 0.80;
             if (coralline > 0.01) {
-              rBase = rBase * (1 - coralline) + 184 * coralline;
-              gBase = gBase * (1 - coralline) + 74 * coralline;
-              bBase = bBase * (1 - coralline) + 132 * coralline;
+              rBase = rBase * (1 - coralline) + 186 * coralline;
+              gBase = gBase * (1 - coralline) + 72 * coralline;
+              bBase = bBase * (1 - coralline) + 134 * coralline;
             }
-            // Warm rust/ochre encrusting reef sponge pockets
             const ochre = smoothstep(0.62, 0.80, fbm(nx * 11.0 + 7.2, ny * 11.0 + 9.1, 3)) * 0.65;
             if (ochre > 0.01) {
-              rBase = rBase * (1 - ochre) + 188 * ochre;
-              gBase = gBase * (1 - ochre) + 112 * ochre;
+              rBase = rBase * (1 - ochre) + 190 * ochre;
+              gBase = gBase * (1 - ochre) + 114 * ochre;
               bBase = bBase * (1 - ochre) + 52 * ochre;
             }
           }
 
-          // Combine directional sunlight + deep oceanic blue shadow fill + gentle Beer-Lambert haze
           let rCol = rBase * diff + 8 * (1 - diff);
           let gCol = gBase * diff + 40 * (1 - diff);
           let bCol = bBase * diff + 68 * (1 - diff);
 
-          const edge = smoothstep(0.0, 0.012, rf.field);
+          const edge = smoothstep(0.0, 0.011, rf.field);
           R = R * (1 - edge) + rCol * edge;
           G = G * (1 - edge) + gCol * edge;
           B = B * (1 - edge) + bCol * edge;
@@ -470,56 +585,50 @@
           causticStrength = Math.max(0, -gy) * ndl * shadow * edge * 0.92;
         }
 
-        // 3. BRIGHT SUN-DRENCHED CORAL SAND FLOOR (composited cleanly in FRONT of reef base!)
-        const sandY = 0.785 + Math.sin(nx * 5.8 + 0.9) * 0.016 + (fbm(nx * 4.5 + seed, 8.2, 3) - 0.5) * 0.032;
+        // 3. SWEEPING DIAGONAL SUN-DRENCHED IVORY CORAL SAND VALLEY!
+        const sandY = 0.775 + (nx - 0.5) * 0.025 + Math.sin(nx * 5.4 + 0.5) * 0.016 + (fbm(nx * 4.5 + seed, 8.2, 3) - 0.5) * 0.030;
         if (ny >= sandY) {
           const depthSand = (ny - sandY) / Math.max(0.01, 1.0 - sandY);
-          const edgeSand = smoothstep(sandY, sandY + 0.010, ny);
-          // Perspective foreshortened current sand ripples
+          const edgeSand = smoothstep(sandY, sandY + 0.009, ny);
           const perspY = Math.pow(depthSand, 0.68);
           const warp = fbm(nx * 6.0 + seed, perspY * 7.5, 3) * 3.2;
-          const rip = Math.sin(perspY * 34.0 + nx * 7.5 + warp);
-          const ripSlope = Math.cos(perspY * 34.0 + nx * 7.5 + warp);
+          const rip = Math.sin(perspY * 36.0 + nx * 7.5 + warp);
+          const ripSlope = Math.cos(perspY * 36.0 + nx * 7.5 + warp);
           const grain = (hash2(x, y) - 0.5) * 16.0;
-          const glint = hash2(x * 3 + 5, y * 7 + 13) > 0.990 ? 38.0 : 0.0;
+          const glint = hash2(x * 3 + 5, y * 7 + 13) > 0.990 ? 40.0 : 0.0;
 
-          // Bright warm sunlit ivory coral sand! (lit crests #f0e4c6 -> cool aqua-tinted troughs)
-          const centerPool = 0.88 + 0.20 * Math.max(0, 1.0 - Math.abs(nx - 0.50) * 1.55);
-          const sLight = clamp((0.86 + ripSlope * 0.13 + rip * 0.05 - depthSand * 0.14) * centerPool, 0.54, 1.14);
-          let sR = 226 * sLight + grain + glint;
-          let sG = 214 * sLight + grain * 0.92 + glint;
-          let sB = 180 * sLight + grain * 0.78 + glint * 0.85;
+          const centerPool = 0.88 + 0.22 * Math.max(0, 1.0 - Math.abs(nx - 0.56) * 1.45);
+          const sLight = clamp((0.87 + ripSlope * 0.13 + rip * 0.05 - depthSand * 0.13) * centerPool, 0.54, 1.15);
+          let sR = 228 * sLight + grain + glint;
+          let sG = 216 * sLight + grain * 0.92 + glint;
+          let sB = 182 * sLight + grain * 0.78 + glint * 0.85;
 
-          // Cool turquoise shadow fill in sand ripple troughs
           const trough = Math.max(0, -ripSlope) * 0.24;
           sR = sR * (1 - trough) + 74 * trough;
           sG = sG * (1 - trough) + 148 * trough;
           sB = sB * (1 - trough) + 172 * trough;
 
-          // Soft ambient shadow cast onto the sand directly beneath the left/right reef ledges
-          const dShL = Math.hypot((nx - 0.19) * 1.6, (ny - 0.815) * 5.8);
-          const dShR = Math.hypot((nx - 0.81) * 1.6, (ny - 0.810) * 5.8);
-          const dShC = Math.hypot((nx - 0.49) * 2.2, (ny - 0.805) * 6.5);
+          const dShL = Math.hypot((nx - 0.22) * 1.45, (ny - 0.805) * 5.6);
+          const dShR = Math.hypot((nx - 0.84) * 1.65, (ny - 0.815) * 5.8);
+          const dShC = Math.hypot((nx - 0.57) * 2.2, (ny - 0.805) * 6.5);
           const castSh = Math.max(
-            smoothstep(0.42, 0.12, dShL) * 0.52,
-            smoothstep(0.42, 0.12, dShR) * 0.52,
+            smoothstep(0.42, 0.12, dShL) * 0.54,
+            smoothstep(0.40, 0.12, dShR) * 0.48,
             smoothstep(0.28, 0.08, dShC) * 0.36
           );
           sR *= (1 - castSh);
           sG *= (1 - castSh * 0.82);
           sB *= (1 - castSh * 0.62);
 
-          // Gentle rear water haze right at the sand horizon
-          const haze = (1 - depthSand) * 0.26;
+          const haze = (1 - depthSand) * 0.24;
           sR = sR * (1 - haze) + 16 * haze;
-          sG = sG * (1 - haze) + 92 * haze;
-          sB = sB * (1 - haze) + 132 * haze;
+          sG = sG * (1 - haze) + 94 * haze;
+          sB = sB * (1 - haze) + 134 * haze;
 
           R = R * (1 - edgeSand) + sR * edgeSand;
           G = G * (1 - edgeSand) + sG * edgeSand;
           B = B * (1 - edgeSand) + sB * edgeSand;
 
-          // Bright open sand catches vivid dancing ocean caustics!
           causticStrength = Math.max(causticStrength, (1.0 - castSh * 0.72) * edgeSand * 1.0);
         }
 
@@ -535,31 +644,57 @@
     }
     bctx.putImageData(img, 0, 0);
 
-    // Overlay photorealistic smooth-tapered corals & lacy gorgonians seated INTO the live-rock ledges!
+    // Rich ASYMMETRIC coral reef garden aquascaping (rule-of-thirds composition, zero mirror pairs!)
     const u = Math.min(rw, rh);
     const cr = rng(isTropicalReef ? 0xC08A1999 : 0xC08A2026);
 
-    // Delicate Gorgonian Sea Fans tucked behind upper reef ridges (lacy organic reef depth)
-    drawGorgonianFan(bctx, rw * 0.10, rh * 0.56, u * 0.085, -Math.PI * 0.62, u * 0.008, 5, "rgba(176, 62, 54, 0.82)", "rgba(248, 152, 108, 0.72)", cr);
-    drawGorgonianFan(bctx, rw * 0.90, rh * 0.52, u * 0.092, -Math.PI * 0.38, u * 0.008, 5, "rgba(148, 48, 128, 0.82)", "rgba(232, 134, 212, 0.72)", cr);
+    // Lacy Gorgonian Sea Fans framing dominant left coral pinnacle & lower right shelf
+    drawGorgonianFan(bctx, rw * 0.13, rh * 0.45, u * 0.092, -Math.PI * 0.58, u * 0.008, 5, "rgba(182, 58, 50, 0.84)", "rgba(252, 156, 108, 0.76)", cr);
+    drawGorgonianFan(bctx, rw * 0.91, rh * 0.58, u * 0.078, -Math.PI * 0.36, u * 0.007, 5, "rgba(148, 48, 128, 0.80)", "rgba(234, 138, 214, 0.72)", cr);
 
-    // Smooth tapered branching Acropora / Staghorn coral colonies anchored right into rock saddles
-    drawStaghornColony(bctx, rw * 0.22, rh * 0.50, u * 0.074, -Math.PI * 0.56, u * 0.011, 4, [186, 54, 114], [255, 198, 228], cr);
-    drawStaghornColony(bctx, rw * 0.78, rh * 0.48, u * 0.078, -Math.PI * 0.45, u * 0.011, 4, [206, 86, 62], [255, 206, 174], cr);
-    drawStaghornColony(bctx, rw * 0.63, rh * 0.60, u * 0.056, -Math.PI * 0.60, u * 0.009, 3, [126, 72, 196], [224, 188, 255], cr);
+    // Dominant asymmetric Acropora / Staghorn coral garden crowning the left-center pinnacle + smaller right colony
+    const drawCoralHoldfast = (hx, hy, hr, col) => {
+      bctx.save();
+      const sh = bctx.createRadialGradient(hx, hy + hr * 0.15, hr * 0.1, hx, hy + hr * 0.15, hr * 1.55);
+      sh.addColorStop(0, "rgba(2, 10, 22, 0.72)"); sh.addColorStop(1, "rgba(2, 10, 22, 0)");
+      bctx.fillStyle = sh;
+      bctx.beginPath(); bctx.ellipse(hx, hy + hr * 0.18, hr * 1.45, hr * 0.62, 0, 0, Math.PI * 2); bctx.fill();
+      const hg = bctx.createRadialGradient(hx - hr * 0.2, hy - hr * 0.15, hr * 0.05, hx, hy, hr);
+      hg.addColorStop(0, `rgb(${Math.min(255, col[0] + 24)},${Math.min(255, col[1] + 24)},${Math.min(255, col[2] + 24)})`);
+      hg.addColorStop(0.65, `rgb(${Math.round(col[0] * 0.58)},${Math.round(col[1] * 0.58)},${Math.round(col[2] * 0.58)})`);
+      hg.addColorStop(1, "rgba(18, 28, 34, 0.85)");
+      bctx.fillStyle = hg;
+      bctx.beginPath(); bctx.ellipse(hx, hy + hr * 0.04, hr * 1.05, hr * 0.44, 0, 0, Math.PI * 2); bctx.fill();
+      bctx.restore();
+    };
+    drawCoralHoldfast(rw * 0.25, rh * 0.40, u * 0.028, [188, 52, 112]);
+    drawStaghornColony(bctx, rw * 0.25, rh * 0.40, u * 0.082, -Math.PI * 0.54, u * 0.011, 4, [188, 52, 112], [255, 202, 232], cr);
+    drawCoralHoldfast(rw * 0.32, rh * 0.46, u * 0.024, [212, 92, 58]);
+    drawStaghornColony(bctx, rw * 0.32, rh * 0.46, u * 0.062, -Math.PI * 0.42, u * 0.009, 4, [212, 92, 58], [255, 212, 178], cr);
+    drawCoralHoldfast(rw * 0.83, rh * 0.54, u * 0.026, [42, 156, 148]);
+    drawStaghornColony(bctx, rw * 0.83, rh * 0.54, u * 0.068, -Math.PI * 0.46, u * 0.010, 4, [42, 156, 148], [176, 250, 238], cr);
     if (isTropicalReef) {
-      drawStaghornColony(bctx, rw * 0.44, rh * 0.54, u * 0.062, -Math.PI * 0.50, u * 0.009, 4, [38, 154, 146], [174, 250, 236], cr);
+      drawCoralHoldfast(rw * 0.62, rh * 0.53, u * 0.022, [132, 74, 202]);
+      drawStaghornColony(bctx, rw * 0.62, rh * 0.53, u * 0.054, -Math.PI * 0.52, u * 0.008, 3, [132, 74, 202], [228, 192, 255], cr);
     }
 
-    // Whorled multi-petal Montipora plate corals with radial septa ridges
-    drawPlateCoral(bctx, rw * 0.25, rh * 0.64, u * 0.088, u * 0.030, "#d88d58", "#964d2c", "#3a1d14", "#f8dcc0", 2.1);
-    drawPlateCoral(bctx, rw * 0.75, rh * 0.64, u * 0.094, u * 0.032, "#46b89e", "#226e5e", "#10322c", "#c8f8ea", 6.4);
+    // 3 staggered varied-size Montipora plate coral tiers (asymmetric heights & colors!)
+    drawPlateCoral(bctx, rw * 0.17, rh * 0.59, u * 0.094, u * 0.031, "#dd925c", "#984d2c", "#3a1d14", "#fae0c6", 2.1);
+    drawPlateCoral(bctx, rw * 0.35, rh * 0.55, u * 0.066, u * 0.022, "#d8708c", "#8e3454", "#361224", "#ffcce0", 4.7);
+    drawPlateCoral(bctx, rw * 0.81, rh * 0.64, u * 0.084, u * 0.028, "#46b89e", "#226e5e", "#10322c", "#c8f8ea", 6.4);
 
-    // Natural scattered ivory coral rubble, clam shell halves & pebbles resting on bright coral sand
-    for (let i = 0; i < 64; i++) {
+    // Clustered glowing Zoanthid soft-coral polyp carpets hugging rock pockets
+    drawZoanthidColony(bctx, rw * 0.44, rh * 0.63, u * 0.048, u * 0.024, [255, 224, 96], [240, 108, 34], cr);
+    drawZoanthidColony(bctx, rw * 0.72, rh * 0.74, u * 0.042, u * 0.020, [176, 255, 118], [46, 178, 96], cr);
+
+    // Iconic Giant Tridacna Clam nestled on the sunlit left-center limestone ledge!
+    drawTridacnaClam(bctx, rw * 0.40, rh * 0.72, u * 0.066);
+
+    // Natural scattered ivory coral rubble, shells & textured crimson reef starfish resting on bright sand!
+    for (let i = 0; i < 74; i++) {
       const px = cr() * rw;
       const py = rh * 0.81 + cr() * (rh * 0.17);
-      const prx = u * (0.0035 + cr() * 0.0095);
+      const prx = u * (0.0032 + cr() * 0.0090);
       const pry = prx * (0.38 + cr() * 0.28);
       bctx.fillStyle = "rgba(18, 42, 58, 0.28)";
       bctx.beginPath(); bctx.ellipse(px + 1.2, py + pry * 0.55, prx * 1.12, pry * 0.85, 0, 0, Math.PI * 2); bctx.fill();
@@ -571,11 +706,11 @@
       bctx.fillStyle = pg;
       bctx.beginPath(); bctx.ellipse(px, py, prx, pry, (cr() - 0.5) * 0.35, 0, Math.PI * 2); bctx.fill();
     }
+    drawReefStarfish(bctx, rw * 0.69, rh * 0.90, u * 0.044);
 
-    // Subtle foreground Montipora coral shelf overhang (`fgCanvas`) so distant fish swim cleanly behind mid-reef ledges
-    // while keeping the luminous sunlit coral sand completely open across the front glass!
-    drawPlateCoral(fctx, rw * 0.25, rh * 0.64, u * 0.088, u * 0.030, "#d88d58", "#964d2c", "#3a1d14", "#f8dcc0", 2.1);
-    drawPlateCoral(fctx, rw * 0.75, rh * 0.64, u * 0.094, u * 0.032, "#46b89e", "#226e5e", "#10322c", "#c8f8ea", 6.4);
+    // Foreground coral shelf overhangs (`fgCanvas`) so mid-distance fish weave behind the reef tiers!
+    drawPlateCoral(fctx, rw * 0.17, rh * 0.59, u * 0.094, u * 0.031, "#dd925c", "#984d2c", "#3a1d14", "#fae0c6", 2.1);
+    drawPlateCoral(fctx, rw * 0.81, rh * 0.64, u * 0.084, u * 0.028, "#46b89e", "#226e5e", "#10322c", "#c8f8ea", 6.4);
 
     const cCan = createLayerCanvas(cw, ch);
     const cCtx = cCan.getContext("2d");
@@ -758,14 +893,17 @@
       ctx.stroke();
     }
 
-    // Dorsal & Anal fins (translucent delicate rayed membranes + silky Moorish Idol dorsal filament)
+    // Dorsal & Anal fins (translucent delicate rayed membranes + gossamer-thin Moorish Idol filament)
     if (species === "moorish") {
-      // Wispy razor-tapered flowing silk dorsal streamer!
-      ctx.fillStyle = "rgba(246, 250, 255, 0.92)";
+      const sg = ctx.createLinearGradient(L * 0.06, -H * 0.44, -L * 1.44, -H * 0.68 + tw * 1.7);
+      sg.addColorStop(0.0, "rgba(250, 252, 255, 0.94)");
+      sg.addColorStop(0.60, "rgba(242, 248, 255, 0.76)");
+      sg.addColorStop(1.0, "rgba(232, 246, 255, 0.20)");
+      ctx.fillStyle = sg;
       ctx.beginPath();
       ctx.moveTo(L * 0.08, -H * 0.44);
-      ctx.bezierCurveTo(-L * 0.02, -H * 1.10, -L * 0.56, -H * 1.18 + tw * 0.55, -L * 1.38, -H * 0.72 + tw * 1.65);
-      ctx.bezierCurveTo(-L * 0.66, -H * 1.02 + tw * 0.45, -L * 0.14, -H * 0.88, -L * 0.18, -H * 0.36);
+      ctx.bezierCurveTo(L * 0.02, -H * 0.98, -L * 0.50, -H * 1.14 + tw * 0.55, -L * 1.42, -H * 0.74 + tw * 1.75);
+      ctx.bezierCurveTo(-L * 0.54, -H * 1.07 + tw * 0.48, -L * 0.06, -H * 0.88, -L * 0.09, -H * 0.38);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = "rgba(18, 22, 32, 0.88)";
@@ -1108,47 +1246,71 @@
     }
     ctx.restore();
 
-    // 4. Swaying delicate tapered sea-grass / kelp clusters along reef edges & luminous Sea Anemones
-    const kelpAnchors = [0.05, 0.09, 0.13, 0.87, 0.91, 0.95];
-    for (let k = 0; k < kelpAnchors.length; k++) {
-      const kx = kelpAnchors[k] * w;
-      const kh = h * (0.20 + (k % 3) * 0.085);
-      const baseY = h * 0.84;
+    // 4. Asymmetric swaying sea-grass / kelp stands & staggered luminous Sea Anemones (zero bilateral mirroring!)
+    const kelpStands = [
+      { x: 0.04, h: 0.29, y: 0.85 }, { x: 0.08, h: 0.24, y: 0.84 }, { x: 0.115, h: 0.18, y: 0.83 },
+      { x: 0.92, h: 0.22, y: 0.85 }, { x: 0.955, h: 0.17, y: 0.86 }
+    ];
+    for (let k = 0; k < kelpStands.length; k++) {
+      const ks = kelpStands[k];
+      const kx = ks.x * w, kh = h * ks.h, baseY = h * ks.y;
+      ctx.fillStyle = "rgba(8, 28, 32, 0.36)";
+      ctx.beginPath(); ctx.ellipse(kx, baseY + u * 0.004, u * 0.026, u * 0.007, 0, 0, Math.PI * 2); ctx.fill();
       for (let b = -2; b <= 2; b++) {
-        const bx = kx + b * u * 0.0085;
+        const bx = kx + b * u * 0.008;
         const bh = kh * (1.0 - Math.abs(b) * 0.16);
         const sw1 = Math.sin(t * 1.35 + k * 1.4 + b * 0.6) * u * 0.020;
         const sw2 = Math.sin(t * 1.35 + k * 1.4 + b * 0.6 + 1.3) * u * 0.042;
         drawTaperedKelpBlade(ctx, bx, baseY, bh, u * (b === 0 ? 0.013 : 0.009), sw1, sw2, b === 0 ? 0.82 : 0.64);
       }
     }
-    drawSwayingAnemone(ctx, w * 0.18, h * 0.72, u * 0.056, t, 0.4, "rgb(156, 36, 104)", "rgb(255, 146, 224)");
-    drawSwayingAnemone(ctx, w * 0.82, h * 0.71, u * 0.052, t, 2.1, "rgb(28, 126, 102)", "rgb(126, 255, 218)");
+    drawSwayingAnemone(ctx, w * 0.145, h * 0.725, u * 0.058, t, 0.4, "rgb(156, 36, 104)", "rgb(255, 146, 224)");
+    drawSwayingAnemone(ctx, w * 0.882, h * 0.692, u * 0.048, t, 2.1, "rgb(28, 126, 102)", "rgb(126, 255, 218)");
 
-    // 5. Depth-sorted tropical fish with foreground coral occlusion & overhead caustic shimmer!
+    // 5. Depth-sorted tropical fish with 3D patrol turning (foreshortening on turns!) & foreground coral occlusion!
     const activeCount = Math.max(8, Math.min(AQUARIUM_FISH.length, Math.round(AQUARIUM_FISH.length * dMul)));
     const activeFish = AQUARIUM_FISH.slice(0, activeCount).sort((a, b) => a.z - b.z);
     let drewFgReef = false;
 
     for (let i = 0; i < activeFish.length; i++) {
       const f = activeFish[i];
-      // Composite foreground coral overhang between distant (`z < 0.68`) and foreground (`z >= 0.68`) fish!
       if (!drewFgReef && f.z >= 0.68) {
         ctx.drawImage(cache.fgCanvas, 0, 0, w, h);
         drewFgReef = true;
       }
 
-      const prog = ((t * f.speed + f.phase) % 1.36) - 0.18;
-      const fx = (f.dir > 0 ? prog : 1 - prog) * w;
-      const yWave = Math.sin(t * (0.72 + f.speed * 4.5) + f.phase * 12.0) * f.yAmp
-        + Math.cos(t * 0.42 + f.phase * 7.0) * (f.yAmp * 0.35);
-      const fy = (f.yBase + yWave) * h;
+      // Hero foreground fish patrol inside the tank and execute realistic 3D foreshortened turns!
+      let fx, fy, headingScale, pitch, tailRate;
+      if (f.z >= 0.70 && f.species !== "chromis") {
+        const omega = f.speed * 4.4;
+        const theta = t * omega + f.phase * Math.PI * 2.0;
+        const nx = 0.50 + Math.sin(theta) * 0.41;
+        const dxDt = Math.cos(theta) * 0.41 * omega;
+        fx = nx * w;
+        const yWave = Math.sin(theta * 1.65 + f.phase * 5.0) * f.yAmp + Math.cos(t * 0.55 + f.phase * 9.0) * (f.yAmp * 0.35);
+        fy = (f.yBase + yWave) * h;
+        const dyDt = Math.cos(theta * 1.65 + f.phase * 5.0) * f.yAmp * omega * 1.65;
+        // 3D yaw cosine foreshortening when turning near left/right glass!
+        const dirSign = dxDt >= 0 ? 1 : -1;
+        const turnFactor = Math.min(1.0, Math.abs(Math.cos(theta)) * 2.6 + 0.24);
+        headingScale = dirSign * turnFactor;
+        pitch = clamp((dyDt / Math.max(0.08, Math.abs(dxDt) + 0.08)) * 0.22 * dirSign, -0.24, 0.24);
+        tailRate = 5.5 + turnFactor * 6.5;
+      } else {
+        const prog = ((t * f.speed + f.phase) % 1.36) - 0.18;
+        fx = (f.dir > 0 ? prog : 1 - prog) * w;
+        const yWave = Math.sin(t * (0.72 + f.speed * 4.5) + f.phase * 12.0) * f.yAmp
+          + Math.cos(t * 0.42 + f.phase * 7.0) * (f.yAmp * 0.35);
+        fy = (f.yBase + yWave) * h;
+        const dyDt = Math.cos(t * (0.72 + f.speed * 4.5) + f.phase * 12.0) * f.yAmp * (0.72 + f.speed * 4.5);
+        headingScale = f.dir;
+        pitch = clamp(dyDt * 0.68, -0.22, 0.22);
+        tailRate = 5.0 + f.speed * 26.0;
+      }
 
-      const dyDt = Math.cos(t * (0.72 + f.speed * 4.5) + f.phase * 12.0) * f.yAmp * (0.72 + f.speed * 4.5);
-      const pitch = clamp(dyDt * 0.68, -0.22, 0.22);
       const scaleZ = 0.56 + f.z * 0.56;
       const fishLen = u * f.size * scaleZ;
-      const tailWag = Math.sin(t * (5.0 + f.speed * 26.0) + f.phase * 15.0);
+      const tailWag = Math.sin(t * tailRate + f.phase * 15.0);
       const finWag = Math.sin(t * (6.6 + f.speed * 22.0) + f.phase * 11.0 + 1.1);
       const causticPulse = 0.5 + 0.5 * Math.sin(fx * 0.018 + t * 2.4 + fy * 0.01);
 
@@ -1158,14 +1320,14 @@
         if (sAlpha > 0.02) {
           ctx.fillStyle = `rgba(4, 16, 30, ${sAlpha.toFixed(3)})`;
           ctx.beginPath();
-          ctx.ellipse(fx + u * 0.014, h * 0.87 + (1 - f.z) * h * 0.03, fishLen * 0.42, fishLen * 0.085, 0, 0, Math.PI * 2);
+          ctx.ellipse(fx + u * 0.014, h * 0.87 + (1 - f.z) * h * 0.03, fishLen * 0.42 * Math.abs(headingScale), fishLen * 0.085, 0, 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
       ctx.save();
       ctx.translate(fx, fy);
-      ctx.scale(f.dir, 1);
+      ctx.scale(headingScale, 1);
       ctx.rotate(pitch);
       drawDetailedFish(ctx, f.species, fishLen, tailWag, finWag, (1 - f.z) * 0.34, causticPulse);
       ctx.restore();
@@ -3236,6 +3398,1308 @@
     return true;
   }
 
+  // =========================================================================
+  // 21. HI-DEF OS X BEACH (cached photorealistic sunlit surf & golden shoreline with Ken Burns drift)
+  // =========================================================================
+  const osxBeachCache = { key: "", canvas: null };
+  function buildOsxBeachBackdrop(w, h) {
+    const rw = Math.min(720, Math.max(440, Math.round(w * 0.62)));
+    const rh = Math.max(248, Math.round((rw * h) / Math.max(1, w)));
+    const key = `${rw}x${rh}`;
+    if (osxBeachCache.key === key && osxBeachCache.canvas) return osxBeachCache.canvas;
+    const c = createLayerCanvas(rw, rh);
+    const ctx = c.getContext("2d");
+    const img = ctx.createImageData(rw, rh);
+    const d = img.data;
+    const horizon = Math.round(rh * 0.44);
+
+    for (let y = 0; y < rh; y++) {
+      const ny = y / rh;
+      for (let x = 0; x < rw; x++) {
+        const nx = x / rw;
+        let R, G, B;
+        if (y < horizon) {
+          const sy = y / horizon;
+          const hm = Math.pow(sy, 1.5);
+          R = 26 + hm * 176; G = 112 + hm * 124; B = 204 + hm * 48;
+          const sunD = Math.hypot((nx - 0.78) * (rw / rh), (sy - 0.30) * 0.44);
+          const sg = Math.exp(-sunD * 3.6);
+          R += sg * 76; G += sg * 60; B += sg * 24;
+          const clEnv = smoothstep(0.08, 0.28, sy) * smoothstep(0.90, 0.48, sy);
+          const cl = smoothstep(0.49, 0.76, fbm(nx * 4.2 + 1.2, sy * 3.0 + 0.6, 5)) * clEnv;
+          if (cl > 0.01) {
+            const top = clamp(fbm(nx * 4.25 + 1.2, sy * 3.0 + 0.46, 4) - 0.45 + 0.62, 0.2, 1.0);
+            R = R * (1 - cl * 0.88) + (176 + top * 78) * cl * 0.88;
+            G = G * (1 - cl * 0.88) + (194 + top * 60) * cl * 0.88;
+            B = B * (1 - cl * 0.88) + (214 + top * 40) * cl * 0.88;
+          }
+        } else {
+          const wy = (y - horizon) / Math.max(1, rh - horizon);
+          // Diagonal tropical shoreline curve (open turquoise sea on upper-left -> sweeping golden sand bottom-right!)
+          const shore = 0.56 - (nx - 0.5) * 0.28 + Math.sin(nx * 5.2 + 0.4) * 0.045 + (fbm(nx * 6.0, 2.2, 3) - 0.5) * 0.05;
+          if (wy < shore) {
+            const depthF = wy / Math.max(0.05, shore);
+            const persp = 1.0 / (0.10 + wy * 0.90);
+            const swell = (fbm(nx * persp * 2.2, persp * 4.2, 3) - 0.5) * 0.85;
+            // Deep cerulean horizon -> luminous turquoise shallows!
+            R = 10 + depthF * 38 + swell * 20;
+            G = 86 + depthF * 116 + swell * 32;
+            B = 156 + depthF * 58 + swell * 28;
+            // Rolling turquoise-white breaking wave crests parallel to shore
+            const distToShore = shore - wy;
+            const waveBand = Math.sin(distToShore * 44.0 + fbm(nx * 9.0, wy * 16.0, 3) * 3.8);
+            const foam = smoothstep(0.55, 0.92, waveBand) * smoothstep(0.32, 0.02, distToShore);
+            if (foam > 0.01) {
+              const fa = foam * 0.85;
+              R = R * (1 - fa) + 244 * fa; G = G * (1 - fa) + 252 * fa; B = B * (1 - fa) + 255 * fa;
+            }
+          } else {
+            const sDist = wy - shore;
+            const wet = smoothstep(0.18, 0.0, sDist);
+            const grain = (hash2(x, y) - 0.5) * 14.0;
+            const dune = fbm(nx * 14.0, wy * 22.0, 3) * 18.0;
+            // Warm wet reflective sand near water -> sunlit golden ivory beach sand!
+            R = (232 - wet * 68) + dune + grain;
+            G = (204 - wet * 56) + dune * 0.85 + grain * 0.9;
+            B = (152 - wet * 24) + dune * 0.60 + grain * 0.7;
+            // Sky reflection sheen on wet shoreline sand
+            R += wet * 16; G += wet * 32; B += wet * 48;
+            // Lacy white seafoam swash line right at shore edge
+            const swash = smoothstep(0.045, 0.0, sDist) * (0.45 + 0.55 * smoothstep(0.36, 0.72, fbm(nx * 26.0, wy * 34.0, 3)));
+            if (swash > 0.01) {
+              R = R * (1 - swash) + 248 * swash; G = G * (1 - swash) + 252 * swash; B = B * (1 - swash) + 255 * swash;
+            }
+          }
+        }
+        const idx = (y * rw + x) * 4;
+        d[idx] = clamp(Math.round(R), 0, 255);
+        d[idx + 1] = clamp(Math.round(G), 0, 255);
+        d[idx + 2] = clamp(Math.round(B), 0, 255);
+        d[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    osxBeachCache.key = key; osxBeachCache.canvas = c;
+    return c;
+  }
+
+  function drawHiDefOsxBeach(ctx, w, h, elapsed, palKey) {
+    const t = elapsed * 0.55, u = Math.min(w, h);
+    const bg = buildOsxBeachBackdrop(w, h);
+    // Authentic Mac OS X Ken Burns slow pan & gentle zoom
+    const zoom = 1.06 + Math.sin(t * 0.25) * 0.04;
+    const panX = Math.sin(t * 0.18) * w * 0.03;
+    const panY = Math.cos(t * 0.16) * h * 0.02;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.translate(w * 0.5 + panX, h * 0.5 + panY);
+    ctx.scale(zoom, zoom);
+    ctx.drawImage(bg, -w * 0.5, -h * 0.5, w, h);
+
+    // Animated sparkling sunlight ocean glints
+    ctx.globalCompositeOperation = "screen";
+    const gr = rng(0xBEAC4202);
+    for (let i = 0; i < 85; i++) {
+      const f = Math.pow(gr(), 1.4);
+      const gx = w * (0.28 + (gr() - 0.5) * 0.34);
+      const gy = -h * 0.06 + f * h * 0.24;
+      const tw = Math.max(0, Math.sin(t * (3.2 + (i % 4)) + i * 1.9));
+      if (tw < 0.35) continue;
+      ctx.fillStyle = `rgba(255, 248, 214, ${(tw * tw * 0.58).toFixed(3)})`;
+      ctx.beginPath(); ctx.ellipse(gx, gy, u * (0.005 + f * 0.015), Math.max(0.7, f * 1.4), 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    applyPaletteOverlay(ctx, w, h, palKey);
+    return true;
+  }
+
+  // =========================================================================
+  // 22. HI-DEF OS X FOREST (cached misty sunlit autumn redwood forest with volumetric sunbeams)
+  // =========================================================================
+  const osxForestCache = { key: "", canvas: null };
+  function buildOsxForestBackdrop(w, h) {
+    const rw = Math.min(720, Math.max(440, Math.round(w * 0.62)));
+    const rh = Math.max(248, Math.round((rw * h) / Math.max(1, w)));
+    const key = `${rw}x${rh}`;
+    if (osxForestCache.key === key && osxForestCache.canvas) return osxForestCache.canvas;
+    const c = createLayerCanvas(rw, rh);
+    const ctx = c.getContext("2d");
+    const u = Math.min(rw, rh);
+
+    // Warm misty golden morning forest atmosphere
+    const bg = ctx.createLinearGradient(0, 0, rw * 0.4, rh);
+    bg.addColorStop(0.0, "#243422"); bg.addColorStop(0.35, "#465830");
+    bg.addColorStop(0.68, "#2a321e"); bg.addColorStop(1.0, "#12180e");
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, rw, rh);
+
+    // Glowing morning mist pool shining through upper-left forest clearing
+    const sunG = ctx.createRadialGradient(rw * 0.28, rh * 0.18, 2, rw * 0.28, rh * 0.24, u * 0.72);
+    sunG.addColorStop(0.0, "rgba(255, 240, 178, 0.88)");
+    sunG.addColorStop(0.35, "rgba(232, 186, 102, 0.36)");
+    sunG.addColorStop(1.0, "rgba(62, 82, 42, 0)");
+    ctx.fillStyle = sunG; ctx.fillRect(0, 0, rw, rh);
+
+    // 3 atmospheric depth layers of towering redwood/birch trunks & autumn foliage
+    const fr = rng(0xF08E5701);
+    const layers = [
+      { count: 14, col: "#2a3422", hi: "#5e6a42", minW: 0.014, maxW: 0.026, mist: 0.45 },
+      { count: 10, col: "#1e2018", hi: "#684828", minW: 0.026, maxW: 0.048, mist: 0.25 },
+      { count: 6,  col: "#14120e", hi: "#58341c", minW: 0.052, maxW: 0.088, mist: 0.0 }
+    ];
+    for (let li = 0; li < layers.length; li++) {
+      const L = layers[li];
+      for (let i = 0; i < L.count; i++) {
+        const tx = (i / (L.count - 0.5)) * rw + (fr() - 0.5) * rw * 0.12;
+        const tw = u * (L.minW + fr() * (L.maxW - L.minW));
+        const lean = (fr() - 0.5) * u * 0.05;
+        const tg = ctx.createLinearGradient(tx - tw * 0.5, 0, tx + tw * 0.5, 0);
+        tg.addColorStop(0.0, L.hi); tg.addColorStop(0.32, L.col); tg.addColorStop(1.0, "#0b0c09");
+        ctx.fillStyle = tg;
+        ctx.beginPath();
+        ctx.moveTo(tx - tw * 0.56, rh); ctx.lineTo(tx - tw * 0.42 + lean, 0);
+        ctx.lineTo(tx + tw * 0.42 + lean, 0); ctx.lineTo(tx + tw * 0.58, rh);
+        ctx.closePath(); ctx.fill();
+
+        // Painterly autumn maple/oak canopy boughs (layered organic leaf clusters, zero bokeh dots!)
+        if (li <= 1) {
+          const boughCols = ["#c85a1a", "#e49c28", "#962e16", "#3f6a28", "#b8741e", "#e0b844"];
+          const branchCount = li === 0 ? 3 : 4;
+          for (let b = 0; b < branchCount; b++) {
+            const side = b % 2 === 0 ? 1 : -1;
+            const by = rh * (0.04 + fr() * 0.36);
+            const bLen = u * (0.14 + fr() * 0.16);
+            ctx.strokeStyle = L.col;
+            ctx.lineWidth = Math.max(1.5, tw * 0.18);
+            ctx.beginPath(); ctx.moveTo(tx, by + bLen * 0.14); ctx.quadraticCurveTo(tx + side * bLen * 0.5, by, tx + side * bLen, by - bLen * 0.12); ctx.stroke();
+            for (let k = 0; k < 22; k++) {
+              const lx = tx + side * (fr() * bLen * 1.15) + (fr() - 0.5) * u * 0.08;
+              const ly = by + (fr() - 0.5) * u * 0.14;
+              const lr = u * (0.011 + fr() * 0.018);
+              ctx.fillStyle = boughCols[(i + b + k) % boughCols.length];
+              ctx.globalAlpha = li === 0 ? 0.62 : 0.84;
+              ctx.beginPath();
+              ctx.ellipse(lx, ly, lr * 1.4, lr * 0.72, (fr() - 0.5) * 2.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.globalAlpha = 1.0;
+          }
+        }
+        // Subtle vertical redwood bark grooves on foreground trunks
+        if (li === 2) {
+          ctx.strokeStyle = "rgba(116, 78, 42, 0.28)";
+          ctx.lineWidth = 1.1;
+          for (let g = -2; g <= 2; g++) {
+            ctx.beginPath();
+            ctx.moveTo(tx + g * tw * 0.16, rh);
+            ctx.lineTo(tx + g * tw * 0.12 + lean, 0);
+            ctx.stroke();
+          }
+        }
+      }
+      // Subtle atmospheric golden woodland mist between tree layers
+      if (L.mist > 0) {
+        const mg = ctx.createLinearGradient(0, rh * 0.35, 0, rh);
+        mg.addColorStop(0, `rgba(210, 206, 152, ${(L.mist * 0.24).toFixed(3)})`);
+        mg.addColorStop(1, `rgba(48, 62, 36, ${(L.mist * 0.16).toFixed(3)})`);
+        ctx.fillStyle = mg; ctx.fillRect(0, 0, rw, rh);
+      }
+    }
+
+    // Lush mossy fern-covered forest floor with fallen sunlit amber leaves
+    const floorG = ctx.createLinearGradient(0, rh * 0.78, 0, rh);
+    floorG.addColorStop(0, "rgba(28, 42, 18, 0)"); floorG.addColorStop(0.45, "rgba(22, 34, 16, 0.88)"); floorG.addColorStop(1, "#0c1208");
+    ctx.fillStyle = floorG; ctx.fillRect(0, rh * 0.78, rw, rh * 0.22);
+    osxForestCache.key = key; osxForestCache.canvas = c;
+    return c;
+  }
+
+  function drawHiDefOsxForest(ctx, w, h, elapsed, palKey) {
+    const t = elapsed * 0.65, u = Math.min(w, h);
+    const bg = buildOsxForestBackdrop(w, h);
+    const zoom = 1.06 + Math.sin(t * 0.22) * 0.04;
+    const panX = Math.cos(t * 0.16) * w * 0.025;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.translate(w * 0.5 + panX, h * 0.5);
+    ctx.scale(zoom, zoom);
+    ctx.drawImage(bg, -w * 0.5, -h * 0.5, w, h);
+    ctx.restore();
+
+    // Diagonal golden volumetric morning sunbeams slicing through the forest mist!
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    for (let i = 0; i < 6; i++) {
+      const bx = w * (0.12 + i * 0.14) + Math.sin(t * 0.4 + i) * w * 0.02;
+      const bw = w * (0.09 + (i % 2) * 0.05);
+      const inten = 0.09 + 0.04 * Math.sin(t * 0.8 + i * 1.6);
+      ctx.save();
+      ctx.translate(bx, 0); ctx.transform(1, 0, 0.36, 1, 0, 0);
+      const g = ctx.createLinearGradient(-bw * 0.5, 0, bw * 0.5, 0);
+      g.addColorStop(0, "rgba(255, 232, 152, 0)");
+      g.addColorStop(0.5, `rgba(255, 236, 168, ${inten.toFixed(3)})`);
+      g.addColorStop(1, "rgba(255, 232, 152, 0)");
+      ctx.fillStyle = g; ctx.fillRect(-bw * 0.5, 0, bw, h * 1.05);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // Drifting sunlit golden forest pollen motes & tumbling autumn leaves
+    const lr = rng(0xA070341F);
+    for (let i = 0; i < 36; i++) {
+      const fx = (((lr() + t * 0.025 + Math.sin(t * 0.9 + i) * 0.02) % 1.1) + 1.1) % 1.1 - 0.05;
+      const fy = ((lr() + t * (0.04 + (i % 4) * 0.015)) % 1.1) - 0.05;
+      ctx.fillStyle = i % 3 === 0 ? "rgba(255, 236, 162, 0.52)" : "rgba(232, 124, 42, 0.72)";
+      ctx.beginPath(); ctx.ellipse(fx * w, fy * h, i % 3 === 0 ? 1.8 : 4.2, i % 3 === 0 ? 1.8 : 2.0, t + i, 0, Math.PI * 2); ctx.fill();
+    }
+    applyPaletteOverlay(ctx, w, h, palKey);
+    return true;
+  }
+
+  // =========================================================================
+  // 23. HI-DEF OS X COSMOS (cached photorealistic Hubble spiral galaxy & emission dust lanes)
+  // =========================================================================
+  const osxCosmosCache = { key: "", canvas: null };
+  function buildOsxCosmosBackdrop(w, h) {
+    const rw = Math.min(640, Math.max(400, Math.round(w * 0.56)));
+    const rh = Math.max(225, Math.round((rw * h) / Math.max(1, w)));
+    const key = `${rw}x${rh}`;
+    if (osxCosmosCache.key === key && osxCosmosCache.canvas) return osxCosmosCache.canvas;
+    const c = createLayerCanvas(rw, rh);
+    const ctx = c.getContext("2d");
+    const img = ctx.createImageData(rw, rh);
+    const d = img.data;
+    const aspect = rw / rh;
+
+    for (let y = 0; y < rh; y++) {
+      const ny = (y / rh - 0.5) * 2.0;
+      for (let x = 0; x < rw; x++) {
+        const nx = (x / rw - 0.5) * 2.0 * aspect;
+        // Tilted galactic disk coordinates
+        const rx = nx * 0.88 + ny * 0.48;
+        const ry = (-nx * 0.48 + ny * 0.88) * 1.95;
+        const dist = Math.hypot(rx, ry);
+        const ang = Math.atan2(ry, rx);
+
+        // Logarithmic 2-arm spiral density wave + dark interstellar dust lanes + warm core
+        const spiralPhase = ang * 2.0 - dist * 5.2;
+        const arm = Math.pow(0.5 + 0.5 * Math.cos(spiralPhase), 2.4);
+        const clumpy = fbm(rx * 4.2 + 2.1, ry * 4.2 + 1.4, 5);
+        const dust = smoothstep(0.45, 0.72, ridgedFbm(rx * 5.5 - 1.2, ry * 5.5 + 0.8, 4));
+        const disk = Math.exp(-dist * 1.45);
+        const core = Math.exp(-dist * dist * 7.5);
+        const h2Knot = smoothstep(0.62, 0.82, fbm(rx * 9.0 + 4.4, ry * 9.0, 3)) * arm * disk;
+
+        const armGlow = arm * disk * (0.45 + clumpy * 0.85) * (1.0 - dust * 0.52);
+        let R = 3 + core * 250 + armGlow * 86 + h2Knot * 210;
+        let G = 5 + core * 214 + armGlow * 124 + h2Knot * 62;
+        let B = 14 + core * 158 + armGlow * 238 + h2Knot * 148;
+
+        const idx = (y * rw + x) * 4;
+        d[idx] = clamp(Math.round(R), 0, 255);
+        d[idx + 1] = clamp(Math.round(G), 0, 255);
+        d[idx + 2] = clamp(Math.round(B), 0, 255);
+        d[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const r = rng(0xC0530510);
+    const cols = ["#ffffff", "#c8e0ff", "#ffe8c6", "#9ec8ff", "#ffd4b0"];
+    for (let i = 0; i < 320; i++) {
+      ctx.fillStyle = cols[i % cols.length];
+      ctx.globalAlpha = 0.28 + r() * 0.72;
+      const sx = r() * rw, sy = r() * rh, sr = 0.4 + Math.pow(r(), 3.2) * 1.7;
+      ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    osxCosmosCache.key = key; osxCosmosCache.canvas = c;
+    return c;
+  }
+
+  function drawHiDefOsxCosmos(ctx, w, h, elapsed, palKey) {
+    const t = elapsed * 0.45;
+    const bg = buildOsxCosmosBackdrop(w, h);
+    const zoom = 1.08 + Math.sin(t * 0.25) * 0.06;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.translate(w * 0.5, h * 0.5);
+    ctx.rotate(t * 0.04);
+    ctx.scale(zoom, zoom);
+    ctx.drawImage(bg, -w * 0.5, -h * 0.5, w, h);
+    ctx.restore();
+    applyPaletteOverlay(ctx, w, h, palKey);
+    return true;
+  }
+
+  // =========================================================================
+  // 24. HI-DEF OS X ABSTRACT (silky luminous Mac OS X Aqua glass light waves)
+  // =========================================================================
+  function drawHiDefOsxAbstract(ctx, w, h, elapsed, palKey) {
+    const t = elapsed * 0.65;
+    const bg = ctx.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0.0, "#0b3a76"); bg.addColorStop(0.45, "#1974c2"); bg.addColorStop(1.0, "#082854");
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    for (let i = 0; i < 6; i++) {
+      const yBase = h * (0.18 + i * 0.14);
+      const amp = h * (0.11 + (i % 3) * 0.04);
+      const g = ctx.createLinearGradient(0, yBase - amp, 0, yBase + amp * 1.4);
+      g.addColorStop(0.0, `hsla(${192 + i * 10}, 92%, 78%, 0.24)`);
+      g.addColorStop(0.45, `hsla(${204 + i * 8}, 86%, 64%, 0.14)`);
+      g.addColorStop(1.0, "rgba(40, 140, 220, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      for (let s = 0; s <= 24; s++) {
+        const f = s / 24;
+        const y = yBase + Math.sin(f * 4.5 + t * (0.65 + i * 0.12) + i * 1.3) * amp
+          + Math.cos(f * 2.4 - t * 0.4 + i) * amp * 0.45;
+        ctx.lineTo(f * w, y);
+      }
+      ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+    applyPaletteOverlay(ctx, w, h, palKey);
+    return true;
+  }
+
+  // =========================================================================
+  // 25. HI-DEF PLUS! 95 DANGER (moonlit rainforest canopy, glowing mist, fireflies & blinking predator eyes)
+  // =========================================================================
+  function drawHiDefPlusDanger(ctx, w, h, elapsed, palKey) {
+    const t = elapsed * 0.9, u = Math.min(w, h);
+    const bg = ctx.createRadialGradient(w * 0.5, h * 0.35, u * 0.04, w * 0.5, h * 0.5, Math.max(w, h) * 0.8);
+    bg.addColorStop(0.0, "#102824"); bg.addColorStop(0.55, "#071416"); bg.addColorStop(1.0, "#020608");
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+
+    // Moonlit emerald-blue jungle mist shafts
+    ctx.save(); ctx.globalCompositeOperation = "screen";
+    for (let i = 0; i < 4; i++) {
+      const bx = w * (0.22 + i * 0.18), bw = w * 0.16;
+      ctx.save(); ctx.translate(bx, 0); ctx.transform(1, 0, -0.22, 1, 0, 0);
+      const g = ctx.createLinearGradient(-bw * 0.5, 0, bw * 0.5, 0);
+      g.addColorStop(0, "rgba(64, 178, 152, 0)"); g.addColorStop(0.5, "rgba(82, 206, 174, 0.09)"); g.addColorStop(1, "rgba(64, 178, 152, 0)");
+      ctx.fillStyle = g; ctx.fillRect(-bw * 0.5, 0, bw, h);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // Layered dark jungle fronds & hanging lianas framing the deep shadow
+    const drawFrond = (ox, oy, ang, len, col) => {
+      const ex = ox + Math.cos(ang) * len, ey = oy + Math.sin(ang) * len;
+      ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, u * 0.006);
+      ctx.beginPath(); ctx.moveTo(ox, oy); ctx.quadraticCurveTo((ox + ex) * 0.5, (oy + ey) * 0.5 - len * 0.16, ex, ey); ctx.stroke();
+      ctx.fillStyle = col;
+      for (let k = 2; k <= 11; k++) {
+        const f = k / 12, px = ox + (ex - ox) * f, py = oy + (ey - oy) * f - Math.sin(f * Math.PI) * len * 0.08;
+        const lw = len * 0.16 * Math.sin(f * Math.PI);
+        ctx.beginPath(); ctx.ellipse(px, py, lw, Math.max(2.5, lw * 0.24), ang + 1.15, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(px, py, lw, Math.max(2.5, lw * 0.24), ang - 1.15, 0, Math.PI * 2); ctx.fill();
+      }
+    };
+    drawFrond(0, h * 0.15, 0.45, u * 0.48, "#0a1c16");
+    drawFrond(w, h * 0.22, Math.PI - 0.52, u * 0.52, "#0a1c16");
+    drawFrond(0, h * 0.92, -0.58, u * 0.54, "#05100c");
+    drawFrond(w, h * 0.95, Math.PI + 0.62, u * 0.56, "#05100c");
+
+    // 4 pairs of luminous feline/reptile predator eyes blinking organically out of the undergrowth!
+    const eyes = [
+      { x: 0.30, y: 0.38, sc: 1.0, col: "#ffbe26", ph: 0.3 },
+      { x: 0.66, y: 0.58, sc: 1.15, col: "#ff9a18", ph: 2.1 },
+      { x: 0.48, y: 0.72, sc: 0.85, col: "#9cf838", ph: 4.4 },
+      { x: 0.76, y: 0.34, sc: 0.78, col: "#ff5c24", ph: 5.5 }
+    ];
+    for (const e of eyes) {
+      const blinkWave = (t * 0.55 + e.ph) % 4.5;
+      const open = blinkWave < 0.18 ? Math.abs(blinkWave - 0.09) / 0.09 : 1.0;
+      const ex = e.x * w, ey = e.y * h, sep = u * 0.036 * e.sc, rx = u * 0.015 * e.sc, ry = u * 0.009 * e.sc * open;
+      for (const side of [-1, 1]) {
+        const px = ex + side * sep * 0.5;
+        const g = ctx.createRadialGradient(px, ey, 1, px, ey, rx * 2.8);
+        g.addColorStop(0, "rgba(255, 190, 56, 0.38)"); g.addColorStop(1, "rgba(255, 150, 20, 0)");
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, ey, rx * 2.8, 0, Math.PI * 2); ctx.fill();
+        if (ry > 0.6) {
+          ctx.fillStyle = e.col;
+          ctx.beginPath(); ctx.ellipse(px, ey, rx, ry, side * 0.16, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#080604";
+          ctx.beginPath(); ctx.ellipse(px, ey, rx * 0.20, ry * 0.92, 0, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+
+    // Drifting golden bioluminescent fireflies
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 22; i++) {
+      const fx = (0.08 + ((i * 0.193 + Math.sin(t * 0.6 + i) * 0.04) % 0.84)) * w;
+      const fy = (0.12 + ((i * 0.271 + Math.cos(t * 0.7 + i * 1.4) * 0.05) % 0.76)) * h;
+      const pulse = 0.2 + 0.8 * Math.pow(0.5 + 0.5 * Math.sin(t * 2.8 + i * 1.7), 2);
+      const fg = ctx.createRadialGradient(fx, fy, 0, fx, fy, u * 0.018);
+      fg.addColorStop(0, `rgba(218, 255, 118, ${(pulse * 0.95).toFixed(3)})`); fg.addColorStop(1, "rgba(120, 255, 64, 0)");
+      ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(fx, fy, u * 0.018, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    applyPaletteOverlay(ctx, w, h, palKey);
+    return true;
+  }
+
+  // =========================================================================
+  // 26. HI-DEF PLUS! 95 JUNGLE (sunlit misty rainforest cliff waterfall, lagoon & iridescent Morpho butterflies)
+  // =========================================================================
+  function drawHiDefPlusJungle(ctx, w, h, elapsed, palKey) {
+    const t = elapsed * 0.95, u = Math.min(w, h);
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0.0, "#12422d"); bg.addColorStop(0.45, "#1a5638"); bg.addColorStop(0.78, "#0e3322"); bg.addColorStop(1.0, "#082018");
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+
+    // Mossy limestone canyon cliff walls framing a cascading misty jungle waterfall & emerald lagoon!
+    const wfX = w * 0.62, poolY = h * 0.78;
+    const cliffL = ctx.createLinearGradient(0, h * 0.10, wfX, h * 0.80);
+    cliffL.addColorStop(0.0, "#1a3c28"); cliffL.addColorStop(0.5, "#1c2c22"); cliffL.addColorStop(1.0, "#0c1814");
+    ctx.fillStyle = cliffL;
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.14); ctx.quadraticCurveTo(w * 0.28, h * 0.18, wfX - w * 0.048, h * 0.16);
+    ctx.lineTo(wfX - w * 0.068, poolY + h * 0.04); ctx.lineTo(0, poolY + h * 0.04); ctx.closePath(); ctx.fill();
+
+    const cliffR = ctx.createLinearGradient(wfX, h * 0.10, w, h * 0.80);
+    cliffR.addColorStop(0.0, "#163826"); cliffR.addColorStop(0.5, "#192920"); cliffR.addColorStop(1.0, "#0a1612");
+    ctx.fillStyle = cliffR;
+    ctx.beginPath();
+    ctx.moveTo(wfX + w * 0.046, h * 0.15); ctx.quadraticCurveTo(w * 0.82, h * 0.12, w, h * 0.18);
+    ctx.lineTo(w, poolY + h * 0.04); ctx.lineTo(wfX + w * 0.066, poolY + h * 0.04); ctx.closePath(); ctx.fill();
+
+    // Organic sculpted cascading waterfall ribbons (tapered crest -> widening foamy fall!)
+    const wfTopW = w * 0.088, wfBotW = w * 0.132;
+    const wfG = ctx.createLinearGradient(0, h * 0.14, 0, poolY);
+    wfG.addColorStop(0.0, "rgba(220, 250, 248, 0.78)");
+    wfG.addColorStop(0.35, "rgba(176, 238, 236, 0.62)");
+    wfG.addColorStop(0.85, "rgba(196, 248, 246, 0.72)");
+    wfG.addColorStop(1.0, "rgba(232, 255, 255, 0.86)");
+    ctx.fillStyle = wfG;
+    ctx.beginPath();
+    ctx.moveTo(wfX - wfTopW * 0.5, h * 0.16);
+    ctx.bezierCurveTo(wfX - wfTopW * 0.58, h * 0.44, wfX - wfBotW * 0.54, h * 0.62, wfX - wfBotW * 0.5, poolY);
+    ctx.lineTo(wfX + wfBotW * 0.5, poolY);
+    ctx.bezierCurveTo(wfX + wfBotW * 0.54, h * 0.62, wfX + wfTopW * 0.58, h * 0.44, wfX + wfTopW * 0.5, h * 0.16);
+    ctx.closePath(); ctx.fill();
+
+    // Animated glistening falling water streaks
+    for (let s = 0; s < 22; s++) {
+      const f = ((t * 1.15 + s * 0.137) % 1);
+      const sy = h * 0.16 + f * (poolY - h * 0.16);
+      const spread = wfTopW * 0.42 + f * (wfBotW - wfTopW) * 0.45;
+      const sx = wfX + Math.sin(s * 2.7) * spread;
+      ctx.fillStyle = `rgba(244, 255, 255, ${(0.24 + (1 - f) * 0.42).toFixed(3)})`;
+      ctx.fillRect(sx, sy, Math.max(1.5, u * 0.004), u * (0.04 + (s % 3) * 0.018));
+    }
+
+    // Glowing turquoise emerald plunge lagoon + billowing waterfall spray mist cloud!
+    const poolG = ctx.createLinearGradient(0, poolY - u * 0.02, 0, h);
+    poolG.addColorStop(0.0, "#1c7a74"); poolG.addColorStop(0.45, "#0e4d4c"); poolG.addColorStop(1.0, "#052224");
+    ctx.fillStyle = poolG; ctx.fillRect(0, poolY, w, h - poolY);
+    for (let m = 0; m < 7; m++) {
+      const mx = wfX + (m - 3) * wfBotW * 0.24 + Math.sin(t * 1.8 + m) * u * 0.015;
+      const my = poolY + Math.cos(t * 1.4 + m) * u * 0.012;
+      const mr = u * (0.075 + (m % 3) * 0.024);
+      const mg = ctx.createRadialGradient(mx, my, mr * 0.1, mx, my, mr);
+      mg.addColorStop(0, "rgba(226, 255, 252, 0.46)"); mg.addColorStop(1, "rgba(180, 240, 236, 0)");
+      ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Golden tropical sunbeams cutting diagonally through canopy
+    ctx.save(); ctx.globalCompositeOperation = "screen";
+    for (let i = 0; i < 5; i++) {
+      const bx = w * (0.10 + i * 0.18), bw = w * 0.15;
+      ctx.save(); ctx.translate(bx, 0); ctx.transform(1, 0, 0.26, 1, 0, 0);
+      const g = ctx.createLinearGradient(-bw * 0.5, 0, bw * 0.5, 0);
+      g.addColorStop(0, "rgba(255, 244, 168, 0)"); g.addColorStop(0.5, "rgba(255, 244, 168, 0.14)"); g.addColorStop(1, "rgba(255, 244, 168, 0)");
+      ctx.fillStyle = g; ctx.fillRect(-bw * 0.5, 0, bw, h);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // Rich layered jungle tropical fern & banana fronds framing the borders
+    const drawLeafCluster = (ox, oy, ang, len, col) => {
+      ctx.save(); ctx.translate(ox, oy); ctx.rotate(ang);
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(0, 0); ctx.bezierCurveTo(len * 0.3, -len * 0.34, len * 0.8, -len * 0.26, len, 0);
+      ctx.bezierCurveTo(len * 0.8, len * 0.26, len * 0.3, len * 0.34, 0, 0);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(164, 236, 132, 0.28)"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(len * 0.94, 0); ctx.stroke();
+      ctx.restore();
+    };
+    drawLeafCluster(-20, 28, 0.28, u * 0.48, "#16522e");
+    drawLeafCluster(-12, 118, 0.58, u * 0.42, "#1f6a3a");
+    drawLeafCluster(w + 20, 44, Math.PI - 0.34, u * 0.48, "#144a2a");
+    drawLeafCluster(w * 0.08, h + 10, -1.08, u * 0.48, "#0d3a20");
+    drawLeafCluster(w * 0.22, h + 14, -1.35, u * 0.38, "#154e2c");
+    drawLeafCluster(w * 0.90, h + 10, -2.02, u * 0.48, "#0d3a20");
+
+    // 6 graceful larger fluttering iridescent Blue Morpho & golden Monarch butterflies!
+    const bflies = [
+      { morpho: true,  x0: 0.24, y0: 0.44, sz: 0.072, sp: 0.052, ph: 0.2 },
+      { morpho: false, x0: 0.68, y0: 0.34, sz: 0.062, sp: 0.044, ph: 1.7 },
+      { morpho: true,  x0: 0.46, y0: 0.62, sz: 0.078, sp: 0.058, ph: 3.1 },
+      { morpho: false, x0: 0.32, y0: 0.24, sz: 0.054, sp: 0.038, ph: 4.5 },
+      { morpho: true,  x0: 0.80, y0: 0.54, sz: 0.064, sp: 0.048, ph: 5.8 },
+      { morpho: false, x0: 0.14, y0: 0.68, sz: 0.052, sp: 0.042, ph: 2.4 }
+    ];
+    for (const bf of bflies) {
+      const bx = (((bf.x0 + t * bf.sp) % 1.24) - 0.12) * w;
+      const by = (bf.y0 + Math.sin(t * 2.2 + bf.ph) * 0.08) * h;
+      const sz = u * bf.sz;
+      const flap = 0.28 + 0.72 * Math.abs(Math.sin(t * 8.5 + bf.ph));
+      ctx.save(); ctx.translate(bx, by); ctx.rotate(Math.sin(t * 2.2 + bf.ph) * 0.25);
+      for (const side of [-1, 1]) {
+        ctx.save(); ctx.scale(side * flap, 1);
+        const wg = ctx.createRadialGradient(sz * 0.35, -sz * 0.15, sz * 0.05, sz * 0.4, 0, sz * 0.95);
+        if (bf.morpho) {
+          wg.addColorStop(0.0, "#8cf8ff"); wg.addColorStop(0.55, "#1876f2"); wg.addColorStop(0.86, "#10182e"); wg.addColorStop(1.0, "#090c14");
+        } else {
+          wg.addColorStop(0.0, "#ffe448"); wg.addColorStop(0.55, "#f06818"); wg.addColorStop(0.86, "#18100c"); wg.addColorStop(1.0, "#0c0806");
+        }
+        ctx.fillStyle = wg;
+        ctx.beginPath(); ctx.ellipse(sz * 0.42, -sz * 0.24, sz * 0.48, sz * 0.35, -0.35, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(sz * 0.32, sz * 0.24, sz * 0.36, sz * 0.29, 0.35, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      ctx.fillStyle = "#161418"; ctx.beginPath(); ctx.ellipse(0, 0, sz * 0.07, sz * 0.34, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    applyPaletteOverlay(ctx, w, h, palKey);
+    return true;
+  }
+
+  // =========================================================================
+  // 27. HI-DEF PLUS! 95 DA VINCI (textured aged parchment, Vitruvian geometry & inked gears)
+  // =========================================================================
+  const davinciCache = { key: "", canvas: null };
+  function buildDaVinciParchment(w, h) {
+    const rw = Math.min(600, Math.max(380, Math.round(w * 0.54)));
+    const rh = Math.max(210, Math.round((rw * h) / Math.max(1, w)));
+    const key = `${rw}x${rh}`;
+    if (davinciCache.key === key && davinciCache.canvas) return davinciCache.canvas;
+    const c = createLayerCanvas(rw, rh);
+    const ctx = c.getContext("2d");
+    const img = ctx.createImageData(rw, rh);
+    const d = img.data;
+    for (let y = 0; y < rh; y++) {
+      const ny = y / rh;
+      for (let x = 0; x < rw; x++) {
+        const nx = x / rw;
+        const stain = fbm(nx * 5.2 + 1.1, ny * 5.2 + 2.3, 4);
+        const fiber = (hash2(x, y) - 0.5) * 12;
+        const vig = 1.0 - Math.pow(Math.hypot(nx - 0.5, ny - 0.5) * 1.15, 2.2) * 0.48;
+        const R = (212 + stain * 36 + fiber) * vig;
+        const G = (180 + stain * 32 + fiber * 0.9) * vig;
+        const B = (128 + stain * 24 + fiber * 0.7) * vig;
+        const idx = (y * rw + x) * 4;
+        d[idx] = clamp(Math.round(R), 0, 255);
+        d[idx + 1] = clamp(Math.round(G), 0, 255);
+        d[idx + 2] = clamp(Math.round(B), 0, 255);
+        d[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    davinciCache.key = key; davinciCache.canvas = c;
+    return c;
+  }
+
+  function drawHiDefDaVinci(ctx, w, h, elapsed, palKey) {
+    const t = elapsed * 0.7, u = Math.min(w, h);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(buildDaVinciParchment(w, h), 0, 0, w, h);
+
+    // Subtle ruled Renaissance manuscript guidelines & mirror-script ink margin blocks
+    ctx.strokeStyle = "rgba(92, 58, 28, 0.16)"; ctx.lineWidth = 1;
+    for (let i = 1; i < 16; i++) {
+      ctx.beginPath(); ctx.moveTo(w * 0.06, (i / 16) * h); ctx.lineTo(w * 0.94, (i / 16) * h); ctx.stroke();
+    }
+
+    // Centerpiece inked Vitruvian circle & square proportions + ornithopter wing study
+    const cx = w * 0.50, cy = h * 0.50, rad = u * 0.34;
+    ctx.strokeStyle = "rgba(68, 38, 16, 0.78)"; ctx.lineWidth = Math.max(1.5, u * 0.0028);
+    ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeRect(cx - rad * 0.82, cy - rad * 0.70, rad * 1.64, rad * 1.64);
+
+    // Animated ornithopter bat-wing mechanical blueprint flapping gracefully inside the geometry
+    const flap = Math.sin(t * 1.8) * 0.24;
+    for (const side of [-1, 1]) {
+      ctx.save(); ctx.translate(cx, cy - rad * 0.04); ctx.scale(side, 1); ctx.rotate(flap);
+      ctx.strokeStyle = "rgba(56, 30, 12, 0.85)"; ctx.lineWidth = Math.max(1.8, u * 0.0034);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(rad * 0.48, -rad * 0.34, rad * 0.96, -rad * 0.06); ctx.stroke();
+      ctx.lineWidth = Math.max(1.0, u * 0.0020);
+      for (let rib = 1; rib <= 5; rib++) {
+        const f = rib / 5;
+        ctx.beginPath(); ctx.moveTo(rad * 0.48 * f, -rad * 0.16 * f); ctx.lineTo(rad * (0.28 + f * 0.64), rad * (0.34 - f * 0.14)); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Interlocking inked wooden-tooth Renaissance clockwork gears turning cleanly on left & right margins
+    const drawInkedGear = (gx, gy, gr, teeth, ang) => {
+      ctx.save(); ctx.translate(gx, gy); ctx.rotate(ang);
+      ctx.strokeStyle = "rgba(72, 40, 18, 0.72)"; ctx.lineWidth = Math.max(1.4, u * 0.0024);
+      ctx.beginPath();
+      for (let i = 0; i < teeth * 2; i++) {
+        const a = (i / (teeth * 2)) * Math.PI * 2;
+        const r2 = i % 2 === 0 ? gr : gr * 0.84;
+        if (i === 0) ctx.moveTo(Math.cos(a) * r2, Math.sin(a) * r2); else ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+      }
+      ctx.closePath(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, gr * 0.64, 0, Math.PI * 2); ctx.stroke();
+      for (let s = 0; s < 4; s++) {
+        const a = (s / 4) * Math.PI * 2;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * gr * 0.64, Math.sin(a) * gr * 0.64); ctx.stroke();
+      }
+      ctx.restore();
+    };
+    drawInkedGear(w * 0.17, h * 0.30, u * 0.11, 14, t * 0.55);
+    drawInkedGear(w * 0.23, h * 0.48, u * 0.075, 10, -t * 0.77 + 0.3);
+    drawInkedGear(w * 0.83, h * 0.68, u * 0.12, 16, -t * 0.48);
+    drawInkedGear(w * 0.78, h * 0.48, u * 0.08, 11, t * 0.70);
+    applyPaletteOverlay(ctx, w, h, palKey);
+    return true;
+  }
+
+  // =========================================================================
+  // 28. HI-DEF PLUS! 95 SCIENCE (deep holographic blueprint, glowing atomic orbitals, DNA helix & oscilloscope)
+  // =========================================================================
+  function drawHiDefPlusScience(ctx, w, h, elapsed, palKey) {
+    const t = elapsed * 1.0, u = Math.min(w, h);
+    const bg = ctx.createRadialGradient(w * 0.5, h * 0.5, u * 0.06, w * 0.5, h * 0.5, Math.max(w, h) * 0.75);
+    bg.addColorStop(0.0, "#0b2240"); bg.addColorStop(0.6, "#061326"); bg.addColorStop(1.0, "#020812");
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+
+    // Subtle scientific blueprint coordinate grid
+    const gStep = Math.max(24, Math.round(u * 0.055));
+    ctx.strokeStyle = "rgba(64, 168, 224, 0.10)"; ctx.lineWidth = 1;
+    for (let x = 0; x < w; x += gStep) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+    for (let y = 0; y < h; y += gStep) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+    // Rotating luminous DNA double helix on left flank
+    const dx = w * 0.16;
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 24; i++) {
+      const f = i / 23, y = h * (0.14 + f * 0.72);
+      const ph = f * 7.5 + t * 1.8;
+      const x1 = dx + Math.sin(ph) * u * 0.065, x2 = dx - Math.sin(ph) * u * 0.065;
+      ctx.strokeStyle = "rgba(96, 212, 255, 0.34)"; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
+      ctx.fillStyle = "#52e4ff"; ctx.beginPath(); ctx.arc(x1, y, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ff82d2"; ctx.beginPath(); ctx.arc(x2, y, 3.2, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Centerpiece glowing 3D Atomic model with orbiting energetic electrons
+    const cx = w * 0.52, cy = h * 0.48, rx = u * 0.28, ry = u * 0.10;
+    const nucG = ctx.createRadialGradient(cx, cy, 2, cx, cy, u * 0.09);
+    nucG.addColorStop(0, "rgba(255, 246, 178, 0.98)"); nucG.addColorStop(0.35, "rgba(255, 168, 42, 0.55)"); nucG.addColorStop(1, "rgba(255, 120, 20, 0)");
+    ctx.fillStyle = nucG; ctx.beginPath(); ctx.arc(cx, cy, u * 0.09, 0, Math.PI * 2); ctx.fill();
+
+    for (let o = 0; o < 3; o++) {
+      const tilt = (o / 3) * Math.PI + t * 0.18;
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(tilt);
+      ctx.strokeStyle = "rgba(86, 216, 255, 0.42)"; ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+      const ea = t * (2.6 + o * 0.5) + o * 2.1;
+      const ex = Math.cos(ea) * rx, ey = Math.sin(ea) * ry;
+      const eg = ctx.createRadialGradient(ex, ey, 0, ex, ey, u * 0.032);
+      eg.addColorStop(0, "rgba(220, 255, 255, 1)"); eg.addColorStop(0.4, "rgba(64, 240, 212, 0.6)"); eg.addColorStop(1, "rgba(64, 240, 212, 0)");
+      ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(ex, ey, u * 0.032, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    // Live glowing phosphor oscilloscope waveform along lower-right panel
+    ctx.strokeStyle = "rgba(72, 255, 152, 0.85)"; ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    for (let s = 0; s <= 64; s++) {
+      const f = s / 64, ox = w * (0.68 + f * 0.26);
+      const oy = h * 0.78 + Math.sin(f * 16.0 - t * 6.0) * Math.sin(f * Math.PI) * u * 0.055;
+      if (s === 0) ctx.moveTo(ox, oy); else ctx.lineTo(ox, oy);
+    }
+    ctx.stroke();
+    ctx.restore();
+    applyPaletteOverlay(ctx, w, h, palKey);
+    return true;
+  }
+
+  // =========================================================================
+  // 29. HI-DEF PLUS! 95 60s (authentic Fillmore psychedelic liquid-oil wheel lightshow shader)
+  // =========================================================================
+  const sixtiesCache = { w: 0, h: 0, canvas: null, ctx: null, img: null };
+  function drawHiDefPlus60s(ctx, w, h, elapsed, palKey) {
+    const t = elapsed * 0.72;
+    const bw = 160, bh = 90;
+    if (sixtiesCache.w !== bw || sixtiesCache.h !== bh) {
+      sixtiesCache.w = bw; sixtiesCache.h = bh;
+      sixtiesCache.canvas = createLayerCanvas(bw, bh);
+      sixtiesCache.ctx = sixtiesCache.canvas.getContext("2d");
+      sixtiesCache.img = sixtiesCache.ctx.createImageData(bw, bh);
+    }
+    const d = sixtiesCache.img.data;
+    const aspect = bw / bh;
+    for (let y = 0; y < bh; y++) {
+      const ny = (y / bh - 0.5) * 2.0;
+      for (let x = 0; x < bw; x++) {
+        const nx = (x / bw - 0.5) * 2.0 * aspect;
+        // Domain-warped organic oil-on-glass projection swirls (crispy glowing psychedelic liquid bands!)
+        const qx = fbm(nx * 1.45 + t * 0.28, ny * 1.45 - t * 0.22, 3) * 2.4;
+        const qy = fbm(nx * 1.45 - t * 0.24 + 5.2, ny * 1.45 + t * 0.26 + 1.3, 3) * 2.4;
+        const v = fbm(nx * 1.3 + qx + Math.sin(t * 0.35) * 0.6, ny * 1.3 + qy + Math.cos(t * 0.3) * 0.6, 3);
+        const phase = v * 9.5 + Math.hypot(nx * 0.65, ny * 0.65) * 2.8 - t * 0.9;
+        // Vibrant 1960s liquid oil palette (magenta, blazing tangerine, acid gold, electric turquoise, deep indigo)
+        const s1 = 0.5 + 0.5 * Math.sin(phase);
+        const s2 = 0.5 + 0.5 * Math.sin(phase + 2.094);
+        const s3 = 0.5 + 0.5 * Math.sin(phase + 4.188);
+        // Glossy oil-meniscus highlight contour between immiscible dye pools
+        const ring = Math.pow(Math.max(0, 1.0 - Math.abs(Math.sin(phase * 1.5)) * 4.2), 2.0);
+        const R = 36 + s1 * 218 + ring * 45;
+        const G = 14 + s2 * 188 + ring * 38;
+        const B = 52 + s3 * 202 + ring * 26;
+        const idx = (y * bw + x) * 4;
+        d[idx] = clamp(Math.round(R), 0, 255);
+        d[idx + 1] = clamp(Math.round(G), 0, 255);
+        d[idx + 2] = clamp(Math.round(B), 0, 255);
+        d[idx + 3] = 255;
+      }
+    }
+    sixtiesCache.ctx.putImageData(sixtiesCache.img, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(sixtiesCache.canvas, 0, 0, w, h);
+    applyPaletteOverlay(ctx, w, h, palKey);
+    return true;
+  }
+
+  // =========================================================================
+  // 30. HI-DEF WIN98 FLYING FLAG (large 3D waving glossy multi-color Windows flag ribbon)
+  // =========================================================================
+  function drawHiDefWin98Flag(ctx, w, h, elapsed, palKey) {
+    const t = elapsed * 1.35, u = Math.min(w, h);
+    const bg = ctx.createRadialGradient(w * 0.52, h * 0.48, u * 0.05, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
+    bg.addColorStop(0, "#0b1a36"); bg.addColorStop(0.55, "#040a18"); bg.addColorStop(1, "#000208");
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+
+    // 4-pane 3D undulating cloth flag with realistic highlight crests & shadowed folds!
+    const panes = [
+      { r: 0, c: 0, col: [236, 62, 42] },
+      { r: 0, c: 1, col: [72, 198, 76] },
+      { r: 1, c: 0, col: [48, 146, 248] },
+      { r: 1, c: 1, col: [252, 204, 38] }
+    ];
+    const fw = u * 0.56, fh = u * 0.44;
+    const ox = w * 0.52 - fw * 0.46, oy = h * 0.50 - fh * 0.50;
+    const cols = 18;
+
+    // Luminous trailing colored glass pixel panes streaming behind flag
+    for (let i = 0; i < 16; i++) {
+      const f = i / 15;
+      const tx = ox - u * (0.04 + f * 0.34);
+      const ty = oy + fh * (0.12 + ((i * 37) % 76) * 0.01) + Math.sin(t * 2.8 - f * 4.5) * u * 0.035;
+      const sz = u * (0.036 - f * 0.022);
+      const pc = panes[i % 4].col;
+      ctx.fillStyle = `rgba(${pc[0]},${pc[1]},${pc[2]},${((1 - f) * 0.72).toFixed(3)})`;
+      ctx.fillRect(tx, ty, sz, sz);
+    }
+
+    for (const p of panes) {
+      const gap = u * 0.022;
+      const pw = (fw - gap) * 0.5, ph = (fh - gap) * 0.5;
+      const bx0 = ox + p.c * (pw + gap), by0 = oy + p.r * (ph + gap);
+      for (let s = 0; s < cols; s++) {
+        const f0 = s / cols, f1 = (s + 1) / cols;
+        const x0 = bx0 + f0 * pw, x1 = bx0 + f1 * pw;
+        const gx0 = (x0 - ox) / fw, gx1 = (x1 - ox) / fw;
+        const w0 = Math.sin(gx0 * 5.2 - t * 3.4) * u * 0.042;
+        const w1 = Math.sin(gx1 * 5.2 - t * 3.4) * u * 0.042;
+        const slope = Math.cos(((gx0 + gx1) * 0.5) * 5.2 - t * 3.4);
+        const shade = clamp(0.76 + slope * 0.34, 0.36, 1.24);
+        const spec = Math.pow(Math.max(0, slope), 5) * 78;
+        ctx.fillStyle = `rgb(${clamp(Math.round(p.col[0] * shade + spec), 0, 255)},${clamp(Math.round(p.col[1] * shade + spec), 0, 255)},${clamp(Math.round(p.col[2] * shade + spec), 0, 255)})`;
+        ctx.beginPath();
+        ctx.moveTo(x0, by0 + w0); ctx.lineTo(x1 + 0.8, by0 + w1);
+        ctx.lineTo(x1 + 0.8, by0 + ph + w1); ctx.lineTo(x0, by0 + ph + w0);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+    applyPaletteOverlay(ctx, w, h, palKey);
+    return true;
+  }
+
+  // =========================================================================
+  // 31. HI-DEF WIN98 LEAVES (detailed veined maple & oak autumn leaves tumbling in 3D)
+  // =========================================================================
+  function drawHiDefWin98Leaves(ctx, w, h, elapsed, palKey, density) {
+    const t = elapsed * 0.85, u = Math.min(w, h);
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0.0, "#1c120d"); bg.addColorStop(0.55, "#341e12"); bg.addColorStop(1.0, "#160c08");
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+
+    const sun = ctx.createRadialGradient(w * 0.72, h * 0.25, 2, w * 0.72, h * 0.25, u * 0.55);
+    sun.addColorStop(0, "rgba(255, 194, 92, 0.26)"); sun.addColorStop(1, "rgba(255, 140, 40, 0)");
+    ctx.fillStyle = sun; ctx.fillRect(0, 0, w, h);
+
+    const palettes = [["#f25624", "#981a0c"], ["#ffb828", "#b8580c"], ["#e03428", "#6e1010"], ["#f28a24", "#9c3e0c"]];
+    const count = density === "low" ? 16 : density === "high" ? 36 : 26;
+    const r = rng(0x981EAF01);
+    for (let i = 0; i < count; i++) {
+      const x0 = r(), y0 = r(), spd = 0.055 + r() * 0.075, ph = r() * Math.PI * 2;
+      const sz = u * (0.028 + r() * 0.036);
+      const px = (((x0 + Math.sin(t * 0.9 + ph) * 0.08 + t * 0.022) % 1.16) + 1.16) % 1.16 * w - w * 0.08;
+      const py = ((y0 + t * spd) % 1.18) * h - h * 0.09;
+      const rot = t * (0.8 + (i % 3) * 0.35) + ph;
+      const flip = 0.32 + 0.68 * Math.abs(Math.cos(t * 1.4 + ph));
+      const [c0, c1] = palettes[i % palettes.length];
+
+      ctx.save();
+      ctx.translate(px, py); ctx.rotate(rot); ctx.scale(1, flip);
+      const g = ctx.createLinearGradient(-sz, -sz, sz, sz);
+      g.addColorStop(0, c0); g.addColorStop(1, c1);
+      ctx.fillStyle = g;
+      // Organic 5-lobe maple leaf silhouette
+      ctx.beginPath();
+      ctx.moveTo(0, sz * 0.65);
+      ctx.lineTo(-sz * 0.25, sz * 0.22); ctx.lineTo(-sz * 0.78, sz * 0.34); ctx.lineTo(-sz * 0.44, -sz * 0.04);
+      ctx.lineTo(-sz * 0.88, -sz * 0.36); ctx.lineTo(-sz * 0.28, -sz * 0.34); ctx.lineTo(0, -sz * 0.92);
+      ctx.lineTo(sz * 0.28, -sz * 0.34); ctx.lineTo(sz * 0.88, -sz * 0.36); ctx.lineTo(sz * 0.44, -sz * 0.04);
+      ctx.lineTo(sz * 0.78, sz * 0.34); ctx.lineTo(sz * 0.25, sz * 0.22);
+      ctx.closePath(); ctx.fill();
+      // Crisp leaf veins & stem
+      ctx.strokeStyle = "rgba(255, 224, 152, 0.35)"; ctx.lineWidth = Math.max(0.8, sz * 0.04);
+      ctx.beginPath();
+      ctx.moveTo(0, sz * 0.95); ctx.lineTo(0, -sz * 0.78);
+      ctx.moveTo(0, 0); ctx.lineTo(-sz * 0.66, -sz * 0.26);
+      ctx.moveTo(0, 0); ctx.lineTo(sz * 0.66, -sz * 0.26);
+      ctx.stroke();
+      ctx.restore();
+    }
+    applyPaletteOverlay(ctx, w, h, palKey);
+    return true;
+  }
+
+  // =========================================================================
+  // 32. HI-DEF WIN98 SCI-FI (orbital Earth horizon with glowing Rayleigh atmosphere + metallic ring station)
+  // =========================================================================
+  function drawHiDefWin98SciFi(ctx, w, h, elapsed, palKey) {
+    const t = elapsed * 0.75, u = Math.min(w, h);
+    ctx.fillStyle = "#02040b"; ctx.fillRect(0, 0, w, h);
+
+    const sr = rng(0x5C1F1998);
+    for (let i = 0; i < 160; i++) {
+      ctx.fillStyle = `rgba(218, 234, 255, ${(0.25 + sr() * 0.72).toFixed(2)})`;
+      ctx.fillRect(sr() * w, sr() * h * 0.75, 1.3, 1.3);
+    }
+
+    // Photorealistic curved Earth horizon along lower edge with intense blue Rayleigh limb glow!
+    const ex = w * 0.50, ey = h * 2.15, er = h * 1.48;
+    const atmo = ctx.createRadialGradient(ex, ey, er * 0.97, ex, ey, er * 1.07);
+    atmo.addColorStop(0.0, "rgba(120, 212, 255, 0.92)");
+    atmo.addColorStop(0.38, "rgba(42, 132, 255, 0.42)");
+    atmo.addColorStop(1.0, "rgba(12, 48, 128, 0)");
+    ctx.fillStyle = atmo; ctx.beginPath(); ctx.arc(ex, ey, er * 1.07, 0, Math.PI * 2); ctx.fill();
+
+    const earthG = ctx.createRadialGradient(ex - er * 0.12, ey - er * 0.95, er * 0.04, ex, ey, er);
+    earthG.addColorStop(0.0, "#3894e6"); earthG.addColorStop(0.55, "#104084"); earthG.addColorStop(1.0, "#04122c");
+    ctx.fillStyle = earthG; ctx.beginPath(); ctx.arc(ex, ey, er, 0, Math.PI * 2); ctx.fill();
+
+    // Rotating 3D brushed-titanium centrifuge orbital space station with lit solar wings!
+    const sx = w * 0.50 + Math.sin(t * 0.35) * w * 0.04, sy = h * 0.38 + Math.cos(t * 0.42) * h * 0.03;
+    const sr2 = u * 0.22;
+    ctx.save(); ctx.translate(sx, sy); ctx.rotate(-0.22);
+    // Metallic outer ring & spokes
+    ctx.save(); ctx.scale(1, 0.34);
+    ctx.strokeStyle = "#bccce0"; ctx.lineWidth = u * 0.022;
+    ctx.beginPath(); ctx.arc(0, 0, sr2, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "#485872"; ctx.lineWidth = u * 0.008;
+    for (let k = 0; k < 4; k++) {
+      const a = t * 0.65 + (k / 4) * Math.PI * 2;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * sr2, Math.sin(a) * sr2); ctx.stroke();
+    }
+    // Glowing illuminated cabin portholes around the spinning torus
+    for (let p = 0; p < 16; p++) {
+      const a = t * 0.65 + (p / 16) * Math.PI * 2;
+      ctx.fillStyle = p % 3 === 0 ? "#82f4ff" : "#ffe69c";
+      ctx.beginPath(); ctx.arc(Math.cos(a) * sr2, Math.sin(a) * sr2, u * 0.0045, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    // Central docking hub + golden photovoltaic solar arrays
+    const hubG = ctx.createLinearGradient(-u * 0.03, 0, u * 0.03, 0);
+    hubG.addColorStop(0, "#e6f0fc"); hubG.addColorStop(0.5, "#7c92ac"); hubG.addColorStop(1, "#263244");
+    ctx.fillStyle = hubG;
+    ctx.beginPath(); ctx.roundRect(-u * 0.026, -u * 0.12, u * 0.052, u * 0.24, u * 0.012); ctx.fill();
+    ctx.fillStyle = "#18468c"; ctx.strokeStyle = "#62a8f0"; ctx.lineWidth = 1.2;
+    ctx.fillRect(-sr2 * 1.45, -u * 0.03, sr2 * 0.45, u * 0.06); ctx.strokeRect(-sr2 * 1.45, -u * 0.03, sr2 * 0.45, u * 0.06);
+    ctx.fillRect(sr2 * 1.00, -u * 0.03, sr2 * 0.45, u * 0.06); ctx.strokeRect(sr2 * 1.00, -u * 0.03, sr2 * 0.45, u * 0.06);
+    // Pulsing red docking beacon on top spire
+    const bk = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 5.0));
+    ctx.fillStyle = `rgba(255, 76, 56, ${bk.toFixed(3)})`;
+    ctx.beginPath(); ctx.arc(0, -u * 0.13, u * 0.008, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    applyPaletteOverlay(ctx, w, h, palKey);
+    return true;
+  }
+
+  // =========================================================================
+  // 33. HI-DEF AFTER DARK BAD DOG (sunlit cedar-fenced backyard, red doghouse, dug holes & bounding terrier)
+  // =========================================================================
+  function drawHiDefBadDog(ctx, w, h, elapsed, palKey) {
+    const t = elapsed * 1.1, u = Math.min(w, h), fenceY = h * 0.34;
+    // Bright summer sky with puffy drifting cumulus clouds
+    const sky = ctx.createLinearGradient(0, 0, 0, fenceY);
+    sky.addColorStop(0, "#2c82dc"); sky.addColorStop(1, "#b8e4ff");
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, fenceY);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
+    for (let c = 0; c < 3; c++) {
+      const cx = (((c * 0.36 + t * 0.015) % 1.24) - 0.12) * w, cy = h * (0.10 + (c % 2) * 0.05);
+      ctx.beginPath();
+      ctx.arc(cx, cy, u * 0.044, 0, Math.PI * 2);
+      ctx.arc(cx + u * 0.036, cy - u * 0.012, u * 0.038, 0, Math.PI * 2);
+      ctx.arc(cx - u * 0.036, cy + u * 0.004, u * 0.032, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Warm sunlit cedar privacy fence planks with cross-rail shadow
+    const plankW = Math.max(16, u * 0.058);
+    for (let x = 0; x < w + plankW; x += plankW) {
+      const shade = 0.86 + ((Math.round(x) * 17) % 15) * 0.016;
+      ctx.fillStyle = `rgb(${Math.round(182 * shade)},${Math.round(128 * shade)},${Math.round(74 * shade)})`;
+      ctx.fillRect(x, fenceY - u * 0.16, plankW - 1.5, u * 0.20);
+      ctx.fillStyle = "#5c3b1e"; ctx.fillRect(x + plankW - 1.5, fenceY - u * 0.16, 1.5, u * 0.20);
+    }
+
+    // Lush sunlit emerald backyard grass with subtle lawn stripes & wild clover tufts
+    const lawn = ctx.createLinearGradient(0, fenceY, 0, h);
+    lawn.addColorStop(0, "#5cb442"); lawn.addColorStop(0.45, "#42942e"); lawn.addColorStop(1, "#26641a");
+    ctx.fillStyle = lawn; ctx.fillRect(0, fenceY, w, h - fenceY);
+    ctx.fillStyle = "rgba(255, 255, 200, 0.06)";
+    for (let s = 0; s < 6; s += 2) ctx.fillRect(0, fenceY + (s / 6) * (h - fenceY), w, (h - fenceY) / 6);
+
+    // Classic sunlit red wooden backyard doghouse on the upper-right lawn!
+    const dhx = w * 0.78, dhy = fenceY + u * 0.09, dhs = u * 0.17;
+    ctx.fillStyle = "rgba(18, 44, 12, 0.36)";
+    ctx.beginPath(); ctx.ellipse(dhx + dhs * 0.08, dhy + dhs * 0.44, dhs * 0.72, dhs * 0.18, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#c83226"; ctx.fillRect(dhx - dhs * 0.48, dhy - dhs * 0.16, dhs * 0.96, dhs * 0.62);
+    ctx.fillStyle = "#982018"; ctx.fillRect(dhx + dhs * 0.16, dhy - dhs * 0.16, dhs * 0.32, dhs * 0.62);
+    // Peaked shingled roof
+    ctx.fillStyle = "#5e361c";
+    ctx.beginPath(); ctx.moveTo(dhx - dhs * 0.62, dhy - dhs * 0.12); ctx.lineTo(dhx, dhy - dhs * 0.56); ctx.lineTo(dhx + dhs * 0.62, dhy - dhs * 0.12); ctx.closePath(); ctx.fill();
+    // Dark arched doorway + white bone nameplate
+    ctx.fillStyle = "#180d0a";
+    ctx.beginPath(); ctx.arc(dhx - dhs * 0.10, dhy + dhs * 0.18, dhs * 0.20, Math.PI, 0); ctx.lineTo(dhx + dhs * 0.10, dhy + dhs * 0.46); ctx.lineTo(dhx - dhs * 0.30, dhy + dhs * 0.46); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#fff4d8"; ctx.fillRect(dhx - dhs * 0.22, dhy - dhs * 0.26, dhs * 0.28, dhs * 0.08);
+
+    // Scattered dug dirt holes with rich topsoil mounds & poking white dog bone!
+    const holes = [[0.22, 0.56], [0.64, 0.72], [0.42, 0.82]];
+    for (let hi = 0; hi < holes.length; hi++) {
+      const [hx, hy] = holes[hi];
+      ctx.fillStyle = "#5a3a1e";
+      ctx.beginPath(); ctx.ellipse(w * hx, h * hy + u * 0.020, u * 0.072, u * 0.032, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#221308";
+      ctx.beginPath(); ctx.ellipse(w * hx, h * hy, u * 0.052, u * 0.024, 0, 0, Math.PI * 2); ctx.fill();
+      if (hi === 0) {
+        ctx.strokeStyle = "#f8f4e8"; ctx.lineWidth = u * 0.012; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(w * hx + u * 0.03, h * hy + u * 0.01); ctx.lineTo(w * hx + u * 0.08, h * hy - u * 0.015); ctx.stroke();
+      }
+    }
+
+    // Expressive large shaded white-and-black Terrier bounding happily across the lawn!
+    const cycle = (t * 0.32) % 1;
+    const dx = w * (0.18 + Math.sin(cycle * Math.PI * 2) * 0.28 + 0.30);
+    const dir = Math.cos(cycle * Math.PI * 2) >= 0 ? 1 : -1;
+    const dy = h * (0.62 + Math.sin(cycle * Math.PI * 4) * 0.09);
+    const hop = Math.abs(Math.sin(t * 7.5)) * u * 0.024;
+    const sz = u * 0.118;
+
+    ctx.fillStyle = "rgba(18, 42, 12, 0.36)";
+    ctx.beginPath(); ctx.ellipse(dx, dy + sz * 0.48, sz * 0.70, sz * 0.18, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Flying dirt clods kicked up behind paws!
+    for (let c = 0; c < 6; c++) {
+      const age = (t * 3.8 + c * 0.21) % 1;
+      ctx.fillStyle = `rgba(92, 56, 26, ${(1 - age).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(dx - dir * (sz * 0.45 + age * sz * 0.65), dy + sz * 0.36 - Math.sin(age * Math.PI) * sz * 0.42, u * 0.008 * (1 - age * 0.5), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.save(); ctx.translate(dx, dy - hop); ctx.scale(dir, 1);
+    const wag = Math.sin(t * 16.0) * 0.35;
+    ctx.strokeStyle = "#f2eee6"; ctx.lineWidth = sz * 0.14; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(-sz * 0.52, -sz * 0.06); ctx.lineTo(-sz * 0.74, -sz * 0.40 + wag * sz * 0.3); ctx.stroke();
+    const legA = Math.sin(t * 14.0) * sz * 0.20;
+    ctx.strokeStyle = "#e6e0d4"; ctx.lineWidth = sz * 0.16;
+    ctx.beginPath(); ctx.moveTo(-sz * 0.34, sz * 0.12); ctx.lineTo(-sz * 0.38 - legA, sz * 0.48); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(sz * 0.32, sz * 0.12); ctx.lineTo(sz * 0.36 + legA, sz * 0.48); ctx.stroke();
+    const bg2 = ctx.createLinearGradient(0, -sz * 0.32, 0, sz * 0.28);
+    bg2.addColorStop(0, "#ffffff"); bg2.addColorStop(1, "#ccc4b4");
+    ctx.fillStyle = bg2; ctx.beginPath(); ctx.ellipse(0, 0, sz * 0.58, sz * 0.31, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#22242a"; ctx.beginPath(); ctx.ellipse(-sz * 0.08, -sz * 0.06, sz * 0.23, sz * 0.19, 0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#dc2c28"; ctx.lineWidth = sz * 0.10;
+    ctx.beginPath(); ctx.moveTo(sz * 0.32, -sz * 0.22); ctx.lineTo(sz * 0.42, sz * 0.12); ctx.stroke();
+    ctx.fillStyle = bg2; ctx.beginPath(); ctx.arc(sz * 0.52, -sz * 0.22, sz * 0.27, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#202228"; ctx.beginPath(); ctx.ellipse(sz * 0.40, -sz * 0.24, sz * 0.10, sz * 0.21, 0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#16181e"; ctx.beginPath(); ctx.arc(sz * 0.79, -sz * 0.22, sz * 0.078, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#12141a"; ctx.beginPath(); ctx.arc(sz * 0.58, -sz * 0.28, sz * 0.046, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    applyPaletteOverlay(ctx, w, h, palKey);
+    return true;
+  }
+
+  // =========================================================================
+  // 34. HI-DEF AFTER DARK MOWING MAN (stadium-striped textured lawn, daisies, grass clippings & bold mower)
+  // =========================================================================
+  function drawHiDefMowingMan(ctx, w, h, elapsed, palKey) {
+    const t = elapsed * 1.1, u = Math.min(w, h);
+    const rows = 7, rowH = h / rows;
+    const progress = (2.62 + t * 0.22) % rows;
+    const activeRow = Math.floor(progress);
+    const rowFrac = progress - activeRow;
+    const goingRight = activeRow % 2 === 0;
+    const mx = (goingRight ? rowFrac : 1 - rowFrac) * w;
+    const my = activeRow * rowH + rowH * 0.54;
+
+    for (let r = 0; r < rows; r++) {
+      const y0 = r * rowH;
+      const mowed = r < activeRow;
+      ctx.fillStyle = mowed ? (r % 2 === 0 ? "#66ba48" : "#50a238") : "#23621e";
+      ctx.fillRect(0, y0, w, rowH + 1);
+      if (r === activeRow) {
+        ctx.fillStyle = r % 2 === 0 ? "#66ba48" : "#50a238";
+        if (goingRight) ctx.fillRect(0, y0, mx, rowH + 1);
+        else ctx.fillRect(mx, y0, w - mx, rowH + 1);
+      }
+      // Subtle mowed stripe sheen & cut border edge
+      if (mowed || r === activeRow) {
+        ctx.fillStyle = "rgba(255, 255, 210, 0.08)";
+        ctx.fillRect(0, y0, w, 2);
+      }
+    }
+
+    // Lush tufts & sunlit white-and-gold daisies dotting ONLY the unmowed tall grass!
+    const dr = rng(0x30F14619);
+    for (let i = 0; i < 85; i++) {
+      const fx = dr() * w, fy = dr() * h;
+      const rIdx = Math.floor(fy / rowH);
+      const isCut = rIdx < activeRow || (rIdx === activeRow && (goingRight ? fx < mx : fx > mx));
+      if (isCut) continue;
+      if (i % 3 === 0) {
+        ctx.strokeStyle = "#184c14"; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(fx, fy + 4); ctx.lineTo(fx - 3, fy - 4); ctx.moveTo(fx, fy + 4); ctx.lineTo(fx + 3, fy - 5); ctx.stroke();
+      } else {
+        ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(fx, fy, u * 0.0085, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffd632"; ctx.beginPath(); ctx.arc(fx, fy, u * 0.0042, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // Spraying emerald grass clippings behind active mower deck!
+    const dir = goingRight ? 1 : -1;
+    for (let c = 0; c < 18; c++) {
+      const age = ((t * 4.8 + c * 0.14) % 1);
+      const cx = mx - dir * (u * 0.03 + age * u * 0.11);
+      const cy = my - Math.sin(age * Math.PI) * u * 0.055 + (c % 5 - 2) * 4;
+      ctx.fillStyle = `rgba(116, 224, 72, ${(1 - age).toFixed(2)})`;
+      ctx.fillRect(cx, cy, 4.5, 2.5);
+    }
+
+    // Bold shaded red rotary mower & striding straw-hatted gardener!
+    const ms = u * 0.16;
+    const stride = Math.sin(t * 11.0) * ms * 0.14;
+    ctx.save(); ctx.translate(mx, my); ctx.scale(dir, 1);
+    ctx.fillStyle = "rgba(12, 34, 10, 0.36)";
+    ctx.beginPath(); ctx.ellipse(-ms * 0.15, ms * 0.24, ms * 0.72, ms * 0.18, 0, 0, Math.PI * 2); ctx.fill();
+    const deckG = ctx.createLinearGradient(0, -ms * 0.16, 0, ms * 0.18);
+    deckG.addColorStop(0, "#ff4d3c"); deckG.addColorStop(1, "#941410");
+    ctx.fillStyle = deckG; ctx.beginPath(); ctx.roundRect(-ms * 0.22, -ms * 0.14, ms * 0.56, ms * 0.30, 8); ctx.fill();
+    ctx.fillStyle = "#323842"; ctx.fillRect(-ms * 0.04, -ms * 0.24, ms * 0.22, ms * 0.12); // engine block
+    ctx.fillStyle = "#181a20";
+    ctx.beginPath(); ctx.arc(-ms * 0.12, ms * 0.18, ms * 0.10, 0, Math.PI * 2); ctx.arc(ms * 0.24, ms * 0.18, ms * 0.10, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#e0e8f4"; ctx.lineWidth = Math.max(2, ms * 0.04);
+    ctx.beginPath(); ctx.moveTo(-ms * 0.16, -ms * 0.08); ctx.lineTo(-ms * 0.56, -ms * 0.42); ctx.stroke();
+    // Striding legs & blue overalls + bright red shirt + straw sunhat
+    ctx.strokeStyle = "#1e3e86"; ctx.lineWidth = ms * 0.11; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(-ms * 0.64, -ms * 0.08); ctx.lineTo(-ms * 0.68 - stride, ms * 0.22); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-ms * 0.58, -ms * 0.08); ctx.lineTo(-ms * 0.54 + stride, ms * 0.22); ctx.stroke();
+    ctx.fillStyle = "#2c64c4"; ctx.beginPath(); ctx.roundRect(-ms * 0.76, -ms * 0.48, ms * 0.28, ms * 0.42, 6); ctx.fill();
+    ctx.strokeStyle = "#e8ac7a"; ctx.lineWidth = ms * 0.08;
+    ctx.beginPath(); ctx.moveTo(-ms * 0.60, -ms * 0.38); ctx.lineTo(-ms * 0.52, -ms * 0.40); ctx.stroke();
+    ctx.fillStyle = "#e8ac7a"; ctx.beginPath(); ctx.arc(-ms * 0.62, -ms * 0.62, ms * 0.14, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#ecc45c"; ctx.beginPath(); ctx.ellipse(-ms * 0.62, -ms * 0.72, ms * 0.26, ms * 0.08, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#d8ac42"; ctx.beginPath(); ctx.arc(-ms * 0.62, -ms * 0.74, ms * 0.14, Math.PI, 0); ctx.fill();
+    ctx.restore();
+    applyPaletteOverlay(ctx, w, h, palKey);
+    return true;
+  }
+
+  // =========================================================================
+  // 35. HI-DEF DEMOSCENE ELEVATED 4K (photorealistic 2D-normal FBM alpine peaks & golden valley fog)
+  // =========================================================================
+  const elevatedCache = { key: "", canvas: null };
+  function buildElevated4KBackdrop(w, h) {
+    const rw = Math.min(720, Math.max(440, Math.round(w * 0.62)));
+    const rh = Math.max(248, Math.round((rw * h) / Math.max(1, w)));
+    const key = `${rw}x${rh}`;
+    if (elevatedCache.key === key && elevatedCache.canvas) return elevatedCache.canvas;
+    const c = createLayerCanvas(rw, rh);
+    const ctx = c.getContext("2d");
+    const img = ctx.createImageData(rw, rh);
+    const d = img.data;
+
+    // 4-layer procedural 2D normal-mapped alpine range matching Rgba/TBC's iconic 2009 4K intro!
+    const layers = [
+      { freq: 2.6, baseY: 0.34, amp: 0.24, snow: 0.46, haze: 0.58, seed: 1.4 },
+      { freq: 3.4, baseY: 0.44, amp: 0.22, snow: 0.52, haze: 0.36, seed: 4.9 },
+      { freq: 4.4, baseY: 0.55, amp: 0.20, snow: 0.60, haze: 0.18, seed: 8.2 },
+      { freq: 5.8, baseY: 0.70, amp: 0.16, snow: 0.68, haze: 0.04, seed: 12.6 }
+    ];
+    const heights = layers.map(L => {
+      const arr = new Float32Array(rw);
+      for (let x = 0; x < rw; x++) {
+        const nx = x / rw;
+        arr[x] = L.baseY + (1.0 - ridgedFbm(nx * L.freq + L.seed, L.seed * 0.3, 5)) * L.amp;
+      }
+      return arr;
+    });
+
+    for (let y = 0; y < rh; y++) {
+      const ny = y / rh;
+      for (let x = 0; x < rw; x++) {
+        const nx = x / rw;
+        // Golden sunlit alpine sky with crisp low sun & atmospheric scattering
+        const sunD = Math.hypot((nx - 0.56) * (rw / rh), ny - 0.28);
+        const sg = Math.exp(-sunD * 3.0);
+        const sunCore = Math.exp(-sunD * sunD * 88.0);
+        let R = 48 + ny * 116 + sg * 145 + sunCore * 110;
+        let G = 86 + ny * 102 + sg * 124 + sunCore * 96;
+        let B = 158 + ny * 48 + sg * 68 + sunCore * 60;
+
+        for (let li = 0; li < layers.length; li++) {
+          const L = layers[li];
+          const hY = heights[li][x];
+          if (ny >= hY) {
+            const depthBelow = ny - hY;
+            // True 2D rocky mountain face normal (eliminates vertical column stripes completely!)
+            const u0 = nx * (L.freq * 2.8) + L.seed;
+            const v0 = ny * (L.freq * 3.2) + L.seed * 0.7;
+            const eps = 0.032;
+            const fC = ridgedFbm(u0, v0, 4);
+            const fR = ridgedFbm(u0 + eps, v0, 3);
+            const fD = ridgedFbm(u0, v0 + eps, 3);
+            const ridgeSlope = (heights[li][Math.min(rw - 1, x + 1)] - heights[li][Math.max(0, x - 1)]) * rw * 0.38;
+            const faceDx = (fR - fC) * 14.0 + ridgeSlope * Math.exp(-depthBelow * 14.0);
+            const faceDy = (fD - fC) * 14.0 - 0.45;
+            const nLen = Math.hypot(faceDx, faceDy, 1.0);
+            const lDot = clamp((faceDx * 0.64 - faceDy * 0.48 + 0.60) / nLen, 0.08, 1.0);
+
+            const snowBand = smoothstep(L.snow + 0.09, L.snow - 0.06, ny + (fC - 0.5) * 0.14 - Math.max(0, -faceDy) * 0.04);
+            // Rich sunlit alpine granite rock + gleaming snowpack on upper ridges & gentler benches
+            let mR = (54 + fC * 42) * (1 - snowBand) + 236 * snowBand;
+            let mG = (60 + fC * 44) * (1 - snowBand) + 242 * snowBand;
+            let mB = (78 + fC * 50) * (1 - snowBand) + 252 * snowBand;
+            // Warm directional sunlight + cool azure sky bounce in shadows!
+            mR = mR * (0.28 + lDot * 0.88) + (1 - lDot) * 18;
+            mG = mG * (0.32 + lDot * 0.82) + (1 - lDot) * 32;
+            mB = mB * (0.42 + lDot * 0.74) + (1 - lDot) * 58;
+
+            // Luminous golden-blue alpine valley fog pooling into valleys
+            const valleyFog = clamp(L.haze + smoothstep(0.05, 0.24, depthBelow) * 0.42, 0, 0.82);
+            R = mR * (1 - valleyFog) + (182 + sg * 68) * valleyFog;
+            G = mG * (1 - valleyFog) + (192 + sg * 50) * valleyFog;
+            B = mB * (1 - valleyFog) + (218 + sg * 24) * valleyFog;
+          }
+        }
+        const idx = (y * rw + x) * 4;
+        d[idx] = clamp(Math.round(R), 0, 255);
+        d[idx + 1] = clamp(Math.round(G), 0, 255);
+        d[idx + 2] = clamp(Math.round(B), 0, 255);
+        d[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    elevatedCache.key = key; elevatedCache.canvas = c;
+    return c;
+  }
+
+  function drawHiDefElevated(ctx, w, h, elapsed, palKey) {
+    const t = elapsed * 0.5;
+    const bg = buildElevated4KBackdrop(w, h);
+    const zoom = 1.07 + Math.sin(t * 0.3) * 0.04;
+    const panX = Math.sin(t * 0.22) * w * 0.03;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.translate(w * 0.5 + panX, h * 0.5);
+    ctx.scale(zoom, zoom);
+    ctx.drawImage(bg, -w * 0.5, -h * 0.5, w, h);
+    ctx.restore();
+    applyPaletteOverlay(ctx, w, h, palKey);
+    return true;
+  }
+
+  // =========================================================================
+  // 36. HI-DEF VOLUMETRIC FIRE (real-time turbulent curl-advected FBM hearth flames + rising embers)
+  // =========================================================================
+  const fireCache = { w: 0, h: 0, canvas: null, ctx: null, img: null };
+  function drawHiDefFire(ctx, w, h, elapsed, palKey, density) {
+    const t = elapsed * 1.65, u = Math.min(w, h);
+    const dMul = density === "low" ? 0.72 : density === "high" ? 1.25 : 1.0;
+    const fw = 180, fh = 100;
+    if (fireCache.w !== fw || fireCache.h !== fh) {
+      fireCache.w = fw; fireCache.h = fh;
+      fireCache.canvas = createLayerCanvas(fw, fh);
+      fireCache.ctx = fireCache.canvas.getContext("2d");
+      fireCache.img = fireCache.ctx.createImageData(fw, fh);
+    }
+    const d = fireCache.img.data;
+    for (let y = 0; y < fh; y++) {
+      const ny = y / fh; // 0 = top, 1 = fiery coal bed
+      const baseHeat = Math.pow(ny, 1.32);
+      for (let x = 0; x < fw; x++) {
+        const nx = x / fw;
+        const edgeArch = 0.78 + 0.26 * Math.sin(nx * Math.PI);
+        // Domain-warped rising buoyant flame turbulence (zero jagged geometric triangles!)
+        const swirl = (fbm(nx * 5.2, ny * 3.4 + t * 1.45, 3) - 0.5) * 0.62;
+        const turb = fbm(nx * 7.8 + swirl, ny * 4.8 + t * 2.15, 4);
+        const wisp = ridgedFbm(nx * 10.5 - swirl * 0.8, ny * 6.2 + t * 2.65, 3);
+        const heat = clamp((baseHeat * edgeArch * 1.28 + (turb - 0.34) * (0.68 + ny * 0.25) + (wisp - 0.45) * 0.28) * (0.9 + dMul * 0.1) - (1 - ny) * 0.36, 0, 1.15);
+
+        // Physically plausible blackbody fire ramp: dark ember smoke -> deep crimson -> blazing orange -> incandescent gold -> white-hot core
+        let R = 0, G = 0, B = 0;
+        if (heat > 0.04) {
+          R = clamp(heat * 360, 0, 255);
+          G = clamp((heat - 0.24) * 340, 0, 255);
+          B = clamp((heat - 0.62) * 440, 0, 255);
+        }
+        const idx = (y * fw + x) * 4;
+        d[idx] = Math.round(R);
+        d[idx + 1] = Math.round(G);
+        d[idx + 2] = Math.round(B);
+        d[idx + 3] = 255;
+      }
+    }
+    fireCache.ctx.putImageData(fireCache.img, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(fireCache.canvas, 0, 0, w, h);
+
+    // Glowing floating hearth embers & sparks drifting into dark smoke
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const sparks = Math.round(58 * dMul);
+    for (let s = 0; s < sparks; s++) {
+      const life = (t * (0.24 + (s % 5) * 0.06) + s * 0.073) % 1;
+      const sx = ((s * 0.193 + Math.sin(t * 2.4 + s * 1.4 + life * 6.0) * 0.045) % 1) * w;
+      const sy = h * (0.96 - life * 0.92);
+      const rad = Math.max(1.2, (1 - life) * u * 0.005);
+      const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, rad * 3.4);
+      g.addColorStop(0, `rgba(255, 246, 184, ${((1 - life) * 0.95).toFixed(3)})`);
+      g.addColorStop(0.45, `rgba(255, 118, 24, ${((1 - life) * 0.56).toFixed(3)})`);
+      g.addColorStop(1, "rgba(255, 60, 10, 0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, rad * 3.4, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    applyPaletteOverlay(ctx, w, h, palKey);
+    return true;
+  }
+
   function draw(mode, ctx, w, h, elapsed, palKey, density) {
     if (mode === "fishtank") return drawHiDefAquarium(ctx, w, h, elapsed, palKey, density, false);
     if (mode === "ad_aquarium" || mode === "plus95_underwater") return drawHiDefAquarium(ctx, w, h, elapsed, palKey, density, true);
@@ -3261,6 +4725,22 @@
     if (mode === "sgi_atlantis") return drawHiDefAtlantis(ctx, w, h, elapsed, palKey);
     if (mode === "osx_flurry") return drawHiDefFlurry(ctx, w, h, elapsed, palKey);
     if (mode === "ad_daredevil") return drawHiDefDaredevil(ctx, w, h, elapsed, palKey);
+    if (mode === "osx_beach") return drawHiDefOsxBeach(ctx, w, h, elapsed, palKey);
+    if (mode === "osx_forest") return drawHiDefOsxForest(ctx, w, h, elapsed, palKey);
+    if (mode === "osx_cosmos") return drawHiDefOsxCosmos(ctx, w, h, elapsed, palKey);
+    if (mode === "osx_abstract") return drawHiDefOsxAbstract(ctx, w, h, elapsed, palKey);
+    if (mode === "plus95_danger") return drawHiDefPlusDanger(ctx, w, h, elapsed, palKey);
+    if (mode === "plus95_jungle") return drawHiDefPlusJungle(ctx, w, h, elapsed, palKey);
+    if (mode === "plus95_davinci") return drawHiDefDaVinci(ctx, w, h, elapsed, palKey);
+    if (mode === "plus95_science") return drawHiDefPlusScience(ctx, w, h, elapsed, palKey);
+    if (mode === "plus95_60s") return drawHiDefPlus60s(ctx, w, h, elapsed, palKey);
+    if (mode === "win98_flag") return drawHiDefWin98Flag(ctx, w, h, elapsed, palKey);
+    if (mode === "win98_leaves") return drawHiDefWin98Leaves(ctx, w, h, elapsed, palKey, density);
+    if (mode === "win98_scifi") return drawHiDefWin98SciFi(ctx, w, h, elapsed, palKey);
+    if (mode === "ad_baddog") return drawHiDefBadDog(ctx, w, h, elapsed, palKey);
+    if (mode === "ad_mowingman") return drawHiDefMowingMan(ctx, w, h, elapsed, palKey);
+    if (mode === "demo_elevated") return drawHiDefElevated(ctx, w, h, elapsed, palKey);
+    if (mode === "fire") return drawHiDefFire(ctx, w, h, elapsed, palKey, density);
     return false;
   }
 
