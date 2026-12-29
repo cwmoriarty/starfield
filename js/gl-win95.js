@@ -937,7 +937,118 @@
       }
     }, true, true);
 
-    return { brick, floor, ceiling, poster, startTex, smileyTex, ratTex };
+    const extra = buildExtraMazeThemes(gl, 64, true, null);
+    return {
+      walls: [brick, extra.marbleWall, extra.psychWall, extra.stoneWall],
+      floors: [floor, extra.marbleFloor, extra.psychFloor, extra.stoneFloor],
+      ceilings: [ceiling, extra.marbleCeil, extra.psychCeil, extra.stoneCeil],
+      brick, floor, ceiling, poster, startTex, smileyTex, ratTex
+    };
+  }
+
+  function buildExtraMazeThemes(gl, sz, nearest, aniso) {
+    const marbleWall = makeTexture(gl, sz, (ctx, S) => {
+      ctx.fillStyle = "#e4e8ee"; ctx.fillRect(0, 0, S, S);
+      ctx.strokeStyle = "rgba(138,152,174,0.45)"; ctx.lineWidth = Math.max(1, S / 64);
+      for (let i = 0; i < 16; i++) {
+        const y0 = (i / 16) * S;
+        ctx.beginPath(); ctx.moveTo(0, y0);
+        ctx.bezierCurveTo(S * 0.35, y0 + Math.sin(i) * S * 0.14, S * 0.70, y0 - Math.cos(i) * S * 0.14, S, (y0 + S * 0.25) % S);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "#a8aeb8"; ctx.strokeRect(0, 0, S, S * 0.5); ctx.strokeRect(0, S * 0.5, S, S * 0.5);
+    }, false, nearest, aniso);
+
+    const marbleFloor = makeTexture(gl, sz, (ctx, S) => {
+      const n = 4, cell = S / n;
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+        ctx.fillStyle = ((r + c) & 1) === 0 ? "#1c564a" : "#d6d4c6";
+        ctx.fillRect(c * cell, r * cell, cell, cell);
+      }
+    }, false, nearest, aniso);
+
+    const marbleCeil = makeTexture(gl, sz, (ctx, S) => {
+      ctx.fillStyle = "#d8d0bc"; ctx.fillRect(0, 0, S, S);
+      ctx.strokeStyle = "#9c8e72"; ctx.lineWidth = Math.max(2, S / 24);
+      ctx.strokeRect(S * 0.08, S * 0.08, S * 0.84, S * 0.84);
+    }, false, nearest, aniso);
+
+    const psychWall = makeTexture(gl, sz, (ctx, S) => {
+      const step = Math.max(1, Math.floor(S / 32));
+      for (let y = 0; y < S; y += step) for (let x = 0; x < S; x += step) {
+        const fx = (x / S) * Math.PI * 2, fy = (y / S) * Math.PI * 2;
+        const v = Math.sin(fx * 2 + Math.cos(fy * 2)) + Math.cos(fy * 3 - Math.sin(fx));
+        ctx.fillStyle = `hsl(${Math.round(v * 95 + 210) % 360}, 88%, 48%)`;
+        ctx.fillRect(x, y, step, step);
+      }
+    }, false, nearest, aniso);
+
+    const psychFloor = makeTexture(gl, sz, (ctx, S) => {
+      const n = 8, cell = S / n;
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+        ctx.fillStyle = ((r + c) & 1) === 0 ? "#44167a" : "#128ea8";
+        ctx.fillRect(c * cell, r * cell, cell, cell);
+      }
+    }, false, nearest, aniso);
+
+    const psychCeil = makeTexture(gl, sz, (ctx, S) => {
+      ctx.fillStyle = "#120c2a"; ctx.fillRect(0, 0, S, S);
+      for (let k = 0; k < 6; k++) {
+        const rad = S * (0.46 - k * 0.07);
+        ctx.strokeStyle = `hsl(${(k * 58 + 180) % 360}, 90%, 60%)`;
+        ctx.lineWidth = Math.max(1.5, S / 42);
+        ctx.beginPath(); ctx.arc(S * 0.5, S * 0.5, rad, 0, Math.PI * 2); ctx.stroke();
+      }
+    }, false, nearest, aniso);
+
+    const stoneWall = makeTexture(gl, sz, (ctx, S) => {
+      ctx.fillStyle = "#2c3036"; ctx.fillRect(0, 0, S, S);
+      const r = rng(199509), rows = 5, cols = 3, bh = S / rows, bw = S / cols;
+      for (let row = 0; row < rows; row++) {
+        const off = (row & 1) ? bw * 0.5 : 0;
+        for (let col = -1; col <= cols; col++) {
+          const g = Math.round(98 + r() * 44);
+          ctx.fillStyle = `rgb(${g},${g + 3},${g + 8})`;
+          ctx.fillRect(col * bw + off + 2, row * bh + 2, bw - 4, bh - 4);
+        }
+      }
+    }, false, nearest, aniso);
+
+    const stoneFloor = makeTexture(gl, sz, (ctx, S) => {
+      ctx.fillStyle = "#24282c"; ctx.fillRect(0, 0, S, S);
+      const r = rng(199510), n = 4, cell = S / n;
+      for (let row = 0; row < n; row++) for (let col = 0; col < n; col++) {
+        const g = Math.round(66 + r() * 30);
+        ctx.fillStyle = `rgb(${g},${g + 4},${g + 2})`;
+        ctx.fillRect(col * cell + 2, row * cell + 2, cell - 4, cell - 4);
+      }
+    }, false, nearest, aniso);
+
+    const stoneCeil = makeTexture(gl, sz, (ctx, S) => {
+      ctx.fillStyle = "#4e3622"; ctx.fillRect(0, 0, S, S);
+      ctx.fillStyle = "#342214";
+      for (let b = 0; b < 4; b++) ctx.fillRect(0, b * S * 0.25, S, S * 0.08);
+    }, false, nearest, aniso);
+
+    return { marbleWall, marbleFloor, marbleCeil, psychWall, psychFloor, psychCeil, stoneWall, stoneFloor, stoneCeil };
+  }
+
+  function buildCandyPipeTexture(gl) {
+    return makeTexture(gl, 128, (ctx, S) => {
+      ctx.fillStyle = "#f5f2ec";
+      ctx.fillRect(0, 0, S, S);
+      for (let k = -4; k <= 6; k++) {
+        const x0 = k * S * 0.25;
+        ctx.fillStyle = (k & 1) === 0 ? "#d62222" : "#1c883e";
+        ctx.beginPath();
+        ctx.moveTo(x0, 0);
+        ctx.lineTo(x0 + S * 0.11, 0);
+        ctx.lineTo(x0 + S * 0.11 + S, S);
+        ctx.lineTo(x0 + S, S);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }, false, false, null);
   }
 
   function buildMazeTexturesHD(gl) {
@@ -1111,7 +1222,13 @@
       ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(196, 172, 2, 0, Math.PI * 2); ctx.fill();
     }, true, false);
 
-    return { brick, floor, ceiling, poster, startTex, smileyTex, ratTex };
+    const extra = buildExtraMazeThemes(gl, 256, false, aniso);
+    return {
+      walls: [brick, extra.marbleWall, extra.psychWall, extra.stoneWall],
+      floors: [floor, extra.marbleFloor, extra.psychFloor, extra.stoneFloor],
+      ceilings: [ceiling, extra.marbleCeil, extra.psychCeil, extra.stoneCeil],
+      brick, floor, ceiling, poster, startTex, smileyTex, ratTex
+    };
   }
 
   // -------- Marching-Squares Smooth Beveled 3D Extruded Text (wglUseFontOutlines style) --------
@@ -1756,6 +1873,7 @@
       this.flowerHigh = buildFlowerBoxStatic(gl, 24);
       this.tex = buildMazeTextures(gl);
       this.texHD = null;
+      this.candyPipeTex = buildCandyPipeTexture(gl);
       this.maze = buildMazeWorld(gl);
 
       this.pipeSeedIdx = 0;
@@ -1958,13 +2076,20 @@
       gl.uniform1f(this.loc.uSpecStrength, 0.92);
       gl.uniform1f(this.loc.uAmbient, 0.26);
 
-      // Pass 1: Cylinders — only scale tipFrac when the newest visible item itself is a pipe (never shrinks finished pipes when joints appear!)
+      // Pass 1: Cylinders — supports solid Win95 glossy pipes AND alternating Candy-Cane striped pipes!
+      const useCandy = (cycle % 3) === 2 && this.candyPipeTex;
+      if (useCandy) {
+        gl.uniform1f(this.loc.uUseTex, 1.0);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, this.candyPipeTex);
+        gl.uniform1i(this.loc.uTex, 0);
+      }
       const lastPipeIdx = (visCount < this.pipes.length && this.pipes[visCount - 1]?.kind === "pipe") ? (visCount - 1) : -1;
       bindMeshAttribs(gl, this.loc, this.cyl);
       for (let i = 0; i < visCount; i++) {
         const it = this.pipes[i];
         if (it.kind !== "pipe") continue;
-        const col = pal.pipes[it.colorIdx % pal.pipes.length];
+        const col = useCandy ? [1, 1, 1] : pal.pipes[it.colorIdx % pal.pipes.length];
         gl.uniform3f(this.loc.uColor, col[0], col[1], col[2]);
         if (i === lastPipeIdx) {
           this.tmpScale[5] = Math.max(0.08, tipFrac);
@@ -1976,13 +2101,14 @@
         }
         gl.drawElements(gl.TRIANGLES, this.cyl.count, this.cyl.idxType, 0);
       }
+      if (useCandy) gl.uniform1f(this.loc.uUseTex, 0.0);
 
       // Pass 2: Flange collar rings (Win95 Mixed joint style)
       bindMeshAttribs(gl, this.loc, this.flange);
       for (let i = 0; i < visCount; i++) {
         const it = this.pipes[i];
         if (it.kind !== "flange") continue;
-        const col = pal.pipes[it.colorIdx % pal.pipes.length];
+        const col = useCandy ? [0.92, 0.78, 0.24] : pal.pipes[it.colorIdx % pal.pipes.length];
         gl.uniform3f(this.loc.uColor, col[0], col[1], col[2]);
         gl.uniformMatrix4fv(this.loc.uModel, false, it.model);
         gl.drawElements(gl.TRIANGLES, this.flange.count, this.flange.idxType, 0);
@@ -2060,23 +2186,28 @@
       gl.uniform3f(this.loc.uLightPos, cx, 0.90, cz);
       gl.uniform3f(this.loc.uLight2Pos, cx + Math.cos(ang) * 2.4, 0.85, cz + Math.sin(ang) * 2.4);
 
+      const themeIdx = Math.floor((t * 2.15) / Math.max(1, mz.totalDur)) & 3;
+      const wallTex = texSet.walls ? texSet.walls[themeIdx] : texSet.brick;
+      const floorTex = texSet.floors ? texSet.floors[themeIdx] : texSet.floor;
+      const ceilTex = texSet.ceilings ? texSet.ceilings[themeIdx] : texSet.ceiling;
+
       if (isHD) {
         gl.uniform1f(this.loc.uFogDensity, 0.14);
         gl.uniform3f(this.loc.uFogColor, 0.06, 0.05, 0.05);
-        bindAndDraw(gl, this.loc, mz.walls, this.idMat, [1, 1, 1], { tex: texSet.brick, unlitTex: false, shininess: 18, spec: 0.10, ambient: 0.44 });
+        bindAndDraw(gl, this.loc, mz.walls, this.idMat, [1, 1, 1], { tex: wallTex, unlitTex: false, shininess: 18, spec: 0.10, ambient: 0.44 });
         if (mz.posters) {
           bindAndDraw(gl, this.loc, mz.posters, this.idMat, [1, 1, 1], { tex: texSet.poster, unlitTex: false, shininess: 38, spec: 0.28, ambient: 0.48 });
         }
-        bindAndDraw(gl, this.loc, mz.floor, this.idMat, [0.98, 0.96, 0.94], { tex: texSet.floor, unlitTex: false, shininess: 36, spec: 0.24, ambient: 0.44 });
-        bindAndDraw(gl, this.loc, mz.ceiling, this.idMat, [0.96, 0.98, 1.0], { tex: texSet.ceiling, unlitTex: false, shininess: 12, spec: 0.08, ambient: 0.56 });
+        bindAndDraw(gl, this.loc, mz.floor, this.idMat, [0.98, 0.96, 0.94], { tex: floorTex, unlitTex: false, shininess: 36, spec: 0.24, ambient: 0.44 });
+        bindAndDraw(gl, this.loc, mz.ceiling, this.idMat, [0.96, 0.98, 1.0], { tex: ceilTex, unlitTex: false, shininess: 12, spec: 0.08, ambient: 0.56 });
       } else {
         gl.uniform1f(this.loc.uFogDensity, 0.0);
-        bindAndDraw(gl, this.loc, mz.walls, this.idMat, [1, 1, 1], { tex: texSet.brick, unlitTex: true });
+        bindAndDraw(gl, this.loc, mz.walls, this.idMat, [1, 1, 1], { tex: wallTex, unlitTex: true });
         if (mz.posters) {
           bindAndDraw(gl, this.loc, mz.posters, this.idMat, [1, 1, 1], { tex: texSet.poster, unlitTex: true });
         }
-        bindAndDraw(gl, this.loc, mz.floor, this.idMat, [0.96, 0.96, 0.96], { tex: texSet.floor, unlitTex: true });
-        bindAndDraw(gl, this.loc, mz.ceiling, this.idMat, [0.94, 0.94, 0.96], { tex: texSet.ceiling, unlitTex: true });
+        bindAndDraw(gl, this.loc, mz.floor, this.idMat, [0.96, 0.96, 0.96], { tex: floorTex, unlitTex: true });
+        bindAndDraw(gl, this.loc, mz.ceiling, this.idMat, [0.94, 0.94, 0.96], { tex: ceilTex, unlitTex: true });
       }
 
       const billYaw = -ang - Math.PI * 0.5;

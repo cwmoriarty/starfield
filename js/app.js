@@ -212,6 +212,8 @@
   const optSubWait = document.getElementById("opt-sub-wait");
   const optText = document.getElementById("opt-text");
   const optUseTime = document.getElementById("opt-usetime");
+  const optAudio = document.getElementById("opt-audio");
+  const optFeatured = document.getElementById("opt-featured");
   const btnSettingsOK = document.getElementById("btn-settings-ok");
   const btnSettingsCancel = document.getElementById("btn-settings-cancel");
   const btnSettingsClose = document.getElementById("btn-settings-close");
@@ -253,6 +255,16 @@
   const AA_IDS = new Set((window.StarfieldAA?.MODES || []).map((m) => m.id));
   if (AA_IDS.size === 0) AA_IDS.add("none");
 
+  const FEATURED_IDS = new Set([
+    "pipes3d", "maze3d", "flowerbox3d", "flyingobjects3d", "text3d",
+    "fishtank", "ad_toasters", "sierra_castaway", "osx_flurry",
+    "sgi_gears", "sgi_atlantis", "beos_teapot", "sgi_hypercube", "sgi_electropaint",
+    "x11_sproingies", "x11_glplanet", "x11_rubik", "x11_moebius", "x11_superquadrics",
+    "next_swirl", "next_polyhedra",
+    "starfield", "warp", "mystify", "fireworks", "cityskyline", "raindropsglass",
+    "plus95_space", "plus95_nature", "osx_beach", "osx_forest", "demo_elevated"
+  ]);
+
   const DEFAULTS = {
     uiTheme: "win95",
     mode: "pipes3d",
@@ -262,6 +274,8 @@
     density: "normal",
     speedStep: 2,
     useTime: false,
+    ambientAudio: false,
+    featuredOnly: false,
     customText: "",
     waitMin: 15,
     passProtect: false,
@@ -314,6 +328,8 @@
     if (!DENSITY_STARS[s.density]) s.density = "normal";
     s.speedStep = SPEED_MAP[Number(s.speedStep)] ? Number(s.speedStep) : 2;
     s.waitMin = Math.max(1, Math.min(99, parseInt(s.waitMin, 10) || 15));
+    s.ambientAudio = false; // Always start muted until user explicitly enables sound
+    s.featuredOnly = Boolean(s.featuredOnly);
     s.customText = typeof s.customText === "string" ? s.customText.slice(0, 24) : "";
     delete s.scanlines;
     return s;
@@ -851,11 +867,50 @@
     if (!inPreview) resetIdleTimer();
   }
 
+  function activeOrderedIds() {
+    if (!draft.featuredOnly) return ORDERED_MODE_IDS;
+    const filtered = ORDERED_MODE_IDS.filter((id) => FEATURED_IDS.has(id));
+    return filtered.length ? filtered : ORDERED_MODE_IDS;
+  }
+
+  function applyFeaturedFilter() {
+    const onlyFeat = Boolean(draft.featuredOnly);
+    if (optEffect) {
+      for (const grp of optEffect.querySelectorAll("optgroup")) {
+        let vis = 0;
+        for (const opt of grp.querySelectorAll("option")) {
+          const hide = onlyFeat && !FEATURED_IDS.has(opt.value);
+          opt.hidden = hide;
+          if (!hide) vis++;
+        }
+        grp.hidden = vis === 0;
+      }
+    }
+    for (const [fIdx, rows] of folderRowsMap.entries()) {
+      let vis = 0;
+      for (const row of rows) {
+        const hide = onlyFeat && !FEATURED_IDS.has(row.dataset.mode);
+        row.hidden = hide;
+        if (!hide) vis++;
+      }
+      const hdr = folderHeaders.get(fIdx);
+      if (hdr) hdr.hidden = vis === 0;
+    }
+    if (onlyFeat && !FEATURED_IDS.has(draft.mode)) {
+      draft.mode = "pipes3d";
+    }
+  }
+
+  function syncAudio() {
+    window.StarfieldAudio?.update(Boolean(draft.ambientAudio), draft.mode, !document.hidden);
+  }
+
   function stepSaver(delta) {
-    if (ORDERED_MODE_IDS.length === 0) return;
-    const cur = ORDERED_MODE_IDS.indexOf(draft.mode);
-    const nextIdx = (((cur < 0 ? 0 : cur) + delta) % ORDERED_MODE_IDS.length + ORDERED_MODE_IDS.length) % ORDERED_MODE_IDS.length;
-    selectMode(ORDERED_MODE_IDS[nextIdx], true);
+    const pool = activeOrderedIds();
+    if (pool.length === 0) return;
+    const cur = pool.indexOf(draft.mode);
+    const nextIdx = (((cur < 0 ? 0 : cur) + delta) % pool.length + pool.length) % pool.length;
+    selectMode(pool[nextIdx], true);
   }
 
   function isDirty() {
@@ -867,6 +922,8 @@
       draft.density !== applied.density ||
       draft.speedStep !== applied.speedStep ||
       draft.useTime !== applied.useTime ||
+      draft.ambientAudio !== applied.ambientAudio ||
+      draft.featuredOnly !== applied.featuredOnly ||
       draft.customText !== applied.customText ||
       draft.waitMin !== applied.waitMin ||
       draft.passProtect !== applied.passProtect ||
@@ -897,6 +954,11 @@
       optText.value = draft.customText || "";
     }
     optUseTime.checked = draft.useTime;
+    if (optAudio) optAudio.checked = Boolean(draft.ambientAudio);
+    if (optFeatured) optFeatured.checked = Boolean(draft.featuredOnly);
+    applyFeaturedFilter();
+    optEffect.value = draft.mode;
+    syncAudio();
     if (!isShaderAA(draft.aaMode)) {
       if (miniAACanvas) miniAACanvas.hidden = true;
       if (fullAACanvas) fullAACanvas.hidden = true;
@@ -1750,6 +1812,8 @@
     }
     if (optText) draft.customText = optText.value.slice(0, 24);
     draft.useTime = optUseTime.checked;
+    if (optAudio) draft.ambientAudio = optAudio.checked;
+    if (optFeatured) draft.featuredOnly = optFeatured.checked;
     lastMiniFrameSig = "";
     lastFullFrameSig = "";
     syncControls();
@@ -1762,6 +1826,8 @@
   optSpeed.addEventListener("input", applySubDraftLive);
   if (optText) optText.addEventListener("input", applySubDraftLive);
   optUseTime.addEventListener("change", applySubDraftLive);
+  if (optAudio) optAudio.addEventListener("change", applySubDraftLive);
+  if (optFeatured) optFeatured.addEventListener("change", applySubDraftLive);
 
   btnSettingsOK.addEventListener("click", () => {
     if (optSubWait) draft.waitMin = clampWait(optSubWait.value);
@@ -1849,9 +1915,11 @@
     if (document.hidden) {
       stopLoop();
       releaseWakeLock();
+      syncAudio();
     } else {
       startLoop();
       if (inPreview) acquireWakeLock();
+      syncAudio();
     }
   });
   for (const glCanvas of [miniGLCanvas, fullGLCanvas]) {

@@ -1868,25 +1868,94 @@
       }
     }
 
-    // Articulated shaded Johnny Castaway (walking, pausing to wave at passing horizon!)
-    const jx = ix - irx * 0.05 + Math.sin(t * 0.55) * irx * 0.24;
-    const jy = iy + iry * 0.06;
+    // Multi-Act Sierra Island Story State Machine (4 comedic acts + warm dusk/starry-twilight wash)
+    const actIdx = Math.floor(t / 12.0) & 3;
+    const actFrac = (t / 12.0) % 1;
+    const duskAmt = Math.max(0, Math.sin(t * 0.14 - 0.5)) * 0.42;
+    if (duskAmt > 0.02) {
+      const dg = ctx.createLinearGradient(0, 0, 0, horizon * 1.15);
+      dg.addColorStop(0, `rgba(18, 22, 66, ${duskAmt.toFixed(3)})`);
+      dg.addColorStop(0.55, `rgba(188, 78, 42, ${(duskAmt * 0.72).toFixed(3)})`);
+      dg.addColorStop(1, `rgba(16, 20, 48, ${(duskAmt * 0.45).toFixed(3)})`);
+      ctx.fillStyle = dg;
+      ctx.fillRect(0, 0, w, horizon * 1.15);
+      if (duskAmt > 0.18) {
+        ctx.fillStyle = `rgba(255, 250, 230, ${((duskAmt - 0.18) * 2.5).toFixed(3)})`;
+        for (let st = 0; st < 18; st++) {
+          const stx = w * hash2(st, 91), sty = horizon * (0.06 + hash2(st, 37) * 0.48);
+          ctx.beginPath(); ctx.arc(stx, sty, Math.max(1.2, u * 0.0018), 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+
+    // Act 1 prop: Distant cargo steamer chugging across horizon with smoke puffs
+    if (actIdx === 1) {
+      const shipX = w * (0.06 + actFrac * 0.88), shipY = horizon - u * 0.006;
+      const sw = u * 0.095, sh = u * 0.024;
+      ctx.fillStyle = "#8e221c"; ctx.fillRect(shipX - sw * 0.5, shipY - sh * 0.55, sw, sh * 0.55);
+      ctx.fillStyle = "#eaeef0"; ctx.fillRect(shipX - sw * 0.24, shipY - sh * 1.18, sw * 0.48, sh * 0.65);
+      ctx.fillStyle = "#242830"; ctx.fillRect(shipX - sw * 0.06, shipY - sh * 1.65, sw * 0.14, sh * 0.50);
+      for (let p = 0; p < 4; p++) {
+        const pp = (t * 0.8 + p * 0.25) % 1;
+        ctx.fillStyle = `rgba(56, 60, 72, ${((1 - pp) * 0.45).toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(shipX - pp * u * 0.08, shipY - sh * 1.8 - pp * u * 0.05, u * (0.006 + pp * 0.015), 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // Act 2 prop: Corked message-in-a-bottle bobbing in on the turquoise surf
+    if (actIdx === 2) {
+      const bProg = Math.min(1, actFrac * 1.25);
+      const bx = ix - irx * (1.38 - bProg * 0.45);
+      const by = iy + iry * 0.55 + Math.sin(t * 3.8) * u * 0.008;
+      ctx.save(); ctx.translate(bx, by); ctx.rotate(-0.35 + Math.sin(t * 2.6) * 0.14);
+      ctx.fillStyle = "rgba(108, 220, 184, 0.78)";
+      ctx.fillRect(-u * 0.016, -u * 0.007, u * 0.026, u * 0.014);
+      ctx.fillRect(u * 0.010, -u * 0.0035, u * 0.010, u * 0.007);
+      ctx.fillStyle = "#eee0b2"; ctx.fillRect(-u * 0.011, -u * 0.0035, u * 0.016, u * 0.007);
+      ctx.fillStyle = "#8a562a"; ctx.fillRect(u * 0.019, -u * 0.004, u * 0.005, u * 0.008);
+      ctx.restore();
+    }
+
+    // Articulated shaded Johnny Castaway (positioned & posed by active island act!)
+    const jx = actIdx === 0 ? (ix - irx * 0.58)
+      : actIdx === 1 ? (ix + Math.sin(t * 2.2) * irx * 0.18)
+      : actIdx === 2 ? (ix - irx * 0.52)
+      : (fx - u * 0.048);
+    const jumpOff = actIdx === 1 ? Math.abs(Math.sin(t * 7.5)) * u * 0.024 : 0;
+    const jy = iy + iry * 0.06 - jumpOff;
     const jh = u * 0.072;
     ctx.fillStyle = "rgba(38, 28, 12, 0.32)";
-    ctx.beginPath(); ctx.ellipse(jx, jy + jh * 0.14, jh * 0.26, jh * 0.08, 0, 0, Math.PI * 2); ctx.fill();
-    const step = Math.sin(t * 4.5) * jh * 0.12;
+    ctx.beginPath(); ctx.ellipse(jx, jy + jumpOff + jh * 0.14, jh * 0.26, jh * 0.08, 0, 0, Math.PI * 2); ctx.fill();
+    const step = (actIdx === 1 ? Math.sin(t * 7.5) : Math.sin(t * 2.2) * 0.35) * jh * 0.12;
     ctx.strokeStyle = "#d4986a"; ctx.lineWidth = Math.max(2, jh * 0.095); ctx.lineCap = "round";
     ctx.beginPath(); ctx.moveTo(jx - jh * 0.06, jy - jh * 0.22); ctx.lineTo(jx - jh * 0.08 + step, jy + jh * 0.10); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(jx + jh * 0.06, jy - jh * 0.22); ctx.lineTo(jx + jh * 0.08 - step, jy + jh * 0.10); ctx.stroke();
     ctx.fillStyle = "#eceae0"; ctx.fillRect(jx - jh * 0.14, jy - jh * 0.34, jh * 0.28, jh * 0.16);
     ctx.fillStyle = "#c83c34"; ctx.beginPath(); ctx.roundRect(jx - jh * 0.15, jy - jh * 0.66, jh * 0.30, jh * 0.36, jh * 0.06); ctx.fill();
-    const wave = Math.sin(t * 6.0) * 0.45;
+    const wave = Math.sin(t * (actIdx === 1 ? 11.0 : 4.5)) * (actIdx === 1 ? 0.95 : 0.35);
     ctx.strokeStyle = "#e0a272";
-    ctx.beginPath(); ctx.moveTo(jx - jh * 0.14, jy - jh * 0.58); ctx.lineTo(jx - jh * 0.34, jy - jh * (0.82 + wave * 0.2)); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(jx + jh * 0.14, jy - jh * 0.58); ctx.lineTo(jx + jh * 0.34, jy - jh * (0.78 - wave * 0.2)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(jx - jh * 0.14, jy - jh * 0.58); ctx.lineTo(jx - jh * 0.34, jy - jh * (actIdx === 1 ? 1.05 + wave * 0.22 : 0.72 + wave * 0.15)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(jx + jh * 0.14, jy - jh * 0.58); ctx.lineTo(jx + jh * 0.34, jy - jh * (actIdx === 1 ? 1.02 - wave * 0.22 : 0.70 - wave * 0.15)); ctx.stroke();
     ctx.fillStyle = "#e8ac7a"; ctx.beginPath(); ctx.arc(jx, jy - jh * 0.80, jh * 0.15, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#e0b444"; ctx.beginPath(); ctx.arc(jx, jy - jh * 0.84, jh * 0.15, Math.PI, 0); ctx.fill();
     ctx.fillStyle = "#a86a2a"; ctx.beginPath(); ctx.arc(jx, jy - jh * 0.74, jh * 0.12, 0, Math.PI); ctx.fill();
+
+    // Act 0 prop: Bamboo fishing rod + line + bobbing red-and-white float!
+    if (actIdx === 0) {
+      const tipX = jx - jh * 1.42, tipY = jy - jh * 1.38 + Math.sin(t * 3.2) * jh * 0.08;
+      ctx.strokeStyle = "#a87e36"; ctx.lineWidth = Math.max(1.5, jh * 0.036);
+      ctx.beginPath(); ctx.moveTo(jx - jh * 0.30, jy - jh * 0.68); ctx.quadraticCurveTo(jx - jh * 0.92, jy - jh * 1.32, tipX, tipY); ctx.stroke();
+      const bobX = tipX - jh * 0.22, bobY = iy + iry * 0.58 + Math.sin(t * 4.8) * u * 0.008;
+      ctx.strokeStyle = "rgba(235, 245, 255, 0.72)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.lineTo(bobX, bobY); ctx.stroke();
+      ctx.fillStyle = "#ec302a"; ctx.beginPath(); ctx.arc(bobX, bobY, u * 0.007, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fafaf8"; ctx.beginPath(); ctx.arc(bobX, bobY + u * 0.003, u * 0.005, 0, Math.PI); ctx.fill();
+    } else if (actIdx === 3) {
+      // Act 3 prop: Roasting stick over campfire!
+      ctx.strokeStyle = "#784e26"; ctx.lineWidth = Math.max(1.4, jh * 0.032);
+      ctx.beginPath(); ctx.moveTo(jx + jh * 0.30, jy - jh * 0.62); ctx.lineTo(fx, fy - u * 0.020); ctx.stroke();
+      ctx.fillStyle = "#f2e8ce"; ctx.beginPath(); ctx.ellipse(fx, fy - u * 0.022, u * 0.006, u * 0.0045, 0, 0, Math.PI * 2); ctx.fill();
+    }
 
     // Distant soaring seagulls
     ctx.strokeStyle = "rgba(28, 42, 66, 0.72)";
