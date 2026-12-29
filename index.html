@@ -98,8 +98,8 @@
               <div class="win95-spin-wrap">
                 <input id="opt-wait" type="text" inputmode="numeric" class="win95-input win95-wait" maxlength="2" value="15">
                 <div class="win95-spin-btns">
-                  <button type="button" id="btn-wait-up" class="win95-spin-btn spin-up" aria-label="Increase wait minutes"></button>
-                  <button type="button" id="btn-wait-down" class="win95-spin-btn spin-down" aria-label="Decrease wait minutes"></button>
+                  <button type="button" id="btn-wait-up" class="win95-spin-btn spin-up" aria-hidden="true" tabindex="-1"></button>
+                  <button type="button" id="btn-wait-down" class="win95-spin-btn spin-down" aria-hidden="true" tabindex="-1"></button>
                 </div>
               </div>
               <span>minutes</span>
@@ -466,7 +466,7 @@
           <div class="desk-glyph glyph-crt"></div>
           <div>
             <p class="about-name"><strong>Starfield Screen Saver Pack</strong></p>
-            <p class="about-meta">Version 2.0 (1982-2009 Edition)<br>176 savers / 6 vintage selector UIs</p>
+            <p class="about-meta">Version 2.1 (1982-2009 Edition)<br>176 savers / 6 vintage selector UIs</p>
             <p class="about-meta"><a href="https://starfieldtv.cwmoriarty.com/" rel="noopener">starfieldtv.cwmoriarty.com</a></p>
           </div>
         </div>
@@ -485,13 +485,12 @@
       class="ui-trigger"
       aria-haspopup="menu"
       aria-expanded="false"
-      aria-label="Selector interface"
       title="Click or scroll to switch interface"
       commandfor="ui-menu"
       command="toggle-popover"
     >
       <span class="ui-trigger-icon" aria-hidden="true"></span>
-      <span id="ui-trigger-label" class="ui-trigger-label">Win95</span>
+      <span class="sr-only">Interface: </span><span id="ui-trigger-label" class="ui-trigger-label">Win95</span>
       <span class="ui-trigger-arrow" aria-hidden="true"></span>
     </button>
     <div id="ui-menu" popover="auto" class="ui-menu">
@@ -525,7 +524,7 @@
       </div>
     </div>
     <div class="tray" aria-label="System clock">
-      <span class="tray-speaker" aria-hidden="true"></span>
+      <button type="button" id="btn-tray-audio" class="tray-speaker-btn" aria-label="Ambient sound" aria-pressed="false" title="Toggle ambient sound"></button>
       <span id="tray-clock">12:00 AM</span>
     </div>
   </div>

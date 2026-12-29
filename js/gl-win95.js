@@ -263,13 +263,13 @@
       vec4 texel = vec4(1.0);
       if (uUseTex > 0.5) {
         texel = texture2D(uTex, vUV);
-        if (texel.a < 0.35) discard;
+        if (uUseVertColor < 0.5 && texel.a < 0.35) discard;
       }
 
       vec3 lit;
       if (uUnlitTex > 0.5) {
-        // Authentic Win95 ssmaze.scr GL_MODULATE fullbright texture look
-        lit = texel.rgb * uColor;
+        // Authentic Win95 ssmaze.scr GL_MODULATE fullbright texture OR additive GPU Flurry particles
+        lit = texel.rgb * mix(uColor, vCol, uUseVertColor);
       } else if (uGouraud > 0.5) {
         // Exact 1995 OpenGL 1.1 GL_SMOOTH interpolated vertex lighting + GL_SPHERE_MAP
         lit = vGouraudLit * texel.rgb;
@@ -1874,6 +1874,16 @@
       this.tex = buildMazeTextures(gl);
       this.texHD = null;
       this.candyPipeTex = buildCandyPipeTexture(gl);
+      this.flurryTex = makeTexture(gl, 64, (ctx, S) => {
+        const g = ctx.createRadialGradient(S * 0.5, S * 0.5, 0, S * 0.5, S * 0.5, S * 0.5);
+        g.addColorStop(0.0, "rgba(255,255,255,1.0)");
+        g.addColorStop(0.22, "rgba(255,255,255,0.72)");
+        g.addColorStop(0.55, "rgba(255,255,255,0.22)");
+        g.addColorStop(1.0, "rgba(255,255,255,0.0)");
+        ctx.clearRect(0, 0, S, S);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, S, S);
+      }, true, false);
       this.maze = buildMazeWorld(gl);
 
       this.pipeSeedIdx = 0;
@@ -2008,6 +2018,7 @@
       else if (mode === "x11_superquadrics") this.renderSuperquadrics(t, pal);
       else if (mode === "next_swirl") this.renderNextCube(t, pal);
       else if (mode === "next_polyhedra") this.renderNextPolyhedra(t, pal);
+      else if (mode === "osx_flurry") this.renderFlurry(t, pal, Boolean(isHD), dens);
       else drawn = false;
 
       if (useRetroFBO) {
@@ -3148,6 +3159,119 @@
         m4.fromEulerTranslateScaleInto(this.tmpMat, bx, by, 0, t * 1.05, t * 1.38, t * 0.48, 4.6, 4.6, 4.6);
         bindAndDraw(gl, this.loc, this.icosaMesh, this.tmpMat, [0.32, 0.78, 0.96], { chrome: true, shininess: 112, spec: 0.96, ambient: 0.28 });
       }
+    }
+
+    // 18. Official Mac OS X 10.2 Jaguar Flurry (Calum Robinson BSD Particle Physics):
+    // Central wandering star + 5 orbiting chromatic sparks + ~650 velocity-stretched additive smoke quads!
+    renderFlurry(t, pal, isHD, density) {
+      const gl = this.gl;
+      const aspect = this.aspect || 1.333;
+      const eye = this.tmpEye, target = this.tmpTarget, up = this.tmpUp;
+      eye[0] = 0; eye[1] = 0; eye[2] = 6.0;
+      target[0] = 0; target[1] = 0; target[2] = 0;
+      up[0] = 0; up[1] = 1; up[2] = 0;
+      gl.uniformMatrix4fv(this.loc.uView, false, m4.lookAtInto(this.viewMat, eye, target, up));
+      gl.uniform3fv(this.loc.uCamPos, eye);
+
+      // Analytical Calum Robinson Star + 5-Spark wide translucent ribbon vortices
+      const ft = t * 1.45;
+      const aspectScale = Math.min(1.85, aspect * 1.05);
+      const starAt = (tau) => {
+        const rot = tau * 0.34;
+        const x = (Math.sin(rot * 1.13) * 0.92 + Math.cos(rot * 0.67) * 0.56) * aspectScale;
+        const y = Math.cos(rot * 0.97) * 0.72 + Math.sin(rot * 1.61) * 0.34;
+        const z = Math.sin(rot * 0.79) * 0.60;
+        return [x, y, z];
+      };
+      const sparkAt = (s, tau) => {
+        const st = starAt(tau);
+        const f1 = 1.0 + s * 0.27, f2 = 0.76 + s * 0.21, ph = s * 1.256637;
+        const rad = 1.28 + 0.52 * Math.sin(tau * 0.58 + ph * 1.3);
+        const ox = Math.cos(tau * f1 + ph) * rad * 1.32;
+        const oy = Math.sin(tau * f2 - ph * 0.8) * rad * 0.86;
+        const oz = Math.sin(tau * (f1 * 0.618) + ph) * 0.72;
+        return [st[0] * 0.55 + ox, st[1] * 0.55 + oy, st[2] + oz];
+      };
+      const hsv = (h, sat, v) => {
+        const hh = (((h % 1) + 1) % 1) * 6;
+        const i = Math.floor(hh), f = hh - i;
+        const p = v * (1 - sat), q = v * (1 - f * sat), tt = v * (1 - (1 - f) * sat);
+        if (i === 0) return [v, tt, p];
+        if (i === 1) return [q, v, p];
+        if (i === 2) return [p, v, tt];
+        if (i === 3) return [p, q, v];
+        if (i === 4) return [tt, p, v];
+        return [v, p, q];
+      };
+
+      const numStreams = 5;
+      const perStream = density === "low" ? 110 : density === "high" ? 200 : 160;
+      const trailSpan = 3.85;
+      const pos = this._dynPosArr, norm = this._dynNormArr, uv = this._dynUVArr, col = this._dynColArr, idx = this._dynIdxArr;
+      let vp = 0, up2 = 0, ip = 0, vc = 0;
+
+      for (let s = 0; s < numStreams; s++) {
+        const hueBase = ft * 0.048 + s * 0.16;
+        for (let k = 0; k < perStream; k++) {
+          const age = (k + 0.5) / perStream;
+          const tauEmit = ft - age * trailSpan;
+          const sp0 = sparkAt(s, tauEmit);
+          const sp1 = sparkAt(s, tauEmit - 0.045);
+          const stNow = starAt(ft - age * 0.65);
+
+          // Tangential drift + gentle inverse-square swirl around star (keeps wide lacy ribbons!)
+          let vx = (sp0[0] - sp1[0]) * 14.0;
+          let vy = (sp0[1] - sp1[1]) * 14.0;
+          let vz = (sp0[2] - sp1[2]) * 10.0;
+          const swirlAng = age * 2.1 * (s % 2 === 0 ? 1 : -1) + s * 0.65;
+          const cs = Math.cos(swirlAng), sn = Math.sin(swirlAng);
+          const sxv = vx * cs - vy * sn;
+          const syv = vx * sn + vy * cs;
+          const grav = age * age * 0.24;
+          const px = sp0[0] + sxv * age * 0.22 + (stNow[0] - sp0[0]) * grav;
+          const py = sp0[1] + syv * age * 0.22 + (stNow[1] - sp0[1]) * grav;
+          const pz = sp0[2] + vz * age * 0.14 + (stNow[2] - sp0[2]) * grav;
+
+          // Filament orientation along ribbon direction
+          const tLen = Math.hypot(vx, vy) || 1;
+          const tx = vx / tLen, ty = vy / tLen;
+          const nx = -ty, ny = tx;
+
+          const baseRad = (isHD ? 0.095 : 0.115) * (0.55 + age * 1.65);
+          const stretch = baseRad * (2.4 + Math.min(2.6, tLen * 0.42));
+          const width = baseRad * 0.92;
+          const env = Math.pow(1.0 - age, 0.85) * Math.min(1.0, age * 9.0);
+          const intensity = env * (isHD ? 0.13 : 0.17);
+          const rgb = hsv(hueBase - age * 0.34, 0.92, 1.0);
+          const cr = rgb[0] * intensity, cg = rgb[1] * intensity, cb = rgb[2] * intensity;
+
+          const c0x = px - tx * stretch - nx * width, c0y = py - ty * stretch - ny * width;
+          const c1x = px + tx * stretch - nx * width, c1y = py + ty * stretch - ny * width;
+          const c2x = px + tx * stretch + nx * width, c2y = py + ty * stretch + ny * width;
+          const c3x = px - tx * stretch + nx * width, c3y = py - ty * stretch + ny * width;
+
+          const b = vc;
+          pos[vp] = c0x; pos[vp+1] = c0y; pos[vp+2] = pz; norm[vp] = 0; norm[vp+1] = 0; norm[vp+2] = 1; col[vp] = cr; col[vp+1] = cg; col[vp+2] = cb; uv[up2] = 0; uv[up2+1] = 0; vp += 3; up2 += 2;
+          pos[vp] = c1x; pos[vp+1] = c1y; pos[vp+2] = pz; norm[vp] = 0; norm[vp+1] = 0; norm[vp+2] = 1; col[vp] = cr; col[vp+1] = cg; col[vp+2] = cb; uv[up2] = 1; uv[up2+1] = 0; vp += 3; up2 += 2;
+          pos[vp] = c2x; pos[vp+1] = c2y; pos[vp+2] = pz; norm[vp] = 0; norm[vp+1] = 0; norm[vp+2] = 1; col[vp] = cr; col[vp+1] = cg; col[vp+2] = cb; uv[up2] = 1; uv[up2+1] = 1; vp += 3; up2 += 2;
+          pos[vp] = c3x; pos[vp+1] = c3y; pos[vp+2] = pz; norm[vp] = 0; norm[vp+1] = 0; norm[vp+2] = 1; col[vp] = cr; col[vp+1] = cg; col[vp+2] = cb; uv[up2] = 0; uv[up2+1] = 1; vp += 3; up2 += 2;
+          idx[ip++] = b; idx[ip++] = b + 1; idx[ip++] = b + 2;
+          idx[ip++] = b; idx[ip++] = b + 2; idx[ip++] = b + 3;
+          vc += 4;
+        }
+      }
+
+      gl.disable(gl.DEPTH_TEST);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.flurryTex);
+      gl.uniform1i(this.loc.uTex, 0);
+      this.drawDynamicTyped(vp, ip, this.idMat, [1, 1, 1], {
+        vertColor: true, tex: this.flurryTex, unlitTex: true, alpha: 1.0
+      });
+      gl.disable(gl.BLEND);
+      gl.enable(gl.DEPTH_TEST);
     }
   }
 

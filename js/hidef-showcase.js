@@ -84,6 +84,30 @@
     return c;
   }
 
+  // Lazy-loaded clean-room 16:9 WebP scenic plates (rendered on Metal GPU, ~30-60 KB each)
+  const SCENIC_PLATES = {};
+  function getScenicPlate(name) {
+    let entry = SCENIC_PLATES[name];
+    if (!entry) {
+      entry = { img: new Image(), ready: false, failed: false };
+      entry.img.decoding = "async";
+      entry.img.onload = () => { entry.ready = entry.img.naturalWidth > 0; };
+      entry.img.onerror = () => { entry.failed = true; };
+      entry.img.src = `assets/plates/${name}.webp`;
+      SCENIC_PLATES[name] = entry;
+    }
+    return entry.ready ? entry.img : null;
+  }
+
+  function drawCoverPlate(ctx, img, x, y, w, h) {
+    const iw = img.naturalWidth || img.width || 1600;
+    const ih = img.naturalHeight || img.height || 900;
+    const scale = Math.max(w / iw, h / ih);
+    const dw = iw * scale;
+    const dh = ih * scale;
+    ctx.drawImage(img, x + (w - dw) * 0.5, y + (h - dh) * 0.5, dw, dh);
+  }
+
   function applyPaletteOverlay(ctx, w, h, palKey) {
     if (!palKey || palKey === "ega") return;
     ctx.save();
@@ -1457,14 +1481,33 @@
       const sy = by + bh * (0.10 + s * 0.11);
       ctx.fillStyle = "#160d0a";
       ctx.beginPath(); ctx.roundRect(bx + bw * 0.18, sy, bw * 0.64, bh * 0.065, sz * 0.03); ctx.fill();
-      ctx.fillStyle = "rgba(255, 118, 28, 0.72)";
-      ctx.fillRect(bx + bw * 0.23, sy + bh * 0.02, bw * 0.54, bh * 0.022);
+      // Warm glowing nichrome heating coil radiating subtle orange bloom inside toaster slots
+      const glow = ctx.createLinearGradient(bx + bw * 0.22, sy - bh * 0.04, bx + bw * 0.22, sy + bh * 0.06);
+      glow.addColorStop(0, "rgba(255, 138, 36, 0)");
+      glow.addColorStop(0.55, "rgba(255, 132, 32, 0.85)");
+      glow.addColorStop(1, "rgba(255, 72, 14, 0.35)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(bx + bw * 0.21, sy - bh * 0.025, bw * 0.58, bh * 0.075);
+      ctx.fillStyle = "rgba(255, 224, 128, 0.85)";
+      ctx.fillRect(bx + bw * 0.25, sy + bh * 0.022, bw * 0.50, Math.max(1.2, bh * 0.018));
     }
+
+    // Crisp horizontal brushed-chrome studio horizon highlight across curved belly
+    const sheen = ctx.createLinearGradient(bx, by + bh * 0.38, bx + bw, by + bh * 0.58);
+    sheen.addColorStop(0.0, "rgba(255, 255, 255, 0.0)");
+    sheen.addColorStop(0.28, "rgba(255, 255, 255, 0.52)");
+    sheen.addColorStop(0.54, "rgba(180, 212, 248, 0.18)");
+    sheen.addColorStop(1.0, "rgba(255, 255, 255, 0.0)");
+    ctx.fillStyle = sheen;
+    ctx.fillRect(bx + bw * 0.05, by + bh * 0.42, bw * 0.90, bh * 0.14);
 
     ctx.fillStyle = "#1c2028";
     ctx.beginPath(); ctx.roundRect(bx + bw * 0.06, by + bh * 0.82, bw * 0.88, bh * 0.16, sz * 0.06); ctx.fill();
     ctx.fillStyle = "#10141c";
     ctx.beginPath(); ctx.roundRect(bx - bw * 0.08, by + bh * 0.44, bw * 0.16, bh * 0.12, sz * 0.05); ctx.fill();
+    // Chrome toaster plunger knob highlight
+    ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+    ctx.fillRect(bx - bw * 0.06, by + bh * 0.46, bw * 0.11, Math.max(1, bh * 0.025));
 
     ctx.fillStyle = "rgba(10, 18, 34, 0.28)";
     ctx.beginPath(); ctx.ellipse(sz * 0.12, sz * 0.06, sz * 0.26, sz * 0.12, -0.2, 0, Math.PI * 2); ctx.fill();
@@ -1488,15 +1531,27 @@
     ctx.fill();
 
     const g = ctx.createRadialGradient(-w * 0.08, -h * 0.08, w * 0.05, 0, 0, w * 0.72);
-    g.addColorStop(0, darkness > 0.6 ? "#d69442" : "#f4c96b");
-    g.addColorStop(0.65, darkness > 0.6 ? "#a86224" : "#d4943e");
-    g.addColorStop(1, "#7c4218");
+    if (darkness > 0.68) {
+      g.addColorStop(0, "#ba7228"); g.addColorStop(0.65, "#824516"); g.addColorStop(1, "#52280c");
+    } else if (darkness > 0.48) {
+      g.addColorStop(0, "#e2a64c"); g.addColorStop(0.65, "#b66c28"); g.addColorStop(1, "#7c4218");
+    } else {
+      g.addColorStop(0, "#fae08e"); g.addColorStop(0.65, "#dba04a"); g.addColorStop(1, "#9a5c22");
+    }
     ctx.fillStyle = g;
     ctx.save(); ctx.scale(0.86, 0.88); ctx.fill(); ctx.restore();
 
-    ctx.fillStyle = "rgba(255, 224, 92, 0.42)";
-    ctx.beginPath(); ctx.ellipse(w * 0.02, h * 0.02, w * 0.24, h * 0.18, 0.2, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#fff199";
+    // Fine toasted bread crumb pores for crisp texture at 4K
+    ctx.fillStyle = "rgba(74, 38, 12, 0.24)";
+    for (let k = 0; k < 7; k++) {
+      const px = ((k * 37 % 11) / 11 - 0.5) * w * 0.55;
+      const py = ((k * 53 % 11) / 11 - 0.5) * h * 0.52;
+      ctx.beginPath(); ctx.arc(px, py, Math.max(0.8, w * 0.025), 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.fillStyle = "rgba(255, 224, 92, 0.48)";
+    ctx.beginPath(); ctx.ellipse(w * 0.02, h * 0.02, w * 0.25, h * 0.19, 0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff4a8";
     ctx.save(); ctx.rotate(0.18); ctx.fillRect(-w * 0.12, -h * 0.10, w * 0.24, h * 0.20); ctx.restore();
   }
 
@@ -3554,28 +3609,44 @@
 
   function drawHiDefOsxBeach(ctx, w, h, elapsed, palKey) {
     const t = elapsed * 0.55, u = Math.min(w, h);
-    const bg = buildOsxBeachBackdrop(w, h);
-    // Authentic Mac OS X Ken Burns slow pan & gentle zoom
-    const zoom = 1.06 + Math.sin(t * 0.25) * 0.04;
+    const plate = getScenicPlate("osx_beach");
+    const bg = plate || buildOsxBeachBackdrop(w, h);
+    // Authentic Mac OS X Ken Burns slow pan & gentle zoom over 16:9 scenic plate
+    const zoom = 1.07 + Math.sin(t * 0.25) * 0.04;
     const panX = Math.sin(t * 0.18) * w * 0.03;
-    const panY = Math.cos(t * 0.16) * h * 0.02;
+    const panY = Math.cos(t * 0.16) * h * 0.018;
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     ctx.translate(w * 0.5 + panX, h * 0.5 + panY);
     ctx.scale(zoom, zoom);
-    ctx.drawImage(bg, -w * 0.5, -h * 0.5, w, h);
+    if (plate) drawCoverPlate(ctx, plate, -w * 0.5, -h * 0.5, w, h);
+    else ctx.drawImage(bg, -w * 0.5, -h * 0.5, w, h);
 
-    // Animated sparkling sunlight ocean glints
+    // Animated sparkling golden-hour sun glints aligned to the ocean reflection path
     ctx.globalCompositeOperation = "screen";
     const gr = rng(0xBEAC4202);
-    for (let i = 0; i < 85; i++) {
-      const f = Math.pow(gr(), 1.4);
-      const gx = w * (0.28 + (gr() - 0.5) * 0.34);
-      const gy = -h * 0.06 + f * h * 0.24;
+    for (let i = 0; i < 95; i++) {
+      const f = Math.pow(gr(), 1.45);
+      const gx = w * (0.18 + (gr() - 0.5) * 0.42);
+      const gy = -h * 0.02 + f * h * 0.25;
       const tw = Math.max(0, Math.sin(t * (3.2 + (i % 4)) + i * 1.9));
       if (tw < 0.35) continue;
-      ctx.fillStyle = `rgba(255, 248, 214, ${(tw * tw * 0.58).toFixed(3)})`;
-      ctx.beginPath(); ctx.ellipse(gx, gy, u * (0.005 + f * 0.015), Math.max(0.7, f * 1.4), 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = `rgba(255, 244, 198, ${(tw * tw * 0.62).toFixed(3)})`;
+      ctx.beginPath(); ctx.ellipse(gx, gy, u * (0.005 + f * 0.016), Math.max(0.7, f * 1.4), 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalCompositeOperation = "source-over";
+    // Distant gliding seabirds silhouettes across warm golden sky
+    ctx.strokeStyle = "rgba(44, 48, 62, 0.56)";
+    ctx.lineWidth = Math.max(1.1, u * 0.0022);
+    for (let b = 0; b < 3; b++) {
+      const bx = (((t * 0.024 + b * 0.31) % 1.24) - 0.62) * w;
+      const by = -h * (0.16 + b * 0.065) + Math.sin(t * 1.6 + b * 2.1) * h * 0.015;
+      const flap = Math.sin(t * 5.2 + b * 1.8) * u * 0.009;
+      ctx.beginPath();
+      ctx.moveTo(bx - u * 0.015, by - flap);
+      ctx.quadraticCurveTo(bx - u * 0.006, by - u * 0.006, bx, by);
+      ctx.quadraticCurveTo(bx + u * 0.006, by - u * 0.006, bx + u * 0.015, by - flap);
+      ctx.stroke();
     }
     ctx.restore();
     applyPaletteOverlay(ctx, w, h, palKey);
@@ -3684,14 +3755,16 @@
 
   function drawHiDefOsxForest(ctx, w, h, elapsed, palKey) {
     const t = elapsed * 0.65, u = Math.min(w, h);
-    const bg = buildOsxForestBackdrop(w, h);
+    const plate = getScenicPlate("osx_forest");
+    const bg = plate || buildOsxForestBackdrop(w, h);
     const zoom = 1.06 + Math.sin(t * 0.22) * 0.04;
     const panX = Math.cos(t * 0.16) * w * 0.025;
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     ctx.translate(w * 0.5 + panX, h * 0.5);
     ctx.scale(zoom, zoom);
-    ctx.drawImage(bg, -w * 0.5, -h * 0.5, w, h);
+    if (plate) drawCoverPlate(ctx, plate, -w * 0.5, -h * 0.5, w, h);
+    else ctx.drawImage(bg, -w * 0.5, -h * 0.5, w, h);
     ctx.restore();
 
     // Diagonal golden volumetric morning sunbeams slicing through the forest mist!
@@ -3785,15 +3858,43 @@
   }
 
   function drawHiDefOsxCosmos(ctx, w, h, elapsed, palKey) {
-    const t = elapsed * 0.45;
-    const bg = buildOsxCosmosBackdrop(w, h);
-    const zoom = 1.08 + Math.sin(t * 0.25) * 0.06;
+    const t = elapsed * 0.45, u = Math.min(w, h);
+    const plate = getScenicPlate("osx_cosmos");
+    const bg = plate || buildOsxCosmosBackdrop(w, h);
+    const zoom = 1.08 + Math.sin(t * 0.25) * 0.05;
+    const panX = Math.sin(t * 0.14) * w * 0.025;
+    const panY = Math.cos(t * 0.12) * h * 0.018;
     ctx.save();
     ctx.imageSmoothingEnabled = true;
-    ctx.translate(w * 0.5, h * 0.5);
-    ctx.rotate(t * 0.04);
+    ctx.translate(w * 0.5 + panX, h * 0.5 + panY);
+    if (!plate) ctx.rotate(t * 0.04);
     ctx.scale(zoom, zoom);
-    ctx.drawImage(bg, -w * 0.5, -h * 0.5, w, h);
+    if (plate) drawCoverPlate(ctx, plate, -w * 0.5, -h * 0.5, w, h);
+    else ctx.drawImage(bg, -w * 0.5, -h * 0.5, w, h);
+    ctx.restore();
+
+    // Live foreground parallax twinkling stars + occasional subtle meteor streak
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const sr = rng(0xC0530599);
+    for (let i = 0; i < 36; i++) {
+      const sx = (((sr() + t * 0.004 * (1 + (i % 3))) % 1) + 1) % 1 * w;
+      const sy = sr() * h;
+      const tw = 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(t * (2.6 + (i % 5) * 0.7) + i * 2.1), 2);
+      const rad = Math.max(0.8, u * (0.0014 + (i % 3) * 0.0008));
+      ctx.fillStyle = `rgba(235, 246, 255, ${(tw * 0.85).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(sx, sy, rad, 0, Math.PI * 2); ctx.fill();
+    }
+    const meteorCycle = (t * 0.18) % 1;
+    if (meteorCycle < 0.14) {
+      const mf = meteorCycle / 0.14;
+      const mx = w * (0.18 + mf * 0.38), my = h * (0.14 + mf * 0.22);
+      const mg = ctx.createLinearGradient(mx, my, mx - u * 0.12, my - u * 0.07);
+      mg.addColorStop(0, `rgba(255, 252, 240, ${(Math.sin(mf * Math.PI) * 0.9).toFixed(3)})`);
+      mg.addColorStop(1, "rgba(140, 210, 255, 0)");
+      ctx.strokeStyle = mg; ctx.lineWidth = Math.max(1.2, u * 0.0028);
+      ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx - u * 0.12, my - u * 0.07); ctx.stroke();
+    }
     ctx.restore();
     applyPaletteOverlay(ctx, w, h, palKey);
     return true;
@@ -4078,7 +4179,37 @@
 
   function drawHiDefDaVinci(ctx, w, h, elapsed, palKey) {
     const t = elapsed * 0.7, u = Math.min(w, h);
+    const plate = getScenicPlate("plus95_davinci");
     ctx.imageSmoothingEnabled = true;
+    if (plate) {
+      drawCoverPlate(ctx, plate, 0, 0, w, h);
+      // Animated sepia-ink ornithopter wing flapping gracefully inside the folio's Vitruvian circle
+      const cx = w * 0.398, cy = h * 0.50, rad = u * 0.31;
+      const flap = Math.sin(t * 1.8) * 0.22;
+      for (const side of [-1, 1]) {
+        ctx.save(); ctx.translate(cx, cy - rad * 0.02); ctx.scale(side, 1); ctx.rotate(flap);
+        ctx.strokeStyle = "rgba(56, 30, 12, 0.84)"; ctx.lineWidth = Math.max(1.8, u * 0.0032);
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(rad * 0.46, -rad * 0.32, rad * 0.90, -rad * 0.06); ctx.stroke();
+        ctx.lineWidth = Math.max(1.0, u * 0.0018);
+        for (let rib = 1; rib <= 5; rib++) {
+          const f = rib / 5;
+          ctx.beginPath(); ctx.moveTo(rad * 0.46 * f, -rad * 0.15 * f); ctx.lineTo(rad * (0.26 + f * 0.60), rad * (0.30 - f * 0.12)); ctx.stroke();
+        }
+        ctx.restore();
+      }
+      // Subtle floating candlelit parchment dust motes
+      ctx.save(); ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 18; i++) {
+        const dx = (((i * 0.173 + t * 0.012 + Math.sin(t * 0.7 + i) * 0.02) % 1) + 1) % 1 * w;
+        const dy = (((i * 0.291 - t * 0.008) % 1) + 1) % 1 * h;
+        const alpha = 0.14 + 0.14 * Math.sin(t * 1.9 + i * 2.3);
+        ctx.fillStyle = `rgba(255, 224, 152, ${alpha.toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(dx, dy, Math.max(1.1, u * 0.0024), 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+      applyPaletteOverlay(ctx, w, h, palKey);
+      return true;
+    }
     ctx.drawImage(buildDaVinciParchment(w, h), 0, 0, w, h);
 
     // Subtle ruled Renaissance manuscript guidelines & mirror-script ink margin blocks
@@ -4479,6 +4610,15 @@
     const dy = h * (0.62 + Math.sin(cycle * Math.PI * 4) * 0.09);
     const hop = Math.abs(Math.sin(t * 7.5)) * u * 0.024;
     const sz = u * 0.118;
+
+    // Playful muddy pawprints trailing across the sunlit grass behind the terrier
+    ctx.fillStyle = "rgba(62, 38, 16, 0.32)";
+    for (let p = 1; p <= 7; p++) {
+      const pCycle = ((cycle - p * 0.028) % 1 + 1) % 1;
+      const px = w * (0.18 + Math.sin(pCycle * Math.PI * 2) * 0.28 + 0.30);
+      const py = h * (0.62 + Math.sin(pCycle * Math.PI * 4) * 0.09) + sz * 0.44 + (p % 2 ? 3 : -3);
+      ctx.beginPath(); ctx.ellipse(px, py, u * 0.009, u * 0.0055, 0, 0, Math.PI * 2); ctx.fill();
+    }
 
     ctx.fillStyle = "rgba(18, 42, 12, 0.36)";
     ctx.beginPath(); ctx.ellipse(dx, dy + sz * 0.48, sz * 0.70, sz * 0.18, 0, 0, Math.PI * 2); ctx.fill();

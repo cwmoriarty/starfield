@@ -166,7 +166,7 @@
     "pipes3d", "maze3d", "flowerbox3d", "flyingobjects3d", "text3d",
     "sgi_gears", "sgi_atlantis", "beos_teapot", "sgi_hypercube", "sgi_electropaint",
     "x11_sproingies", "x11_glplanet", "x11_rubik", "x11_moebius", "x11_superquadrics",
-    "next_swirl", "next_polyhedra"
+    "next_swirl", "next_polyhedra", "osx_flurry"
   ]);
 
   // DOM Elements
@@ -174,6 +174,7 @@
   const taskDisplay = document.getElementById("task-display");
   const iconDisplay = document.getElementById("icon-display");
   const trayClock = document.getElementById("tray-clock");
+  const btnTrayAudio = document.getElementById("btn-tray-audio");
 
   const miniScreen = document.getElementById("mini-screen");
   const miniGLCanvas = document.getElementById("mini-gl-canvas");
@@ -902,7 +903,13 @@
   }
 
   function syncAudio() {
-    window.StarfieldAudio?.update(Boolean(draft.ambientAudio), draft.mode, !document.hidden);
+    const on = Boolean(draft.ambientAudio);
+    if (btnTrayAudio) {
+      btnTrayAudio.setAttribute("aria-pressed", on ? "true" : "false");
+      btnTrayAudio.classList.toggle("is-active", on);
+      btnTrayAudio.title = on ? "Mute ambient sound" : "Enable ambient sound";
+    }
+    window.StarfieldAudio?.update(on, draft.mode, !document.hidden);
   }
 
   function stepSaver(delta) {
@@ -1258,7 +1265,28 @@
     ctx.restore();
   }
 
+  let lastRenderErrorMode = "";
   function renderActiveTarget() {
+    try {
+      renderActiveTargetInner();
+    } catch (err) {
+      if (lastRenderErrorMode !== draft.mode) {
+        lastRenderErrorMode = draft.mode;
+        console.error("[Starfield] Render error in mode", draft.mode, err);
+      }
+      try {
+        const ctx = inPreview ? full2DCtx : mini2DCtx;
+        const w = inPreview ? fullDrawW : miniDrawW;
+        const h = inPreview ? fullDrawH : miniDrawH;
+        if (ctx && w > 0 && h > 0) {
+          ctx.fillStyle = "#000000";
+          ctx.fillRect(0, 0, w, h);
+        }
+      } catch {}
+    }
+  }
+
+  function renderActiveTargetInner() {
     const s = draft;
     const isHD = s.renderMode === "hd";
     const wantAA = isShaderAA(s.aaMode);
@@ -1828,6 +1856,14 @@
   optUseTime.addEventListener("change", applySubDraftLive);
   if (optAudio) optAudio.addEventListener("change", applySubDraftLive);
   if (optFeatured) optFeatured.addEventListener("change", applySubDraftLive);
+  if (btnTrayAudio) {
+    btnTrayAudio.addEventListener("click", () => {
+      draft.ambientAudio = !draft.ambientAudio;
+      if (optAudio) optAudio.checked = draft.ambientAudio;
+      syncAudio();
+      updateMetadataReadouts();
+    });
+  }
 
   btnSettingsOK.addEventListener("click", () => {
     if (optSubWait) draft.waitMin = clampWait(optSubWait.value);
@@ -1949,4 +1985,10 @@
   resizeCanvases();
   resetIdleTimer();
   startLoop();
+
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }, { once: true });
+  }
 })();
