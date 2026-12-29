@@ -1661,9 +1661,39 @@
   class Win95GLEngine {
     constructor(canvas) {
       this.canvas = canvas;
+      this.gl = null;
+      this.contextLost = false;
+      this.aspect = canvas.width && canvas.height ? canvas.width / canvas.height : 1.333;
+      this.canvas.addEventListener("webglcontextlost", (e) => {
+        e.preventDefault();
+        this.contextLost = true;
+        this.gl = null;
+        this.retroFBO = null;
+        this.retroTex = null;
+        this.retroDepth = null;
+        this.retroW = 0;
+        this.retroH = 0;
+        this.texHD = null;
+        this.planetTexRetro = null;
+        this.planetTexHD = null;
+        if (this.glyphCache) this.glyphCache.clear();
+      });
+      this.canvas.addEventListener("webglcontextrestored", () => {
+        this.contextLost = false;
+        this.initContext();
+        if (this.gl && this.canvas.width > 0 && this.canvas.height > 0) {
+          this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+          this.aspect = this.canvas.width / this.canvas.height;
+        }
+      });
+      this.initContext();
+    }
+
+    initContext() {
+      const canvas = this.canvas;
       const gl = canvas.getContext("webgl", { antialias: true, alpha: false, preserveDrawingBuffer: false }) ||
                  canvas.getContext("experimental-webgl", { antialias: true, alpha: false });
-      if (!gl) { this.gl = null; return; }
+      if (!gl || gl.isContextLost?.()) { this.gl = null; return; }
       this.gl = gl;
       this.prog = createProgram(gl);
       gl.useProgram(this.prog);
@@ -1761,11 +1791,11 @@
     }
 
     isSupported() {
-      return Boolean(this.gl);
+      return Boolean(this.gl && !this.contextLost && !this.gl.isContextLost?.());
     }
 
     resize(w, h, dpr) {
-      if (!this.gl) return;
+      if (!this.isSupported()) return;
       this.canvas.width = Math.max(1, Math.round(w * dpr));
       this.canvas.height = Math.max(1, Math.round(h * dpr));
       this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -1808,7 +1838,7 @@
 
     render(mode, elapsed, palKey, clockText, isHD, density) {
       const gl = this.gl;
-      if (!gl) return false;
+      if (!gl || this.contextLost || gl.isContextLost?.()) return false;
       const pal = GL_PAL[palKey] || GL_PAL.ega;
       const t = elapsed * 0.42;
       const dens = density || "normal";

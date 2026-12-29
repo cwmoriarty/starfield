@@ -311,6 +311,9 @@
     if (s.renderMode !== "original" && s.renderMode !== "hd") s.renderMode = "hd";
     if (!AA_IDS.has(s.aaMode)) s.aaMode = "none";
     if (!PALETTES[s.palette]) s.palette = "ega";
+    if (!DENSITY_STARS[s.density]) s.density = "normal";
+    s.speedStep = SPEED_MAP[Number(s.speedStep)] ? Number(s.speedStep) : 2;
+    s.waitMin = Math.max(1, Math.min(99, parseInt(s.waitMin, 10) || 15));
     s.customText = typeof s.customText === "string" ? s.customText.slice(0, 24) : "";
     delete s.scanlines;
     return s;
@@ -327,7 +330,7 @@
     if (s.density && s.density !== "normal") h.set("density", s.density);
     if (s.speedStep && s.speedStep !== 2) h.set("speed", String(s.speedStep));
     if (s.customText && s.customText.trim()) h.set("text", s.customText.trim());
-    window.history.replaceState(null, "", `#${h.toString()}`);
+    try { window.history.replaceState(null, "", `#${h.toString()}`); } catch {}
   }
 
   let applied = loadSettings();
@@ -1316,6 +1319,28 @@
     }, mins * 60 * 1000);
   }
 
+  let wakeLockSentinel = null;
+  async function acquireWakeLock() {
+    if (!("wakeLock" in navigator) || document.hidden || wakeLockSentinel) return;
+    try {
+      const sentinel = await navigator.wakeLock.request("screen");
+      if (!inPreview || document.hidden) {
+        sentinel.release().catch(() => {});
+        return;
+      }
+      wakeLockSentinel = sentinel;
+      sentinel.addEventListener("release", () => {
+        if (wakeLockSentinel === sentinel) wakeLockSentinel = null;
+      }, { once: true });
+    } catch {}
+  }
+  function releaseWakeLock() {
+    if (!wakeLockSentinel) return;
+    const s = wakeLockSentinel;
+    wakeLockSentinel = null;
+    s.release().catch(() => {});
+  }
+
   function enterPreview() {
     if (inPreview) return;
     if (uiMenu && uiMenu.matches(":popover-open")) uiMenu.hidePopover?.();
@@ -1326,6 +1351,7 @@
     idleTimer = 0;
     previewStage.hidden = false;
     resizeCanvases();
+    acquireWakeLock();
     document.documentElement.requestFullscreen?.().catch(() => {});
   }
 
@@ -1333,6 +1359,7 @@
     if (!inPreview) return;
     inPreview = false;
     previewStage.hidden = true;
+    releaseWakeLock();
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
     resizeCanvases();
     resetIdleTimer(false);
@@ -1819,9 +1846,24 @@
     resizeCanvases();
   });
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) stopLoop();
-    else startLoop();
+    if (document.hidden) {
+      stopLoop();
+      releaseWakeLock();
+    } else {
+      startLoop();
+      if (inPreview) acquireWakeLock();
+    }
   });
+  for (const glCanvas of [miniGLCanvas, fullGLCanvas]) {
+    if (!glCanvas) continue;
+    glCanvas.addEventListener("webglcontextrestored", () => {
+      lastMiniFrameSig = "";
+      lastFullFrameSig = "";
+      lastMiniGL = null;
+      lastFullGL = null;
+      resizeCanvases();
+    });
+  }
   document.addEventListener("fullscreenchange", () => {
     if (inPreview) {
       previewMouseInit = false;
