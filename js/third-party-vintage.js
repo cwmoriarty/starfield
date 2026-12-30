@@ -564,9 +564,10 @@
         g[24 * w + x + 2] = 1;
         g[25 * w + x + 2] = (x & 1) ? 7 : 8;
       }
-      // Front vertical carriage slot & black Bakelite toast lever knob sticking out left
+      // Front vertical carriage slot & iconic red-brown Bakelite toast lever knob sticking out front-left
       for (let y = 25; y <= 33; y++) g[y * w + 21] = 1;
-      for (let x = 13; x <= 21; x++) { g[29 * w + x] = 2; g[30 * w + x] = 1; }
+      for (let x = 13; x <= 21; x++) { g[29 * w + x] = 8; g[30 * w + x] = 1; }
+      g[28 * w + 14] = 7; g[28 * w + 15] = 7;
       // Black Bakelite crumb-tray base + rubber feet
       for (let x = 16; x <= 42; x++) {
         g[37 * w + x] = 2;
@@ -1104,98 +1105,122 @@
       }
 
       case "sierra_castaway": {
-        // Authentic 1992 Sierra On-Line / Dynamix "Johnny Castaway": tiny desert island, pixel palm tree, ocean waves, sailboat & stranded Johnny!
+        // Authentic 1992 Sierra On-Line / Dynamix "Johnny Castaway" (matched to real EGA/VGA YouTube capture):
+        // vivid bright cyan-turquoise sky, deep royal-indigo rolling ocean waves, golden-yellow sandbar right-of-center,
+        // tall curved segmented palm & Johnny pacing, fishing, and swimming in the deep blue water!
         const px = Math.max(1, Math.round(u / 230));
-        const seaY = Math.round(h * 0.68);
-        const sky = ["#2878c8", "#4898e0", "#70b8f0", "#9cd4f8"];
+        const seaY = Math.round(h * 0.56);
+        const sky = ["#00ccf0", "#00dcf8", "#18e8fc", "#56f2ff"];
         const sbh = Math.ceil(seaY / sky.length);
         for (let i = 0; i < sky.length; i++) {
           ctx.fillStyle = sky[i];
           ctx.fillRect(0, i * sbh, w, sbh);
         }
         for (let c = 0; c < 3; c++) {
-          const cx0 = Math.round((((t * (0.018 + c * 0.007) + c * 0.36) % 1.3) - 0.15) * w);
-          const cy0 = Math.round(h * (0.14 + c * 0.09));
+          const cx0 = Math.round((((t * (0.015 + c * 0.006) + c * 0.36) % 1.3) - 0.15) * w);
+          const cy0 = Math.round(h * (0.12 + c * 0.08));
           ctx.fillStyle = "#ffffff";
           ctx.fillRect(cx0 - px * 12, cy0, px * 24, px * 5);
           ctx.fillRect(cx0 - px * 7, cy0 - px * 4, px * 14, px * 4);
         }
-        const boatX = Math.round((((t * 0.025) % 1.4) - 0.2) * w);
+        const boatX = Math.round((((t * 0.022) % 1.4) - 0.2) * w);
         ctx.fillStyle = "#ffffff";
         for (let sy = 0; sy < 7; sy++) ctx.fillRect(boatX, seaY - px * (9 - sy), px * (sy + 1), px);
         ctx.fillStyle = "#6e3b1e";
         ctx.fillRect(boatX - px * 2, seaY - px * 2, px * 10, px * 2);
 
-        ctx.fillStyle = "#0b468c";
+        // Deep royal-indigo rolling ocean with animated horizontal wave bands & cyan horizon surf
+        ctx.fillStyle = "#1620c8";
         ctx.fillRect(0, seaY, w, h - seaY);
-        ctx.fillStyle = "#1662b4";
-        ctx.fillRect(0, seaY, w, Math.round((h - seaY) * 0.42));
+        ctx.fillStyle = "#2250e4";
+        ctx.fillRect(0, seaY, w, Math.round((h - seaY) * 0.34));
+        ctx.fillStyle = "#7cf4ff";
+        ctx.fillRect(0, seaY, w, px * 2);
+        for (let row = 0; row < 9; row++) {
+          const wy = seaY + px * 4 + row * Math.round((h - seaY) / 9.5);
+          ctx.fillStyle = row % 2 === 0 ? "#2a6cf0" : "#10189c";
+          for (let seg = 0; seg < 6; seg++) {
+            const wx = Math.round((((seg * 0.18 + row * 0.07 + t * (0.04 + (row % 3) * 0.015)) % 1.15) - 0.08) * w);
+            ctx.fillRect(wx, wy, px * (10 + (seg % 3) * 5), px * 2);
+          }
+        }
 
-        const ix = Math.round(w * 0.52), iy = Math.round(h * 0.77);
-        const irx = Math.round(w * 0.21), iry = Math.round(h * 0.09);
+        const ix = Math.round(w * 0.55), iy = Math.round(h * 0.72);
+        const irx = Math.round(w * 0.19), iry = Math.round(h * 0.075);
         for (let dy = -iry; dy <= Math.round(iry * 0.35); dy += px) {
           const norm = dy / iry;
           const span = Math.round(irx * Math.sqrt(Math.max(0, 1 - norm * norm)));
-          ctx.fillStyle = dy < -iry * 0.35 ? "#f4d284" : "#d9ae5f";
+          ctx.fillStyle = dy < -iry * 0.30 ? "#f4dc48" : "#d4b222";
           ctx.fillRect(ix - span, iy + dy, span * 2, px);
         }
-        ctx.fillStyle = "#e8f8ff";
-        const foamW = Math.round(irx * (1.03 + Math.sin(t * 2.8) * 0.04));
-        ctx.fillRect(ix - foamW, iy + Math.round(iry * 0.28), foamW * 2, px * 2);
-        for (let i = 0; i < 16; i++) {
-          const wx = Math.round(((hash(i * 5.1) + t * 0.06) % 1) * w);
-          const wy = seaY + Math.round(hash(i * 8.7) * (h - seaY - px * 3));
-          if (Math.abs(wx - ix) < irx && Math.abs(wy - iy) < iry * 0.5) continue;
-          ctx.fillRect(wx, wy, px * 6, px);
-        }
+        ctx.fillStyle = "#a8f8ff";
+        const foamW = Math.round(irx * (1.05 + Math.sin(t * 2.8) * 0.04));
+        ctx.fillRect(ix - foamW, iy + Math.round(iry * 0.30), foamW * 2, px * 2);
 
-        const tx0 = ix - Math.round(irx * 0.32), ty0 = iy - Math.round(iry * 0.55);
+        const tx0 = ix - Math.round(irx * 0.18), ty0 = iy - Math.round(iry * 0.55);
         let topX = tx0, topY = ty0;
-        for (let s = 0; s < 14; s++) {
-          const f = s / 13;
-          topX = tx0 - Math.round(Math.sin(f * 1.35) * px * 10 + Math.sin(t * 1.6) * f * px * 2);
+        for (let s = 0; s < 16; s++) {
+          const f = s / 15;
+          topX = tx0 - Math.round(Math.sin(f * 1.45) * px * 11 + Math.sin(t * 1.6) * f * px * 2);
           topY = ty0 - s * px * 4;
-          ctx.fillStyle = (s & 1) ? "#8a5328" : "#6b3d1a";
+          ctx.fillStyle = (s & 1) ? "#965824" : "#6e3c14";
           ctx.fillRect(topX - px * 2, topY, px * 5, px * 4);
         }
-        const frondAngles = [-2.55, -1.95, -1.15, -0.45, 0.25];
+        const frondAngles = [-2.65, -2.05, -1.25, -0.50, 0.22, 0.65];
         for (let fa = 0; fa < frondAngles.length; fa++) {
           const baseA = frondAngles[fa] + Math.sin(t * 2.0 + fa) * 0.08;
-          for (let k = 1; k <= 10; k++) {
+          for (let k = 1; k <= 11; k++) {
             const droop = k * k * 0.025;
-            const fx = topX + Math.round(Math.cos(baseA) * k * px * 2.6);
+            const fx = topX + Math.round(Math.cos(baseA) * k * px * 2.7);
             const fy = topY + Math.round((Math.sin(baseA) * k * 1.9 + droop) * px * 2);
-            ctx.fillStyle = k < 7 ? "#289c3c" : "#1b742a";
+            ctx.fillStyle = k < 7 ? "#22a834" : "#147824";
             ctx.fillRect(fx, fy, px * 3, px * 2);
           }
         }
-        ctx.fillStyle = "#4d2911";
+        ctx.fillStyle = "#522a0e";
         ctx.fillRect(topX - px * 2, topY + px * 2, px * 3, px * 3);
         ctx.fillRect(topX + px * 2, topY + px * 3, px * 3, px * 3);
 
         const spr = getADSprites();
         const hw = window.StarfieldVintageHW;
-        const act = Math.floor(t / 5.5) % 3;
-        const pace = act === 0 ? Math.sin(t * 1.8) * irx * 0.36 : irx * 0.22;
-        const jx = Math.round(ix + pace);
-        const jy = iy - Math.round(iry * 0.65) - px * 10;
-        const flip = act === 0 ? Math.cos(t * 1.8) < 0 : false;
-        if (spr && hw) {
-          const cel = act === 0 ? (Math.floor(t * 6) & 1) : act === 1 ? 0 : (Math.floor(t * 5) & 1);
-          hw.drawSprite(ctx, spr.castaway[cel], jx, jy, px, flip);
-        }
-        if (act === 1) {
-          ctx.strokeStyle = "#d4a85c";
-          ctx.lineWidth = px;
-          ctx.beginPath();
-          ctx.moveTo(jx + px * 6, jy + px * 2);
-          ctx.lineTo(jx + px * 24, jy - px * 12);
-          ctx.stroke();
-          ctx.strokeStyle = "#cceeff";
-          ctx.beginPath();
-          ctx.moveTo(jx + px * 24, jy - px * 12);
-          ctx.lineTo(jx + px * 26, iy + px * 5);
-          ctx.stroke();
+        const act = Math.floor(t / 5.5) % 4;
+        if (act === 3) {
+          // Iconic Sierra gag: Johnny swimming in the deep royal-blue water beside the sandbar!
+          const swimX = Math.round(w * (0.28 + 0.09 * Math.sin(t * 1.6)));
+          const swimY = Math.round(h * 0.78 + Math.sin(t * 4.5) * px * 2);
+          ctx.fillStyle = "#f4c090"; // head & raised swimming arm
+          ctx.fillRect(swimX - px * 3, swimY - px * 5, px * 6, px * 5);
+          ctx.fillStyle = "#e0a030"; // tousled blond hair
+          ctx.fillRect(swimX - px * 3, swimY - px * 7, px * 6, px * 2);
+          const armSwing = Math.sin(t * 8.0) > 0 ? -px * 5 : px * 4;
+          ctx.fillStyle = "#f4c090";
+          ctx.fillRect(swimX + armSwing, swimY - px * 4, px * 4, px * 3);
+          ctx.fillStyle = "#ffffff"; // splash foam around swimmer
+          ctx.fillRect(swimX - px * 8, swimY, px * 16, px * 2);
+          ctx.fillRect(swimX - px * 5, swimY - px * 2, px * 2, px * 2);
+          ctx.fillRect(swimX + px * 4, swimY - px * 2, px * 2, px * 2);
+        } else {
+          const pace = act === 0 ? Math.sin(t * 1.8) * irx * 0.34 : irx * 0.24;
+          const jx = Math.round(ix + pace);
+          const jy = iy - Math.round(iry * 0.65) - px * 10;
+          const flip = act === 0 ? Math.cos(t * 1.8) < 0 : false;
+          if (spr && hw) {
+            const cel = act === 0 ? (Math.floor(t * 6) & 1) : act === 1 ? 0 : (Math.floor(t * 5) & 1);
+            hw.drawSprite(ctx, spr.castaway[cel], jx, jy, px, flip);
+          }
+          if (act === 1) {
+            ctx.strokeStyle = "#d4a85c";
+            ctx.lineWidth = px;
+            ctx.beginPath();
+            ctx.moveTo(jx + px * 6, jy + px * 2);
+            ctx.lineTo(jx + px * 24, jy - px * 12);
+            ctx.stroke();
+            ctx.strokeStyle = "#cceeff";
+            ctx.beginPath();
+            ctx.moveTo(jx + px * 24, jy - px * 12);
+            ctx.lineTo(jx + px * 26, iy + px * 5);
+            ctx.stroke();
+          }
         }
         return true;
       }

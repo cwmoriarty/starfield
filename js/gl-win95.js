@@ -110,14 +110,14 @@
       tint: [1, 1, 1],
       mono: 0,
       pipes: [
-        [0.88, 0.15, 0.14], // bright red
-        [0.15, 0.78, 0.22], // vivid green
-        [0.18, 0.45, 0.92], // royal blue
-        [0.95, 0.80, 0.14], // yellow-brass
-        [0.16, 0.80, 0.82], // cyan-teal
-        [0.82, 0.22, 0.78], // magenta
-        [0.78, 0.80, 0.84], // silver steel
-        [0.92, 0.48, 0.14]  // copper-orange
+        [0.28, 0.84, 0.44], // satin mint-emerald green (sspipes.scr iconic)
+        [0.34, 0.88, 0.90], // bright aqua-cyan
+        [0.94, 0.58, 0.22], // warm tangerine-amber
+        [0.84, 0.86, 0.90], // crisp silver-white
+        [0.92, 0.26, 0.28], // vivid rose-red
+        [0.26, 0.56, 0.95], // sky cobalt blue
+        [0.96, 0.84, 0.26], // warm butter-gold
+        [0.86, 0.36, 0.82]  // soft orchid-magenta
       ]
     },
     amber: {
@@ -790,71 +790,74 @@
   }
 
   function buildMazeTextures(gl) {
-    // Authentic Win95 64x64 pixel-perfect NEAREST textures (zero blur, crisp chunky texels)
+    // Authentic Win95 64x64 pixel-perfect NEAREST textures (matched to real ssmaze.scr capture:
+    // 4-course bright red bricks with thick white mortar, golden-ochre wood planks, bright gray plaster tiles)
     const brick = makeTexture(gl, 64, (ctx, S) => {
-      ctx.fillStyle = "#c0bbb0";
+      ctx.fillStyle = "#e6e6e4";
       ctx.fillRect(0, 0, S, S);
       const r = rng(199501);
-      const rows = 8, cols = 4, bh = S / rows, bw = S / cols;
+      const rows = 4, cols = 2, bh = S / rows, bw = S / cols;
       for (let row = 0; row < rows; row++) {
         const off = (row % 2) * (bw * 0.5);
         for (let col = -1; col <= cols; col++) {
           const v = r();
-          const cr = Math.round(166 + v * 48);
-          const cg = Math.round(42 + v * 28);
-          const cb = Math.round(26 + v * 18);
+          const cr = Math.round(182 + v * 36);
+          const cg = Math.round(24 + v * 20);
+          const cb = Math.round(16 + v * 14);
           const x = Math.round(col * bw + off) + 1, y = Math.round(row * bh) + 1;
           const w = Math.round(bw) - 2, h = Math.round(bh) - 2;
           ctx.fillStyle = `rgb(${cr},${cg},${cb})`;
           ctx.fillRect(x, y, w, h);
-          ctx.fillStyle = "rgba(255,180,140,0.22)";
+          ctx.fillStyle = "rgba(255,130,96,0.24)";
           ctx.fillRect(x, y, w, 1);
-          for (let g = 0; g < 6; g++) {
-            ctx.fillStyle = r() > 0.45 ? "rgba(70,12,6,0.32)" : "rgba(240,145,105,0.22)";
-            ctx.fillRect(x + Math.floor(r() * w), y + Math.floor(r() * h), 1, 1);
+          ctx.fillStyle = "rgba(110,12,6,0.34)";
+          ctx.fillRect(x, y + h - 1, w, 1);
+          for (let g = 0; g < 18; g++) {
+            ctx.fillStyle = r() > 0.45 ? "rgba(105,14,8,0.36)" : "rgba(248,108,72,0.24)";
+            ctx.fillRect(x + Math.floor(r() * w), y + Math.floor(r() * h), 2, 1);
           }
         }
       }
     }, false, true);
 
     const floor = makeTexture(gl, 64, (ctx, S) => {
-      ctx.fillStyle = "#a26d35";
+      ctx.fillStyle = "#c89614";
       ctx.fillRect(0, 0, S, S);
       const r = rng(199502);
-      const planks = 6, pw = S / planks;
+      const planks = 4, pw = S / planks;
       for (let p = 0; p < planks; p++) {
         const x0 = Math.round(p * pw);
-        const shade = (p % 2 === 0 ? 6 : -6) + Math.round((r() - 0.5) * 14);
-        ctx.fillStyle = `rgb(${168 + shade},${112 + Math.round(shade * 0.7)},${52 + Math.round(shade * 0.4)})`;
+        const shade = (p % 2 === 0 ? 7 : -6) + Math.round((r() - 0.5) * 12);
+        ctx.fillStyle = `rgb(${204 + shade},${152 + Math.round(shade * 0.8)},${22 + Math.round(shade * 0.35)})`;
         ctx.fillRect(x0, 0, Math.ceil(pw), S);
         for (let y = 0; y < S; y++) {
-          const gr = Math.sin(y * 0.45 + p * 2.1) * 12;
-          ctx.fillStyle = gr > 0 ? "rgba(220,165,92,0.25)" : "rgba(105,58,18,0.28)";
+          const gr = Math.sin(y * 0.36 + p * 2.1) * 12 + Math.sin(y * 0.14 + p) * 6;
+          ctx.fillStyle = gr > 0 ? "rgba(244,202,64,0.30)" : "rgba(148,102,8,0.28)";
           ctx.fillRect(x0 + 1, y, Math.max(1, Math.ceil(pw) - 2), 1);
         }
-        ctx.fillStyle = "#5a3412";
+        ctx.fillStyle = "#8a5c08";
         ctx.fillRect(x0, 0, 1, S);
         ctx.fillRect(x0, ((p * 23 + 11) % S), Math.ceil(pw), 1);
       }
     }, false, true);
 
     const ceiling = makeTexture(gl, 64, (ctx, S) => {
-      ctx.fillStyle = "#b4b6ba";
+      ctx.fillStyle = "#e0e2e4";
       ctx.fillRect(0, 0, S, S);
       const r = rng(199503);
-      for (let i = 0; i < 380; i++) {
-        ctx.fillStyle = r() > 0.35 ? "rgba(68,70,74,0.48)" : "rgba(248,248,252,0.52)";
+      for (let i = 0; i < 360; i++) {
+        ctx.fillStyle = r() > 0.38 ? "rgba(116,120,126,0.36)" : "rgba(255,255,255,0.62)";
         ctx.fillRect(Math.floor(r() * S), Math.floor(r() * S), 1, 1);
       }
-      ctx.fillStyle = "#787a80";
+      ctx.fillStyle = "#96989e";
       ctx.fillRect(0, 0, S, 1); ctx.fillRect(0, 0, 1, S);
       ctx.fillRect(0, S / 2, S, 1); ctx.fillRect(S / 2, 0, 1, S);
     }, false, true);
 
     const poster = makeTexture(gl, 64, (ctx, S) => {
-      ctx.fillStyle = "#c0bbb0"; ctx.fillRect(0, 0, S, S);
-      ctx.fillStyle = "#b63822";
-      for (let y = 0; y < S; y += 8) ctx.fillRect(0, y + 1, S, 6);
+      ctx.fillStyle = "#e6e6e4"; ctx.fillRect(0, 0, S, S);
+      ctx.fillStyle = "#c42014";
+      for (let y = 0; y < S; y += 16) ctx.fillRect(0, y + 1, S, 14);
       ctx.fillStyle = "#3a2210"; ctx.fillRect(8, 9, S - 16, S - 18);
       ctx.fillStyle = "#c89b3c"; ctx.fillRect(10, 11, S - 20, S - 22);
       const px0 = 12, py0 = 13, pw = S - 24, ph = S - 26;
@@ -873,15 +876,21 @@
 
     const startTex = makeTexture(gl, 64, (ctx, S) => {
       ctx.clearRect(0, 0, S, S);
-      ctx.fillStyle = "#000000"; ctx.fillRect(4, 16, S - 8, 28);
-      ctx.fillStyle = "#18246c"; ctx.fillRect(5, 17, S - 10, 26);
-      ctx.fillStyle = "#ffcc22";
-      ctx.fillRect(6, 18, S - 12, 2); ctx.fillRect(6, 40, S - 12, 2);
-      ctx.fillRect(6, 18, 2, 24);     ctx.fillRect(S - 8, 18, 2, 24);
+      // Iconic Win95 ssmaze.scr floating "Start" button with 4-pane Windows flag
+      ctx.fillStyle = "#c0c0c0"; ctx.fillRect(3, 18, S - 6, 26);
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(3, 18, S - 6, 2); ctx.fillRect(3, 18, 2, 26);
+      ctx.fillStyle = "#404040"; ctx.fillRect(3, 42, S - 6, 2); ctx.fillRect(S - 5, 18, 2, 26);
+      ctx.fillStyle = "#808080"; ctx.fillRect(5, 40, S - 10, 2); ctx.fillRect(S - 7, 20, 2, 22);
+      // 4-pane Windows 95 flag
+      ctx.fillStyle = "#000000"; ctx.fillRect(8, 23, 13, 14);
+      ctx.fillStyle = "#e82214"; ctx.fillRect(9, 24, 5, 5);
+      ctx.fillStyle = "#22b828"; ctx.fillRect(15, 24, 5, 5);
+      ctx.fillStyle = "#1864f0"; ctx.fillRect(9, 30, 5, 6);
+      ctx.fillStyle = "#f4cc14"; ctx.fillRect(15, 30, 5, 6);
       if (window.StarfieldVintageHW) {
-        window.StarfieldVintageHW.drawBitmapText(ctx, "START", S / 2, 26, 1, "#ffffff", "center");
+        window.StarfieldVintageHW.drawBitmapText(ctx, "Start", 41, 27, 1, "#000000", "center");
       } else {
-        ctx.fillStyle = "#ffffff"; ctx.font = "bold 12px monospace"; ctx.textAlign = "center"; ctx.fillText("START", S / 2, 34);
+        ctx.fillStyle = "#000000"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center"; ctx.fillText("Start", 41, 35);
       }
     }, true, true);
 
@@ -1058,105 +1067,103 @@
     const aniso = ext ? { ext, max } : null;
 
     const brick = makeTexture(gl, 512, (ctx, S) => {
-      ctx.fillStyle = "#b8b0a3";
+      ctx.fillStyle = "#e4e2dc";
       ctx.fillRect(0, 0, S, S);
       const r = rng(199801);
       // Fine mortar sand speckle
       for (let i = 0; i < 6000; i++) {
-        ctx.fillStyle = r() > 0.5 ? "rgba(65,58,48,0.22)" : "rgba(245,240,232,0.24)";
+        ctx.fillStyle = r() > 0.5 ? "rgba(110,104,96,0.18)" : "rgba(255,255,255,0.28)";
         ctx.fillRect(r() * S, r() * S, 2, 2);
       }
-      const rows = 8, cols = 4, bh = S / rows, bw = S / cols;
+      const rows = 4, cols = 2, bh = S / rows, bw = S / cols;
       for (let row = 0; row < rows; row++) {
         const off = (row % 2) * (bw * 0.5);
         for (let col = -1; col <= cols; col++) {
           const v = r();
-          const cr = Math.round(142 + v * 68);
-          const cg = Math.round(38 + v * 34);
-          const cb = Math.round(24 + v * 22);
-          const x = Math.round(col * bw + off) + 5, y = Math.round(row * bh) + 5;
-          const w = Math.round(bw) - 10, h = Math.round(bh) - 10;
+          const cr = Math.round(176 + v * 46);
+          const cg = Math.round(26 + v * 22);
+          const cb = Math.round(18 + v * 16);
+          const x = Math.round(col * bw + off) + 7, y = Math.round(row * bh) + 7;
+          const w = Math.round(bw) - 14, h = Math.round(bh) - 14;
           // Recessed mortar contact shadow
-          ctx.fillStyle = "rgba(38,22,16,0.45)";
-          ctx.fillRect(x - 1, y + 2, w + 3, h + 1);
+          ctx.fillStyle = "rgba(44,18,12,0.40)";
+          ctx.fillRect(x - 1, y + 3, w + 4, h + 2);
           const bg = ctx.createLinearGradient(x, y, x, y + h);
-          bg.addColorStop(0, `rgb(${Math.min(255, cr + 20)},${Math.min(255, cg + 16)},${Math.min(255, cb + 14)})`);
-          bg.addColorStop(1, `rgb(${Math.max(0, cr - 22)},${Math.max(0, cg - 14)},${Math.max(0, cb - 10)})`);
+          bg.addColorStop(0, `rgb(${Math.min(255, cr + 22)},${Math.min(255, cg + 16)},${Math.min(255, cb + 12)})`);
+          bg.addColorStop(1, `rgb(${Math.max(0, cr - 22)},${Math.max(0, cg - 12)},${Math.max(0, cb - 8)})`);
           ctx.fillStyle = bg;
           ctx.fillRect(x, y, w, h);
-          ctx.fillStyle = "rgba(255,210,180,0.20)";
-          ctx.fillRect(x + 2, y + 2, w - 4, 3);
-          ctx.fillStyle = "rgba(25,8,4,0.28)";
-          ctx.fillRect(x + 2, y + h - 5, w - 4, 3);
-          for (let g = 0; g < 65; g++) {
-            ctx.fillStyle = r() > 0.45 ? "rgba(60,10,5,0.20)" : "rgba(255,190,150,0.14)";
-            ctx.fillRect(x + r() * (w - 4), y + r() * (h - 4), 2 + r() * 5, 1 + r() * 2);
+          ctx.fillStyle = "rgba(255,195,165,0.22)";
+          ctx.fillRect(x + 3, y + 3, w - 6, 4);
+          ctx.fillStyle = "rgba(45,6,4,0.28)";
+          ctx.fillRect(x + 3, y + h - 6, w - 6, 4);
+          for (let g = 0; g < 110; g++) {
+            ctx.fillStyle = r() > 0.45 ? "rgba(85,10,6,0.22)" : "rgba(255,175,140,0.16)";
+            ctx.fillRect(x + r() * (w - 6), y + r() * (h - 6), 3 + r() * 8, 2 + r() * 3);
           }
         }
       }
     }, false, false, aniso);
 
     const floor = makeTexture(gl, 512, (ctx, S) => {
-      ctx.fillStyle = "#8a5a28";
+      ctx.fillStyle = "#c89614";
       ctx.fillRect(0, 0, S, S);
       const r = rng(199802);
-      const planks = 6, pw = S / planks;
+      const planks = 4, pw = S / planks;
       for (let p = 0; p < planks; p++) {
         const x0 = Math.round(p * pw);
         const w = Math.ceil(pw);
-        const shade = (p % 2 === 0 ? 10 : -8) + Math.round((r() - 0.5) * 18);
-        const baseR = 166 + shade, baseG = 112 + Math.round(shade * 0.7), baseB = 56 + Math.round(shade * 0.4);
+        const shade = (p % 2 === 0 ? 10 : -8) + Math.round((r() - 0.5) * 16);
+        const baseR = 204 + shade, baseG = 152 + Math.round(shade * 0.78), baseB = 24 + Math.round(shade * 0.32);
         ctx.fillStyle = `rgb(${baseR},${baseG},${baseB})`;
         ctx.fillRect(x0, 0, w, S);
         for (let y = 0; y < S; y++) {
-          const gr = Math.sin(y * 0.065 + p * 2.1) * 12 + Math.sin(y * 0.21 + p * 0.7) * 6;
-          ctx.fillStyle = gr > 0 ? `rgba(232,178,108,${(gr / 48).toFixed(2)})` : `rgba(88,48,14,${(-gr / 44).toFixed(2)})`;
+          const gr = Math.sin(y * 0.06 + p * 2.1) * 14 + Math.sin(y * 0.19 + p * 0.7) * 6;
+          ctx.fillStyle = gr > 0 ? `rgba(252,216,96,${(gr / 44).toFixed(2)})` : `rgba(136,88,8,${(-gr / 44).toFixed(2)})`;
           ctx.fillRect(x0 + 2, y, w - 4, 1);
         }
-        // Subtle cathedral oak grain ring & bevel seam
-        ctx.strokeStyle = "rgba(74,38,10,0.22)";
+        ctx.strokeStyle = "rgba(110,66,6,0.22)";
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.ellipse(x0 + w * 0.5, (p * 113 + 90) % S, w * 0.22, 68, 0, 0, Math.PI * 2);
+        ctx.ellipse(x0 + w * 0.5, (p * 113 + 90) % S, w * 0.24, 72, 0, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.fillStyle = "#4c2c10";
-        ctx.fillRect(x0, 0, 2, S);
-        ctx.fillStyle = "rgba(255,220,175,0.16)";
-        ctx.fillRect(x0 + 2, 0, 2, S);
+        ctx.fillStyle = "#7a4e08";
+        ctx.fillRect(x0, 0, 3, S);
+        ctx.fillStyle = "rgba(255,234,155,0.22)";
+        ctx.fillRect(x0 + 3, 0, 2, S);
         const jointY = ((p * 179 + 64) % S);
-        ctx.fillStyle = "#4c2c10";
-        ctx.fillRect(x0, jointY, w, 2);
+        ctx.fillStyle = "#7a4e08";
+        ctx.fillRect(x0, jointY, w, 3);
       }
     }, false, false, aniso);
 
     const ceiling = makeTexture(gl, 512, (ctx, S) => {
-      ctx.fillStyle = "#b8bcc2";
+      ctx.fillStyle = "#e2e4e8";
       ctx.fillRect(0, 0, S, S);
       const r = rng(199803);
       for (let i = 0; i < 8500; i++) {
-        ctx.fillStyle = r() > 0.38 ? "rgba(70,74,80,0.28)" : "rgba(250,252,255,0.34)";
+        ctx.fillStyle = r() > 0.38 ? "rgba(112,116,122,0.24)" : "rgba(255,255,255,0.44)";
         ctx.fillRect(r() * S, r() * S, 2 + (r() > 0.85 ? 2 : 0), 2);
       }
-      // Suspended T-bar grid
-      ctx.fillStyle = "#6c7078";
+      // Crisp bright acoustic tile grid
+      ctx.fillStyle = "#8a8e96";
       ctx.fillRect(0, 0, S, 8); ctx.fillRect(0, 0, 8, S);
       ctx.fillRect(0, S / 2 - 4, S, 8); ctx.fillRect(S / 2 - 4, 0, 8, S);
-      ctx.fillStyle = "rgba(255,255,255,0.45)";
+      ctx.fillStyle = "rgba(255,255,255,0.65)";
       ctx.fillRect(8, 8, S / 2 - 12, 3);
       ctx.fillRect(S / 2 + 4, 8, S / 2 - 8, 3);
-      // Recessed warm fluorescent panel in quadrant
-      ctx.fillStyle = "#828890";
+      ctx.fillStyle = "#9ea4ac";
       ctx.fillRect(S / 2 + 28, 28, S / 2 - 56, S / 2 - 56);
       const lg = ctx.createRadialGradient(S * 0.75, S * 0.25, 16, S * 0.75, S * 0.25, 120);
-      lg.addColorStop(0, "#ffffff"); lg.addColorStop(0.7, "#eef4ff"); lg.addColorStop(1, "#c8d6e6");
+      lg.addColorStop(0, "#ffffff"); lg.addColorStop(0.7, "#f4f8ff"); lg.addColorStop(1, "#dce6f2");
       ctx.fillStyle = lg;
       ctx.fillRect(S / 2 + 38, 38, S / 2 - 76, S / 2 - 76);
     }, false, false, aniso);
 
     const poster = makeTexture(gl, 512, (ctx, S) => {
-      ctx.fillStyle = "#b8b0a3"; ctx.fillRect(0, 0, S, S);
-      ctx.fillStyle = "#a83420";
-      for (let y = 0; y < S; y += 64) ctx.fillRect(0, y + 5, S, 54);
+      ctx.fillStyle = "#e4e2dc"; ctx.fillRect(0, 0, S, S);
+      ctx.fillStyle = "#c22416";
+      for (let y = 0; y < S; y += 128) ctx.fillRect(0, y + 7, S, 114);
       // Shadow + ornate wood/gold frame
       ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.fillRect(72, 82, S - 128, S - 144);
       ctx.fillStyle = "#3a2210"; ctx.fillRect(64, 72, S - 128, S - 144);
@@ -1182,13 +1189,19 @@
 
     const startTex = makeTexture(gl, 256, (ctx, S) => {
       ctx.clearRect(0, 0, S, S);
-      const bg = ctx.createLinearGradient(0, 68, 0, 172);
-      bg.addColorStop(0, "#243b94"); bg.addColorStop(1, "#0f1c4c");
-      ctx.fillStyle = bg; ctx.fillRect(20, 68, S - 40, 104);
-      ctx.strokeStyle = "#ffd848"; ctx.lineWidth = 8; ctx.strokeRect(24, 72, S - 48, 96);
-      ctx.fillStyle = "#ffffff"; ctx.font = "bold 52px Arial, sans-serif";
+      // High-res iconic Win95 Start button with crisp bevel & 4-pane flag
+      ctx.fillStyle = "#c4c4c4"; ctx.fillRect(14, 72, S - 28, 108);
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(14, 72, S - 28, 7); ctx.fillRect(14, 72, 7, 108);
+      ctx.fillStyle = "#383838"; ctx.fillRect(14, 173, S - 28, 7); ctx.fillRect(S - 21, 72, 7, 108);
+      ctx.fillStyle = "#808080"; ctx.fillRect(21, 166, S - 42, 7); ctx.fillRect(S - 28, 79, 7, 94);
+      ctx.fillStyle = "#080808"; ctx.fillRect(32, 92, 54, 62);
+      ctx.fillStyle = "#e82214"; ctx.fillRect(37, 97, 20, 24);
+      ctx.fillStyle = "#22b828"; ctx.fillRect(61, 97, 20, 24);
+      ctx.fillStyle = "#1864f0"; ctx.fillRect(37, 125, 20, 24);
+      ctx.fillStyle = "#f4cc14"; ctx.fillRect(61, 125, 20, 24);
+      ctx.fillStyle = "#000000"; ctx.font = "bold 52px Arial, sans-serif";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText("START", S / 2, 122);
+      ctx.fillText("Start", 164, 128);
     }, true, false);
 
     const smileyTex = makeTexture(gl, 256, (ctx, S) => {
@@ -1603,9 +1616,9 @@
   }
 
   // -------- Authentic Multi-Head Interleaved 3D Pipes Network (Fixed Camera, Mixed Joints) --------
-  function generatePipeNetwork(seed, headCount = 3) {
+  function generatePipeNetwork(seed, headCount = 4) {
     const r = rng(seed);
-    const GX = 15, GY = 11, GZ = 11;
+    const GX = 16, GY = 12, GZ = 12;
     const STEP = 0.88;
     const occ = new Set();
     const key = (x, y, z) => (z * GY + y) * GX + x;
@@ -1646,8 +1659,8 @@
       const hd = spawnHead(k < 2);
       if (hd) heads.push(hd);
     }
-    const maxItems = headCount <= 1 ? 260 : headCount >= 5 ? 540 : 420;
-    for (let tick = 0; tick < 160 && items.length < maxItems; tick++) {
+    const maxItems = headCount <= 2 ? 340 : headCount >= 6 ? 680 : 520;
+    for (let tick = 0; tick < 190 && items.length < maxItems; tick++) {
       for (let h = 0; h < heads.length; h++) {
         let hd = heads[h];
         if (!hd) continue;
@@ -1847,9 +1860,9 @@
       this.retroH = 0;
       gl.useProgram(this.prog);
 
-      this.cyl = makeMesh(gl, buildCylinder(20, 0.17, 0.88, false));
-      this.flange = makeMesh(gl, buildCylinder(20, 0.25, 0.14, true));
-      this.sphere = makeMesh(gl, buildSphere(15, 22, 0.255));
+      this.cyl = makeMesh(gl, buildCylinder(20, 0.185, 0.88, false));
+      this.flange = makeMesh(gl, buildCylinder(20, 0.238, 0.14, true));
+      this.sphere = makeMesh(gl, buildSphere(15, 22, 0.228));
       this.unitSphere = makeMesh(gl, buildSphere(24, 32, 1.0));
       this.unitCyl = makeMesh(gl, buildCylinder(12, 0.045, 1.0, false));
       this.unitCube = makeMesh(gl, buildUnitCube(0.5));
@@ -1875,20 +1888,26 @@
       this.texHD = null;
       this.candyPipeTex = buildCandyPipeTexture(gl);
       this.flurryTex = makeTexture(gl, 64, (ctx, S) => {
-        const g = ctx.createRadialGradient(S * 0.5, S * 0.5, 0, S * 0.5, S * 0.5, S * 0.5);
-        g.addColorStop(0.0, "rgba(255,255,255,1.0)");
-        g.addColorStop(0.22, "rgba(255,255,255,0.72)");
-        g.addColorStop(0.55, "rgba(255,255,255,0.22)");
-        g.addColorStop(1.0, "rgba(255,255,255,0.0)");
-        ctx.clearRect(0, 0, S, S);
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, S, S);
+        const img = ctx.createImageData(S, S);
+        const half = S * 0.5;
+        for (let y = 0; y < S; y++) {
+          for (let x = 0; x < S; x++) {
+            const dx = (x + 0.5 - half) / half;
+            const dy = (y + 0.5 - half) / half;
+            const r2 = dx * dx + dy * dy;
+            const g = r2 < 1.0 ? Math.exp(-r2 * 3.1) * (1.0 - r2) : 0.0;
+            const p = (y * S + x) * 4;
+            img.data[p] = 255; img.data[p + 1] = 255; img.data[p + 2] = 255;
+            img.data[p + 3] = Math.round(Math.max(0, Math.min(255, g * 255)));
+          }
+        }
+        ctx.putImageData(img, 0, 0);
       }, true, false);
       this.maze = buildMazeWorld(gl);
 
       this.pipeSeedIdx = 0;
-      this.pipeHeadCount = 3;
-      this.pipes = generatePipeNetwork(0x3D919E57, 3);
+      this.pipeHeadCount = 4;
+      this.pipes = generatePipeNetwork(0x3D919E57, 4);
       this.glyphCache = new Map();
 
       this.dynPos = gl.createBuffer();
@@ -1896,12 +1915,12 @@
       this.dynUV = gl.createBuffer();
       this.dynCol = gl.createBuffer();
       this.dynIdx = gl.createBuffer();
-      this._dynPosArr = new Float32Array(12000);
-      this._dynNormArr = new Float32Array(12000);
-      this._dynColArr = new Float32Array(12000);
+      this._dynPosArr = new Float32Array(24000);
+      this._dynNormArr = new Float32Array(24000);
+      this._dynColArr = new Float32Array(24000);
       this._dynColArr.fill(1);
-      this._dynUVArr = new Float32Array(8000);
-      this._dynIdxArr = new Uint16Array(24000);
+      this._dynUVArr = new Float32Array(16000);
+      this._dynIdxArr = new Uint16Array(48000);
 
       this.projMat = new Float32Array(16);
       this.viewMat = new Float32Array(16);
@@ -1996,7 +2015,7 @@
       gl.enable(gl.DEPTH_TEST);
 
       const isMaze = mode === "maze3d" || mode === "maze3d_hd";
-      m4.perspectiveInto(this.projMat, isMaze ? 1.12 : 0.76, this.aspect || 1.333, 0.08, 80);
+      m4.perspectiveInto(this.projMat, isMaze ? 1.18 : 0.76, this.aspect || 1.333, 0.08, 80);
       gl.uniformMatrix4fv(this.loc.uProj, false, this.projMat);
 
       let drawn = true;
@@ -2043,12 +2062,12 @@
       return drawn;
     }
 
-    // 1. Authentic Win95 sspipes.scr: Fixed camera, 3 simultaneous growing pipes, mixed ball/flange/teapot joints!
+    // 1. Authentic Win95 sspipes.scr: Fixed camera, dense edge-to-edge growing pipes, tight elbows & glossy specular stripes!
     renderPipes(t, pal, density) {
       const gl = this.gl;
-      const headCount = density === "low" ? 1 : density === "high" ? 5 : 3;
-      const growRate = headCount === 1 ? 30.0 : headCount === 5 ? 54.0 : 42.0;
-      const holdSegs = 46;
+      const headCount = density === "low" ? 2 : density === "high" ? 6 : 4;
+      const growRate = headCount <= 2 ? 36.0 : headCount >= 6 ? 62.0 : 48.0;
+      const holdSegs = 48;
       if (headCount !== this.pipeHeadCount) {
         this.pipeHeadCount = headCount;
         this.pipes = generatePipeNetwork(0x3D919E57 + this.pipeSeedIdx * 9173, headCount);
@@ -2060,32 +2079,34 @@
         this.pipes = generatePipeNetwork(0x3D919E57 + cycle * 9173, headCount);
       }
       const cursor = (t * growRate) % (this.pipes.length + holdSegs);
-      const visCount = Math.min(this.pipes.length, 12 + Math.floor(cursor));
+      const visCount = Math.min(this.pipes.length, 20 + Math.floor(cursor));
       const tipFrac = Math.min(1, cursor - Math.floor(cursor));
 
-      // Fixed room camera per cycle — ZERO centroid chasing so pipes stay 100% stationary in 3D space!
+      // Fixed room camera per cycle — closer framing fills viewport edge-to-edge like real Win95 sspipes.scr!
       const aspect = this.aspect || 1.333;
-      const dist = Math.max(12.2, 14.2 / Math.max(0.75, Math.min(1.25, aspect)));
+      const dist = Math.max(10.2, 11.8 / Math.max(0.75, Math.min(1.25, aspect)));
       const camAngles = [0.36, -0.38, 0.24, -0.28];
       const yaw = camAngles[cycle & 3];
       const eye = this.tmpEye, target = this.tmpTarget, up = this.tmpUp;
       eye[0] = Math.sin(yaw) * dist;
-      eye[1] = 2.15;
+      eye[1] = 2.05;
       eye[2] = Math.cos(yaw) * dist;
       target[0] = 0; target[1] = 0; target[2] = 0;
       up[0] = 0; up[1] = 1; up[2] = 0;
 
       gl.uniformMatrix4fv(this.loc.uView, false, m4.lookAtInto(this.viewMat, eye, target, up));
       gl.uniform3fv(this.loc.uCamPos, eye);
-      gl.uniform3f(this.loc.uLightPos, 10, 15, 14);
-      gl.uniform3f(this.loc.uLight2Pos, -12, -5, 9);
+      gl.uniform3f(this.loc.uLightPos, 9, 14, 15);
+      gl.uniform3f(this.loc.uLight2Pos, -11, -4, 10);
+      gl.uniform1f(this.loc.uFogDensity, 0.042);
+      gl.uniform3f(this.loc.uFogColor, 0, 0, 0);
       gl.uniform1f(this.loc.uUseVertColor, 0.0);
       gl.uniform1f(this.loc.uUseTex, 0.0);
       gl.uniform1f(this.loc.uChrome, 0.0);
       gl.uniform1f(this.loc.uAlpha, 1.0);
-      gl.uniform1f(this.loc.uShininess, 88.0);
-      gl.uniform1f(this.loc.uSpecStrength, 0.92);
-      gl.uniform1f(this.loc.uAmbient, 0.26);
+      gl.uniform1f(this.loc.uShininess, 96.0);
+      gl.uniform1f(this.loc.uSpecStrength, 0.98);
+      gl.uniform1f(this.loc.uAmbient, 0.24);
 
       // Pass 1: Cylinders — supports solid Win95 glossy pipes AND alternating Candy-Cane striped pipes!
       const useCandy = (cycle % 3) === 2 && this.candyPipeTex;
@@ -2203,22 +2224,22 @@
       const ceilTex = texSet.ceilings ? texSet.ceilings[themeIdx] : texSet.ceiling;
 
       if (isHD) {
-        gl.uniform1f(this.loc.uFogDensity, 0.14);
-        gl.uniform3f(this.loc.uFogColor, 0.06, 0.05, 0.05);
-        bindAndDraw(gl, this.loc, mz.walls, this.idMat, [1, 1, 1], { tex: wallTex, unlitTex: false, shininess: 18, spec: 0.10, ambient: 0.44 });
+        gl.uniform1f(this.loc.uFogDensity, 0.092);
+        gl.uniform3f(this.loc.uFogColor, 0.07, 0.05, 0.04);
+        bindAndDraw(gl, this.loc, mz.walls, this.idMat, [1, 1, 1], { tex: wallTex, unlitTex: false, shininess: 18, spec: 0.10, ambient: 0.54 });
         if (mz.posters) {
-          bindAndDraw(gl, this.loc, mz.posters, this.idMat, [1, 1, 1], { tex: texSet.poster, unlitTex: false, shininess: 38, spec: 0.28, ambient: 0.48 });
+          bindAndDraw(gl, this.loc, mz.posters, this.idMat, [1, 1, 1], { tex: texSet.poster, unlitTex: false, shininess: 38, spec: 0.28, ambient: 0.56 });
         }
-        bindAndDraw(gl, this.loc, mz.floor, this.idMat, [0.98, 0.96, 0.94], { tex: floorTex, unlitTex: false, shininess: 36, spec: 0.24, ambient: 0.44 });
-        bindAndDraw(gl, this.loc, mz.ceiling, this.idMat, [0.96, 0.98, 1.0], { tex: ceilTex, unlitTex: false, shininess: 12, spec: 0.08, ambient: 0.56 });
+        bindAndDraw(gl, this.loc, mz.floor, this.idMat, [1, 1, 1], { tex: floorTex, unlitTex: false, shininess: 32, spec: 0.20, ambient: 0.56 });
+        bindAndDraw(gl, this.loc, mz.ceiling, this.idMat, [1, 1, 1], { tex: ceilTex, unlitTex: false, shininess: 12, spec: 0.08, ambient: 0.64 });
       } else {
         gl.uniform1f(this.loc.uFogDensity, 0.0);
         bindAndDraw(gl, this.loc, mz.walls, this.idMat, [1, 1, 1], { tex: wallTex, unlitTex: true });
         if (mz.posters) {
           bindAndDraw(gl, this.loc, mz.posters, this.idMat, [1, 1, 1], { tex: texSet.poster, unlitTex: true });
         }
-        bindAndDraw(gl, this.loc, mz.floor, this.idMat, [0.96, 0.96, 0.96], { tex: floorTex, unlitTex: true });
-        bindAndDraw(gl, this.loc, mz.ceiling, this.idMat, [0.94, 0.94, 0.96], { tex: ceilTex, unlitTex: true });
+        bindAndDraw(gl, this.loc, mz.floor, this.idMat, [1, 1, 1], { tex: floorTex, unlitTex: true });
+        bindAndDraw(gl, this.loc, mz.ceiling, this.idMat, [1, 1, 1], { tex: ceilTex, unlitTex: true });
       }
 
       const billYaw = -ang - Math.PI * 0.5;
@@ -3162,7 +3183,8 @@
     }
 
     // 18. Official Mac OS X 10.2 Jaguar Flurry (Calum Robinson BSD Particle Physics):
-    // Central wandering star + 5 orbiting chromatic sparks + ~650 velocity-stretched additive smoke quads!
+    // All 5 chromatic smoke streams erupt from ONE shared incandescent white-hot central star core
+    // and whip outward into wide velvety blue/cyan/magenta/emerald/orange plumes across pure black!
     renderFlurry(t, pal, isHD, density) {
       const gl = this.gl;
       const aspect = this.aspect || 1.333;
@@ -3173,24 +3195,26 @@
       gl.uniformMatrix4fv(this.loc.uView, false, m4.lookAtInto(this.viewMat, eye, target, up));
       gl.uniform3fv(this.loc.uCamPos, eye);
 
-      // Analytical Calum Robinson Star + 5-Spark wide translucent ribbon vortices
-      const ft = t * 1.45;
-      const aspectScale = Math.min(1.85, aspect * 1.05);
+      const ft = t * 1.55;
+      const aspectScale = Math.min(1.65, aspect * 0.95);
+      // Shared wandering central star where all 5 smoke streams converge & burn incandescent white
       const starAt = (tau) => {
-        const rot = tau * 0.34;
-        const x = (Math.sin(rot * 1.13) * 0.92 + Math.cos(rot * 0.67) * 0.56) * aspectScale;
-        const y = Math.cos(rot * 0.97) * 0.72 + Math.sin(rot * 1.61) * 0.34;
-        const z = Math.sin(rot * 0.79) * 0.60;
+        const rot = tau * 0.30;
+        const x = (Math.sin(rot * 1.07) * 0.56 + Math.cos(rot * 0.61) * 0.34) * aspectScale;
+        const y = Math.cos(rot * 0.89) * 0.42 + Math.sin(rot * 1.43) * 0.22;
+        const z = Math.sin(rot * 0.71) * 0.38;
         return [x, y, z];
       };
-      const sparkAt = (s, tau) => {
-        const st = starAt(tau);
-        const f1 = 1.0 + s * 0.27, f2 = 0.76 + s * 0.21, ph = s * 1.256637;
-        const rad = 1.28 + 0.52 * Math.sin(tau * 0.58 + ph * 1.3);
-        const ox = Math.cos(tau * f1 + ph) * rad * 1.32;
-        const oy = Math.sin(tau * f2 - ph * 0.8) * rad * 0.86;
-        const oz = Math.sin(tau * (f1 * 0.618) + ph) * 0.72;
-        return [st[0] * 0.55 + ox, st[1] * 0.55 + oy, st[2] + oz];
+      // Each stream's harmonic outward jet direction (whipping cleanly out of the shared core)
+      const jetDir = (s, tau) => {
+        const ph = s * 1.256637; // 2*pi/5
+        const a1 = tau * (0.72 + s * 0.13) + ph;
+        const a2 = tau * (0.53 - s * 0.09) + ph * 1.7;
+        const r = 1.0 + 0.34 * Math.sin(tau * 0.65 + ph * 2.1);
+        const dx = Math.cos(a1) * Math.cos(a2 * 0.42) * r * aspectScale * 1.38;
+        const dy = Math.sin(a1) * r * 1.08 + Math.sin(a2) * 0.28;
+        const dz = Math.sin(a2) * 0.65;
+        return [dx, dy, dz];
       };
       const hsv = (h, sat, v) => {
         const hh = (((h % 1) + 1) % 1) * 6;
@@ -3205,44 +3229,52 @@
       };
 
       const numStreams = 5;
-      const perStream = density === "low" ? 110 : density === "high" ? 200 : 160;
-      const trailSpan = 3.85;
+      const perStream = density === "low" ? 140 : density === "high" ? 230 : 185;
+      const trailSpan = 3.25;
       const pos = this._dynPosArr, norm = this._dynNormArr, uv = this._dynUVArr, col = this._dynColArr, idx = this._dynIdxArr;
       let vp = 0, up2 = 0, ip = 0, vc = 0;
 
+      // Palette hues anchored around classic Jaguar Flurry (cobalt blue, cyan, violet-magenta, emerald, warm orange-gold)
+      const streamHues = [0.60, 0.51, 0.78, 0.38, 0.08];
+
       for (let s = 0; s < numStreams; s++) {
-        const hueBase = ft * 0.048 + s * 0.16;
+        const hueBase = ft * 0.036 + streamHues[s];
+        const spinDir = s % 2 === 0 ? 1 : -1;
         for (let k = 0; k < perStream; k++) {
           const age = (k + 0.5) / perStream;
           const tauEmit = ft - age * trailSpan;
-          const sp0 = sparkAt(s, tauEmit);
-          const sp1 = sparkAt(s, tauEmit - 0.045);
-          const stNow = starAt(ft - age * 0.65);
+          const origin = starAt(tauEmit);
+          const d0 = jetDir(s, tauEmit);
+          const d1 = jetDir(s, tauEmit - 0.05);
 
-          // Tangential drift + gentle inverse-square swirl around star (keeps wide lacy ribbons!)
-          let vx = (sp0[0] - sp1[0]) * 14.0;
-          let vy = (sp0[1] - sp1[1]) * 14.0;
-          let vz = (sp0[2] - sp1[2]) * 10.0;
-          const swirlAng = age * 2.1 * (s % 2 === 0 ? 1 : -1) + s * 0.65;
-          const cs = Math.cos(swirlAng), sn = Math.sin(swirlAng);
-          const sxv = vx * cs - vy * sn;
-          const syv = vx * sn + vy * cs;
-          const grav = age * age * 0.24;
-          const px = sp0[0] + sxv * age * 0.22 + (stNow[0] - sp0[0]) * grav;
-          const py = sp0[1] + syv * age * 0.22 + (stNow[1] - sp0[1]) * grav;
-          const pz = sp0[2] + vz * age * 0.14 + (stNow[2] - sp0[2]) * grav;
+          // Dragged ballistic arc + Calum Robinson vortex curl curving smoothly outward from the white-hot star!
+          const reach = (1.0 - Math.exp(-age * 2.45)) * 1.48;
+          const curl = age * age * 1.55 * spinDir + Math.sin(age * 4.5 + s * 1.3) * 0.28;
+          const cs = Math.cos(curl), sn = Math.sin(curl);
+          const rx = d0[0] * cs - d0[1] * sn;
+          const ry = d0[0] * sn + d0[1] * cs;
+          const px = origin[0] + rx * reach;
+          const py = origin[1] + ry * reach;
+          const pz = origin[2] + d0[2] * reach * 0.7;
 
-          // Filament orientation along ribbon direction
+          // Tangent along plume motion for sleek feathery streak alignment
+          const vx = (d0[0] - d1[0]) * 12.0 + rx * 2.4;
+          const vy = (d0[1] - d1[1]) * 12.0 + ry * 2.4;
           const tLen = Math.hypot(vx, vy) || 1;
           const tx = vx / tLen, ty = vy / tLen;
           const nx = -ty, ny = tx;
 
-          const baseRad = (isHD ? 0.095 : 0.115) * (0.55 + age * 1.65);
-          const stretch = baseRad * (2.4 + Math.min(2.6, tLen * 0.42));
-          const width = baseRad * 0.92;
-          const env = Math.pow(1.0 - age, 0.85) * Math.min(1.0, age * 9.0);
-          const intensity = env * (isHD ? 0.13 : 0.17);
-          const rgb = hsv(hueBase - age * 0.34, 0.92, 1.0);
+          // Wide billowing feathered smoke puffs: tight hot core near age=0, broad silky plumes mid-to-tail!
+          const baseRad = (isHD ? 0.145 : 0.165) * (0.44 + age * 2.05);
+          const stretch = baseRad * (1.85 + Math.min(1.8, tLen * 0.24));
+          const width = baseRad * (1.08 + age * 0.55);
+
+          // Additive convergence at age < 0.18 creates authentic scorching incandescent white heart
+          const coreHot = Math.exp(-age * 11.5);
+          const fadeTail = Math.pow(1.0 - age, 1.08);
+          const intensity = fadeTail * (isHD ? 0.165 : 0.195) + coreHot * 0.18;
+          const sat = Math.max(0.08, 0.94 * (1.0 - coreHot * 0.78));
+          const rgb = hsv(hueBase - age * 0.18, sat, 1.0);
           const cr = rgb[0] * intensity, cg = rgb[1] * intensity, cb = rgb[2] * intensity;
 
           const c0x = px - tx * stretch - nx * width, c0y = py - ty * stretch - ny * width;

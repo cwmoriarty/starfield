@@ -435,73 +435,56 @@
     ctx.stroke();
   }
 
-  // 4. Plus! 95: Mystery (Authentic Haunted Moonlit Victorian Mansion on a Hill, flying bats, toggling windows, dead tree & owl!)
+  // 4. Plus! 95: Mystery (Authentic Haunted Victorian Mansard Mansion on pure black night sky, glowing yellow windows, crooked bare trees & half-moon!)
   function drawMystery(ctx, w, h, t, pk) {
     const px = Math.max(1, Math.round(Math.min(w, h) / 240));
     const flash = (t % 11.5) < 0.14 || ((t % 11.5) > 0.22 && (t % 11.5) < 0.30);
     if (flash) {
       fillSteppedBands(ctx, w, h, [110, 125, 175], [75, 88, 138], [32, 38, 68], pk, 10);
     } else {
-      fillSteppedBands(ctx, w, h, [10, 8, 28], [26, 18, 56], [44, 30, 74], pk, 14);
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, w, h);
     }
 
-    // Twinkling integer stars
-    const sr = rng(0x19953157);
-    for (let i = 0; i < 48; i++) {
-      const sx = Math.round(sr() * w), sy = Math.round(sr() * h * 0.54);
-      if (Math.sin(t * (1.5 + (i % 4) * 0.5) + i) < -0.3) continue;
-      ctx.fillStyle = rgba(pk, 228, 224, 255, 1);
-      ctx.fillRect(sx, sy, px, px);
-    }
-
-    // Large pixel-cratered Full Moon + drifting pixel night clouds
-    const mx = Math.round(w * 0.76), my = Math.round(h * 0.24), mr = Math.max(12, Math.round(Math.min(w, h) * 0.125));
+    // Pale crescent / half-moon near top-right
+    const mx = Math.round(w * 0.72), my = Math.round(h * 0.21), mr = Math.max(12, Math.round(Math.min(w, h) * 0.105));
     for (let dy = -mr; dy <= mr; dy += px) {
       const span = Math.round(Math.sqrt(Math.max(0, mr * mr - dy * dy)));
-      ctx.fillStyle = rgba(pk, 248, 238, 186, 1);
+      ctx.fillStyle = rgba(pk, 236, 232, 198, 1);
       ctx.fillRect(mx - span, my + dy, span * 2, px);
     }
-    ctx.fillStyle = rgba(pk, 212, 196, 138, 1);
-    ctx.fillRect(mx - Math.round(mr * 0.42), my - Math.round(mr * 0.28), px * 5, px * 4);
-    ctx.fillRect(mx + Math.round(mr * 0.15), my + Math.round(mr * 0.18), px * 6, px * 4);
-    ctx.fillRect(mx - Math.round(mr * 0.12), my + Math.round(mr * 0.44), px * 4, px * 3);
-
-    // Drifting pixel cloud wisps passing across moon
-    for (let c = 0; c < 3; c++) {
-      const cx0 = Math.round((((t * (0.032 + c * 0.012) + c * 0.37) % 1.4) - 0.2) * w);
-      const cy0 = Math.round(h * (0.17 + c * 0.065));
-      const cw = Math.round(w * (0.11 + (c % 2) * 0.04));
-      ctx.fillStyle = rgba(pk, 36, 28, 68, 1);
-      ctx.fillRect(cx0 - cw, cy0, cw * 2, px * 3);
-      ctx.fillRect(cx0 - Math.round(cw * 0.65), cy0 - px * 2, Math.round(cw * 1.3), px * 2);
+    // Crescent cutout shadow
+    ctx.fillStyle = flash ? rgba(pk, 92, 106, 156, 1) : "#000000";
+    for (let dy = -mr; dy <= mr; dy += px) {
+      const span = Math.round(Math.sqrt(Math.max(0, mr * mr - dy * dy)));
+      ctx.fillRect(mx + Math.round(mr * 0.34) - span, my + dy - px, span * 2, px);
     }
 
     // Hilltop silhouette + wrought-iron cemetery fence
-    const hillY = Math.round(h * 0.78);
-    ctx.fillStyle = rgba(pk, 8, 7, 16, 1);
+    const hillY = Math.round(h * 0.80);
+    ctx.fillStyle = rgba(pk, 18, 16, 24, 1);
     for (let x = 0; x < w; x += px * 4) {
-      const u = (x - w * 0.46) / (w * 0.55);
-      const arch = Math.max(0, 1 - u * u) * h * 0.11;
+      const u = (x - w * 0.50) / (w * 0.52);
+      const arch = Math.max(0, 1 - u * u) * h * 0.09;
       ctx.fillRect(x, Math.round(hillY - arch), px * 4 + 1, h);
     }
-    // Wrought-iron fence pickets along foreground
-    const fenceY = Math.round(h * 0.87);
-    ctx.fillStyle = "#040309";
+    const fenceY = Math.round(h * 0.88);
+    ctx.fillStyle = "#08070e";
     ctx.fillRect(0, fenceY + px * 3, w, px * 2);
     for (let fx = px * 4; fx < w; fx += px * 8) {
       ctx.fillRect(fx, fenceY, px * 2, h - fenceY);
       ctx.fillRect(fx - px, fenceY + px, px * 4, px);
     }
 
-    // Haunted Victorian Mansion with Left Wing, Central Mansard Clock Tower, Right Gable & Chimneys
-    const bx = Math.round(w * 0.44), base = Math.round(hillY - h * 0.09);
+    // Centered Haunted Victorian Mansard Mansion with warm dark slate facade & bright yellow toggling windows
+    const bx = Math.round(w * 0.50), base = Math.round(hillY - h * 0.06);
     const mw = Math.round(w * 0.36), mh = Math.round(h * 0.32);
-    ctx.fillStyle = rgba(pk, 14, 12, 26, 1);
-    // Main body + central tower
+    ctx.fillStyle = rgba(pk, 38, 34, 46, 1);
     ctx.fillRect(bx - (mw >> 1), base - mh, mw, mh + px * 6);
     const tw = Math.round(mw * 0.30), th = Math.round(mh * 1.38);
     ctx.fillRect(bx - (tw >> 1), base - th, tw, th);
     // Stepped mansard & peaked Victorian roofs + chimneys
+    ctx.fillStyle = rgba(pk, 22, 20, 30, 1);
     for (let s = 0; s < 10; s++) {
       const f = s / 10;
       const rw = Math.round(mw * (1.08 - f * 0.34));
@@ -512,45 +495,47 @@
     ctx.fillRect(bx - (mw >> 1) + px * 4, base - mh - px * 26, px * 5, px * 16);
     ctx.fillRect(bx + (mw >> 1) - px * 9, base - mh - px * 24, px * 5, px * 14);
 
-    // Toggling haunted mansion windows + glowing tower clock face
+    // Toggling bright yellow square haunted windows
     const winCoords = [
-      [-0.36, 0.72], [-0.20, 0.72], [0.20, 0.72], [0.36, 0.72],
-      [-0.36, 0.36], [-0.20, 0.36], [0.0, 0.42], [0.20, 0.36], [0.36, 0.36],
+      [-0.36, 0.74], [-0.19, 0.74], [0.19, 0.74], [0.36, 0.74],
+      [-0.36, 0.38], [-0.19, 0.38], [0.0, 0.44], [0.19, 0.38], [0.36, 0.38],
       [0.0, 1.08]
     ];
-    const ww = Math.max(px * 4, Math.round(mw * 0.075)), wh = Math.max(px * 6, Math.round(mh * 0.19));
+    const ww = Math.max(px * 4, Math.round(mw * 0.082)), wh = Math.max(px * 6, Math.round(mh * 0.20));
     for (let i = 0; i < winCoords.length; i++) {
       const slot = Math.floor(t * 0.45 + i * 1.7);
-      const lit = ((slot * 13 + i * 7) % 5) < 2;
+      const lit = ((slot * 13 + i * 7) % 5) < 3;
       const wx = Math.round(bx + winCoords[i][0] * mw - (ww >> 1));
       const wy = Math.round(base - winCoords[i][1] * mh);
-      ctx.fillStyle = lit ? rgba(pk, 255, 206, 84, 1) : rgba(pk, 24, 22, 42, 1);
+      ctx.fillStyle = lit ? rgba(pk, 255, 224, 68, 1) : rgba(pk, 16, 14, 24, 1);
       ctx.fillRect(wx, wy, ww, wh);
-      // Window muntin crossbars
-      ctx.fillStyle = rgba(pk, 14, 12, 26, 1);
+      ctx.fillStyle = rgba(pk, 22, 20, 30, 1);
       ctx.fillRect(wx + (ww >> 1), wy, px, wh);
       ctx.fillRect(wx, wy + (wh >> 1), ww, px);
     }
 
-    // Gnarled dead tree on left hill + blinking perched owl
-    const tx0 = Math.round(w * 0.16), ty0 = Math.round(hillY - h * 0.03);
-    ctx.fillStyle = "#06050d";
-    ctx.fillRect(tx0 - px * 3, ty0 - px * 42, px * 6, px * 46);
-    for (let b = 0; b < 8; b++) {
-      ctx.fillRect(tx0 - px * (3 + b * 2), ty0 - px * (26 + b * 2), px * 4, px * 2);
-      ctx.fillRect(tx0 + px * (2 + b * 2), ty0 - px * (30 + b * 2), px * 4, px * 2);
-    }
-    // Perched owl with blinking golden pixel eyes
-    const ox = tx0 + px * 12, oy = ty0 - px * 46;
-    ctx.fillStyle = rgba(pk, 28, 22, 38, 1);
-    ctx.fillRect(ox - px * 3, oy, px * 6, px * 8);
-    if ((t % 4.2) > 0.18) {
-      ctx.fillStyle = rgba(pk, 255, 214, 52, 1);
-      ctx.fillRect(ox - px * 2, oy + px * 2, px, px);
-      ctx.fillRect(ox + px, oy + px * 2, px, px);
+    // Crooked bare dead trees framing BOTH left & right sides (matching real Plus! 95 Mystery!)
+    for (const side of [-1, 1]) {
+      const tx0 = Math.round(w * (side < 0 ? 0.14 : 0.86)), ty0 = Math.round(hillY - h * 0.02);
+      ctx.fillStyle = rgba(pk, 32, 28, 36, 1);
+      ctx.fillRect(tx0 - px * 3, ty0 - px * 48, px * 6, px * 52);
+      for (let b = 0; b < 9; b++) {
+        ctx.fillRect(tx0 - px * (3 + b * 2), ty0 - px * (24 + b * 3), px * 4, px * 2);
+        ctx.fillRect(tx0 + px * (2 + b * 2), ty0 - px * (28 + b * 3), px * 4, px * 2);
+      }
+      if (side < 0) {
+        const ox = tx0 + px * 12, oy = ty0 - px * 52;
+        ctx.fillStyle = rgba(pk, 40, 34, 48, 1);
+        ctx.fillRect(ox - px * 3, oy, px * 6, px * 8);
+        if ((t % 4.2) > 0.18) {
+          ctx.fillStyle = rgba(pk, 255, 214, 52, 1);
+          ctx.fillRect(ox - px * 2, oy + px * 2, px, px);
+          ctx.fillRect(ox + px, oy + px * 2, px, px);
+        }
+      }
     }
 
-    // Multi-cel pixel-art bats flying across moonlit sky
+    // Multi-cel pixel-art bats flying across night sky
     const spr = getPlusSprites();
     const hw = window.StarfieldVintageHW;
     if (spr && hw) {
@@ -740,58 +725,76 @@
     ctx.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
   }
 
-  // 8. Plus! 95: Underwater (Stepped ocean depth bands, dithered coral reef seabed, pixel bubbles & tropical reef fish!)
+  // 8. Plus! 95: Underwater (Matched to real Plus! 95 capture: pure pitch-black sea, gliding spotted golden-brown stingrays, narrow white bubble columns & tropical fish!)
   function drawUnderwater(ctx, w, h, t, pk, dMul = 1) {
     const px = Math.max(1, Math.round(Math.min(w, h) / 240));
-    fillSteppedBands(ctx, w, h, [16, 118, 166], [8, 62, 112], [3, 24, 58], pk, 14);
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, w, h);
 
-    const floorY = Math.round(h * 0.86);
-    ctx.fillStyle = rgba(pk, 168, 138, 86, 1);
-    ctx.fillRect(0, floorY, w, h - floorY);
-    const cr = rng(0x19950D3A);
-    for (let i = 0; i < 55; i++) {
-      ctx.fillStyle = rgba(pk, i % 2 ? 204 : 128, i % 2 ? 172 : 102, i % 2 ? 112 : 62, 1);
-      ctx.fillRect(Math.round(cr() * w), floorY + Math.round(cr() * Math.max(2, h - floorY - px * 2)), px * 3, px * 2);
-    }
-
-    // Pixel-stepped Staghorn Coral & Swaying Sea Kelp
-    const coralCols = [[232, 76, 108], [245, 148, 56], [176, 84, 212]];
-    for (let c = 0; c < 5; c++) {
-      const cx0 = Math.round(w * (0.14 + c * 0.19));
-      const cc = coralCols[c % coralCols.length];
-      ctx.fillStyle = rgba(pk, cc[0], cc[1], cc[2], 1);
+    // Narrow rising columns of crisp white pixel bubbles (exact signature of Plus! 95 Underwater)
+    const spr = window.StarfieldThirdParty?.getADSprites?.() || window.StarfieldVintageHW?.adSprites;
+    const hw = window.StarfieldVintageHW;
+    const cols = [0.22, 0.48, 0.78];
+    for (let c = 0; c < cols.length; c++) {
+      const colX = Math.round(cols[c] * w);
       for (let b = 0; b < 7; b++) {
-        ctx.fillRect(cx0 - px * 2, floorY - (b + 1) * px * 3, px * 4, px * 3);
-        if (b > 1) {
-          ctx.fillRect(cx0 - px * (2 + b * 2), floorY - (b + 2) * px * 3, px * 3, px * 3);
-          ctx.fillRect(cx0 + px * (1 + b * 2), floorY - (b + 2) * px * 3, px * 3, px * 3);
+        const by = Math.round((1 - ((t * (0.16 + c * 0.025) + b / 7 + c * 0.17) % 1)) * h);
+        const bx = colX + Math.round(Math.sin(t * 3.2 + b * 1.7 + c) * px * 2);
+        if (spr && hw) {
+          hw.drawSprite(ctx, b % 3 === 0 ? spr.bubbleLg : spr.bubbleSm, bx, by, px, false);
+        } else {
+          ctx.fillStyle = rgba(pk, 220, 240, 255, 1);
+          ctx.fillRect(bx, by, px * 2, px * 2);
         }
       }
     }
-    for (let k = 0; k < 8; k++) {
-      const kx = Math.round(w * (0.06 + k * 0.125));
-      ctx.fillStyle = rgba(pk, k % 2 ? 24 : 42, k % 2 ? 142 : 178, 86, 1);
-      for (let s = 0; s < 10; s++) {
-        const sw = Math.round(Math.sin(t * 2.0 + k + s * 0.45) * 2.5) * px;
-        ctx.fillRect(kx + sw, floorY - (s + 1) * px * 4, px * 3, px * 4);
+
+    // Gliding spotted golden-brown manta / stingrays flapping smoothly across pure black
+    const nRays = Math.max(2, Math.round(3 * dMul));
+    for (let i = 0; i < nRays; i++) {
+      const dir = i % 2 === 0 ? 1 : -1;
+      const spd = 0.065 + i * 0.014;
+      const prog = ((t * spd + i * 0.34) % 1.36) - 0.18;
+      const rx = Math.round((dir === 1 ? prog : 1 - prog) * w);
+      const ry = Math.round(h * (0.24 + i * 0.23) + Math.sin(t * 1.5 + i * 2.1) * h * 0.04);
+      const flap = Math.sin(t * 4.2 + i * 2.4);
+      const wingSpan = px * 17;
+      // Long whip tail trailing behind
+      ctx.fillStyle = rgba(pk, 138, 108, 62, 1);
+      for (let ts = 1; ts <= 14; ts++) {
+        const tx = rx - dir * (px * 10 + ts * px * 2);
+        const ty = ry + Math.round(Math.sin(t * 5.0 + ts * 0.45 + i) * px * 1.6);
+        ctx.fillRect(tx, ty, px * 2, px);
       }
+      // Flapping diamond body with golden-tan spotted dorsal skin
+      for (let dx = -12; dx <= 12; dx++) {
+        const frac = 1 - Math.abs(dx) / 13;
+        const halfH = Math.max(1, Math.round(frac * (9 + flap * 4))) * px;
+        const x0 = rx + dir * dx * px * 1.3;
+        const yOff = Math.round(flap * (1 - frac) * px * 5);
+        ctx.fillStyle = Math.abs(dx) < 5 ? rgba(pk, 198, 156, 86, 1) : rgba(pk, 162, 122, 64, 1);
+        ctx.fillRect(Math.round(x0), ry + yOff - halfH, px * 2, halfH * 2);
+        // Lighter golden spots across the ray's wings
+        if ((Math.abs(dx) % 3 === 1) && halfH > px * 3) {
+          ctx.fillStyle = rgba(pk, 236, 206, 138, 1);
+          ctx.fillRect(Math.round(x0), ry + yOff - (halfH >> 1), px, px);
+          ctx.fillRect(Math.round(x0), ry + yOff + (halfH >> 2), px, px);
+        }
+      }
+      // Pale belly edge highlight
+      ctx.fillStyle = rgba(pk, 238, 224, 182, 1);
+      ctx.fillRect(rx - wingSpan * 0.35, ry + px * 2, Math.round(wingSpan * 0.7), px);
     }
 
-    const spr = window.StarfieldThirdParty?.getADSprites?.() || window.StarfieldVintageHW?.adSprites;
-    const hw = window.StarfieldVintageHW;
+    // Occasional brightly lit tropical fish sprites gliding through the dark reef
     if (spr && hw) {
-      for (let i = 0; i < 16; i++) {
-        const bx = Math.round(((i * 73) % 92 + 4) * 0.01 * w + Math.sin(t * 2.0 + i) * 4 * px);
-        const by = Math.round((1 - ((t * (0.14 + (i % 5) * 0.03) + i * 0.13) % 1)) * floorY);
-        hw.drawSprite(ctx, i % 3 === 0 ? spr.bubbleLg : spr.bubbleSm, bx, by, px, false);
-      }
-      const nFish = Math.max(6, Math.round(9 * dMul));
+      const nFish = Math.max(3, Math.round(5 * dMul));
       for (let i = 0; i < nFish; i++) {
         const dir = ((i * 3) & 2) ? 1 : -1;
-        const spd = 0.06 + (i % 4) * 0.018;
-        const prog = ((t * spd + i * 0.21) % 1.3) - 0.15;
+        const spd = 0.055 + (i % 4) * 0.016;
+        const prog = ((t * spd + i * 0.23) % 1.3) - 0.15;
         const fx = Math.round((dir === 1 ? prog : 1 - prog) * w);
-        const fy = Math.round(h * (0.14 + ((i * 29) % 58) * 0.01 + Math.sin(t * 1.7 + i) * 0.02));
+        const fy = Math.round(h * (0.16 + ((i * 31) % 62) * 0.01 + Math.sin(t * 1.6 + i) * 0.02));
         hw.drawSprite(ctx, spr.fish[i % 4][Math.floor(t * 7.5 + i) & 1], fx, fy, px, dir === -1);
       }
     }

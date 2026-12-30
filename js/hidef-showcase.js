@@ -1503,11 +1503,11 @@
 
     ctx.fillStyle = "#1c2028";
     ctx.beginPath(); ctx.roundRect(bx + bw * 0.06, by + bh * 0.82, bw * 0.88, bh * 0.16, sz * 0.06); ctx.fill();
-    ctx.fillStyle = "#10141c";
-    ctx.beginPath(); ctx.roundRect(bx - bw * 0.08, by + bh * 0.44, bw * 0.16, bh * 0.12, sz * 0.05); ctx.fill();
-    // Chrome toaster plunger knob highlight
-    ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
-    ctx.fillRect(bx - bw * 0.06, by + bh * 0.46, bw * 0.11, Math.max(1, bh * 0.025));
+    // Classic After Dark red-brown slide lever knob on front-left corner
+    ctx.fillStyle = "#9e2a1c";
+    ctx.beginPath(); ctx.roundRect(bx - bw * 0.09, by + bh * 0.44, bw * 0.17, bh * 0.13, sz * 0.05); ctx.fill();
+    ctx.fillStyle = "rgba(255, 210, 185, 0.55)";
+    ctx.fillRect(bx - bw * 0.07, by + bh * 0.46, bw * 0.11, Math.max(1, bh * 0.025));
 
     ctx.fillStyle = "rgba(10, 18, 34, 0.28)";
     ctx.beginPath(); ctx.ellipse(sz * 0.12, sz * 0.06, sz * 0.26, sz * 0.12, -0.2, 0, Math.PI * 2); ctx.fill();
@@ -1560,31 +1560,24 @@
     const u = Math.min(w, h);
     const dMul = density === "low" ? 0.65 : density === "high" ? 1.25 : 1.0;
 
+    // Authentic After Dark pitch-black studio void so mirror chrome & pure white angel wings pop cleanly
     const sky = ctx.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, "#020511"); sky.addColorStop(0.6, "#060e24"); sky.addColorStop(1, "#0b1836");
+    sky.addColorStop(0, "#000000"); sky.addColorStop(0.7, "#010206"); sky.addColorStop(1, "#040812");
     ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
 
-    const r = rng(0xAF7E57A8);
-    for (let i = 0; i < 95; i++) {
-      const sx = r() * w, sy = r() * h;
-      const tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * 2.2 + i * 1.7));
-      ctx.fillStyle = `rgba(218, 234, 255, ${(tw * 0.78).toFixed(3)})`;
-      ctx.beginPath(); ctx.arc(sx, sy, 0.7 + (i % 3) * 0.45, 0, Math.PI * 2); ctx.fill();
-    }
-
-    const count = Math.max(7, Math.min(TOASTER_CAST.length, Math.round(TOASTER_CAST.length * dMul)));
+    const count = Math.max(6, Math.min(TOASTER_CAST.length, Math.round(TOASTER_CAST.length * dMul * 0.82)));
     for (let i = 0; i < count; i++) {
       const item = TOASTER_CAST[i];
       const prog = ((t * item.speed + item.x0) % 1.32) - 0.16;
       const px = (1 - prog) * w;
       const py = (((item.y0 + prog * 0.68) % 1.26) - 0.13) * h;
-      const sz = u * (0.062 + item.z * 0.064);
+      const sz = u * (0.068 + item.z * 0.068);
       const bob = Math.sin(t * item.flapFreq + item.flapPhase) * sz * 0.08;
 
       ctx.save();
       ctx.translate(px, py + bob);
       if (item.isToast) {
-        ctx.rotate(Math.sin(t * 1.8 + item.flapPhase) * 0.16);
+        ctx.rotate(Math.sin(t * 1.8 + item.flapPhase) * 0.14 - 0.18);
         drawHiDefToast(ctx, sz, item.toastDarkness);
       } else {
         drawHiDefToaster(ctx, sz, Math.sin(t * item.flapFreq + item.flapPhase));
