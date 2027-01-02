@@ -216,6 +216,13 @@
   const optUseTime = document.getElementById("opt-usetime");
   const optAudio = document.getElementById("opt-audio");
   const optFeatured = document.getElementById("opt-featured");
+  const optFavoritesOnly = document.getElementById("opt-favorites-only");
+  const optFavoritesCount = document.getElementById("opt-favorites-count");
+  const btnFav = document.getElementById("btn-fav");
+  const optPhotosInput = document.getElementById("opt-photos-input");
+  const btnPhotosAdd = document.getElementById("btn-photos-add");
+  const btnPhotosClear = document.getElementById("btn-photos-clear");
+  const optPhotosCount = document.getElementById("opt-photos-count");
   const saverOptsGroup = document.getElementById("saver-opts-group");
   const saverOptsLegend = document.getElementById("saver-opts-legend");
   const saverOptRows = Array.from(document.querySelectorAll("[data-saver-opt]"));
@@ -292,6 +299,8 @@
     useTime: false,
     ambientAudio: false,
     featuredOnly: false,
+    favoritesOnly: false,
+    favorites: [],
     customText: "",
     mazeTheme: "auto",
     mazeOverlay: false,
@@ -361,6 +370,8 @@
     s.waitMin = Math.max(1, Math.min(99, parseInt(s.waitMin, 10) || 15));
     s.ambientAudio = false; // Always start muted until user explicitly enables sound
     s.featuredOnly = Boolean(s.featuredOnly);
+    s.favoritesOnly = Boolean(s.favoritesOnly);
+    s.favorites = Array.isArray(s.favorites) ? s.favorites.filter((id) => MODE_IDS.has(id)) : [];
     s.customText = typeof s.customText === "string" ? s.customText.slice(0, 24) : "";
     if (!["auto", "brick", "marble", "psych", "stone"].includes(s.mazeTheme)) s.mazeTheme = "auto";
     s.mazeOverlay = Boolean(s.mazeOverlay);
@@ -908,18 +919,87 @@
   }
 
   function activeOrderedIds() {
+    if (draft.favoritesOnly && draft.favorites.length > 0) {
+      const favSet = new Set(draft.favorites);
+      const favs = ORDERED_MODE_IDS.filter((id) => favSet.has(id));
+      if (favs.length) return favs;
+    }
     if (!draft.featuredOnly) return ORDERED_MODE_IDS;
     const filtered = ORDERED_MODE_IDS.filter((id) => FEATURED_IDS.has(id));
     return filtered.length ? filtered : ORDERED_MODE_IDS;
   }
 
+  function toggleFavoriteMode(modeId = draft.mode) {
+    const set = new Set(draft.favorites);
+    if (set.has(modeId)) set.delete(modeId);
+    else set.add(modeId);
+    draft.favorites = Array.from(set);
+    applied.favorites = [...draft.favorites];
+    if (draft.favorites.length === 0 && draft.favoritesOnly) {
+      draft.favoritesOnly = false;
+      applied.favoritesOnly = false;
+    }
+    saveSettings(applied);
+    syncControls();
+  }
+
+  let customPhotoUrls = [];
+  window.__starfieldCustomPhotos = [];
+
+  function syncCustomPhotosUI() {
+    const count = window.__starfieldCustomPhotos.length;
+    if (optPhotosCount) optPhotosCount.textContent = count > 0 ? `${count} photo${count === 1 ? "" : "s"}` : "Built-in";
+    if (btnPhotosClear) btnPhotosClear.hidden = count === 0;
+  }
+
+  function loadCustomPhotoFiles(fileList) {
+    const files = Array.from(fileList || []).filter((f) => f && f.type && f.type.startsWith("image/")).slice(0, 24);
+    if (!files.length) return;
+    for (const u of customPhotoUrls) { try { URL.revokeObjectURL(u); } catch {} }
+    customPhotoUrls = [];
+    const loaded = [];
+    let pending = files.length;
+    for (const file of files) {
+      const url = URL.createObjectURL(file);
+      customPhotoUrls.push(url);
+      const img = new Image();
+      img.onload = () => {
+        loaded.push(img);
+        pending--;
+        if (pending <= 0) {
+          window.__starfieldCustomPhotos = loaded;
+          syncCustomPhotosUI();
+        }
+      };
+      img.onerror = () => {
+        pending--;
+        if (pending <= 0) {
+          window.__starfieldCustomPhotos = loaded;
+          syncCustomPhotosUI();
+        }
+      };
+      img.src = url;
+    }
+  }
+
+  function clearCustomPhotos() {
+    for (const u of customPhotoUrls) { try { URL.revokeObjectURL(u); } catch {} }
+    customPhotoUrls = [];
+    window.__starfieldCustomPhotos = [];
+    if (optPhotosInput) optPhotosInput.value = "";
+    syncCustomPhotosUI();
+  }
+
   function applyFeaturedFilter() {
-    const onlyFeat = Boolean(draft.featuredOnly);
+    const useFav = Boolean(draft.favoritesOnly && draft.favorites.length > 0);
+    const favSet = useFav ? new Set(draft.favorites) : null;
+    const onlyFeat = !useFav && Boolean(draft.featuredOnly);
+    const isHidden = (id) => (useFav ? !favSet.has(id) : (onlyFeat && !FEATURED_IDS.has(id)));
     if (optEffect) {
       for (const grp of optEffect.querySelectorAll("optgroup")) {
         let vis = 0;
         for (const opt of grp.querySelectorAll("option")) {
-          const hide = onlyFeat && !FEATURED_IDS.has(opt.value);
+          const hide = isHidden(opt.value);
           opt.hidden = hide;
           if (!hide) vis++;
         }
@@ -929,15 +1009,16 @@
     for (const [fIdx, rows] of folderRowsMap.entries()) {
       let vis = 0;
       for (const row of rows) {
-        const hide = onlyFeat && !FEATURED_IDS.has(row.dataset.mode);
+        const hide = isHidden(row.dataset.mode);
         row.hidden = hide;
         if (!hide) vis++;
       }
       const hdr = folderHeaders.get(fIdx);
       if (hdr) hdr.hidden = vis === 0;
     }
-    if (onlyFeat && !FEATURED_IDS.has(draft.mode)) {
-      draft.mode = "pipes3d";
+    if (isHidden(draft.mode)) {
+      const pool = activeOrderedIds();
+      draft.mode = pool[0] || "pipes3d";
     }
   }
 
@@ -971,6 +1052,7 @@
       draft.useTime !== applied.useTime ||
       draft.ambientAudio !== applied.ambientAudio ||
       draft.featuredOnly !== applied.featuredOnly ||
+      draft.favoritesOnly !== applied.favoritesOnly ||
       draft.customText !== applied.customText ||
       draft.mazeTheme !== applied.mazeTheme ||
       draft.mazeOverlay !== applied.mazeOverlay ||
@@ -1005,7 +1087,8 @@
     if (!saverOptsGroup) return;
     let visibleCount = 0;
     for (const row of saverOptRows) {
-      const match = row.dataset.saverOpt === draft.mode;
+      const targets = (row.dataset.saverOpt || "").split(",");
+      const match = targets.includes(draft.mode);
       row.hidden = !match;
       if (match) visibleCount++;
     }
@@ -1013,6 +1096,7 @@
     if (saverOptsLegend && visibleCount > 0) {
       saverOptsLegend.textContent = MODE_META[draft.mode]?.[1] || "Saver";
     }
+    syncCustomPhotosUI();
   }
 
   function syncControls(scrollList = false) {
@@ -1036,6 +1120,18 @@
     optUseTime.checked = draft.useTime;
     if (optAudio) optAudio.checked = Boolean(draft.ambientAudio);
     if (optFeatured) optFeatured.checked = Boolean(draft.featuredOnly);
+    if (optFavoritesOnly) {
+      optFavoritesOnly.checked = Boolean(draft.favoritesOnly);
+      optFavoritesOnly.disabled = draft.favorites.length === 0;
+    }
+    if (optFavoritesCount) optFavoritesCount.textContent = String(draft.favorites.length);
+    if (btnFav) {
+      const isFav = draft.favorites.includes(draft.mode);
+      btnFav.textContent = isFav ? "\u2605" : "\u2606";
+      btnFav.classList.toggle("is-fav", isFav);
+      btnFav.setAttribute("aria-pressed", isFav ? "true" : "false");
+      btnFav.title = isFav ? "Remove favorite (F)" : "Favorite (F)";
+    }
     if (optMazeTheme) optMazeTheme.value = draft.mazeTheme;
     if (optMazeOverlay) optMazeOverlay.checked = Boolean(draft.mazeOverlay);
     if (optPipeJoint) optPipeJoint.value = draft.pipeJoint;
@@ -1716,6 +1812,12 @@
         resizeCanvases();
         return;
       }
+      // Live 'F' hotkey: toggles Favorite star on the active screensaver
+      if (e.key === "f" || e.key === "F") {
+        e.preventDefault();
+        toggleFavoriteMode(draft.mode);
+        return;
+      }
       if (!inPreview && e.key === "Enter" && (!active || active === document.body || active === saverListbox)) {
         e.preventDefault();
         enterPreview();
@@ -1965,6 +2067,7 @@
     draft.useTime = optUseTime.checked;
     if (optAudio) draft.ambientAudio = optAudio.checked;
     if (optFeatured) draft.featuredOnly = optFeatured.checked;
+    if (optFavoritesOnly) draft.favoritesOnly = optFavoritesOnly.checked && draft.favorites.length > 0;
     if (optMazeTheme) draft.mazeTheme = optMazeTheme.value;
     if (optMazeOverlay) draft.mazeOverlay = optMazeOverlay.checked;
     if (optPipeJoint) draft.pipeJoint = optPipeJoint.value;
@@ -1988,6 +2091,25 @@
   optUseTime.addEventListener("change", applySubDraftLive);
   if (optAudio) optAudio.addEventListener("change", applySubDraftLive);
   if (optFeatured) optFeatured.addEventListener("change", applySubDraftLive);
+  if (optFavoritesOnly) optFavoritesOnly.addEventListener("change", applySubDraftLive);
+  if (btnFav) btnFav.addEventListener("click", () => toggleFavoriteMode(draft.mode));
+  if (btnPhotosAdd && optPhotosInput) btnPhotosAdd.addEventListener("click", () => optPhotosInput.click());
+  if (optPhotosInput) optPhotosInput.addEventListener("change", () => loadCustomPhotoFiles(optPhotosInput.files));
+  if (btnPhotosClear) btnPhotosClear.addEventListener("click", clearCustomPhotos);
+  window.addEventListener("dragover", (e) => {
+    if (e.dataTransfer?.types?.includes("Files")) e.preventDefault();
+  });
+  window.addEventListener("drop", (e) => {
+    const files = e.dataTransfer?.files;
+    if (!files || !files.length) return;
+    const hasImg = Array.from(files).some((f) => f.type?.startsWith("image/"));
+    if (!hasImg) return;
+    e.preventDefault();
+    loadCustomPhotoFiles(files);
+    if (!["osx_beach", "osx_forest", "osx_cosmos", "osx_abstract"].includes(draft.mode)) {
+      selectMode("osx_beach", true);
+    }
+  });
   if (optMazeTheme) optMazeTheme.addEventListener("change", applySubDraftLive);
   if (optMazeOverlay) optMazeOverlay.addEventListener("change", applySubDraftLive);
   if (optPipeJoint) optPipeJoint.addEventListener("change", applySubDraftLive);

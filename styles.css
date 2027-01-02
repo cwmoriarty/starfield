@@ -439,9 +439,38 @@ canvas.pixelated {
 
 .saver-row {
   display: grid;
-  grid-template-columns: 1fr auto auto;
+  grid-template-columns: 1fr 24px auto auto;
   gap: 6px;
   align-items: center;
+}
+
+.win95-fav-btn {
+  min-width: 24px;
+  width: 24px;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.win95-fav-btn.is-fav {
+  color: #8a5a00;
+}
+
+.photo-btn-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.photo-btn-row .win95-btn {
+  min-width: 54px;
+  padding: 2px 6px;
+}
+
+.photo-count {
+  font-size: 11px;
+  color: #404040;
+  margin-left: 2px;
 }
 
 .wait-row {

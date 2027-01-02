@@ -86,6 +86,7 @@
               <div class="win95-select-wrap">
                 <select id="opt-effect" class="win95-select" aria-label="Screen Saver"></select>
               </div>
+              <button type="button" id="btn-fav" class="win95-btn win95-fav-btn" aria-label="Favorite" aria-pressed="false" title="Favorite (F)">&#9734;</button>
               <button type="button" id="btn-settings" class="win95-btn" data-action="settings">Settings...</button>
               <button type="button" id="btn-preview" class="win95-btn" data-action="preview">Preview</button>
             </div>
@@ -451,6 +452,10 @@
             <input type="checkbox" id="opt-featured">
             <span>Featured classics only (<span id="opt-featured-count">32</span>)</span>
           </label>
+          <label class="win95-check">
+            <input type="checkbox" id="opt-favorites-only">
+            <span>Favorites only (<span id="opt-favorites-count">0</span>)</span>
+          </label>
         </fieldset>
 
         <fieldset id="saver-opts-group" class="win95-group" hidden>
@@ -535,6 +540,15 @@
               </select>
             </div>
           </div>
+          <div class="sub-field" data-saver-opt="osx_beach,osx_forest,osx_cosmos,osx_abstract">
+            <label for="btn-photos-add">Photos:</label>
+            <div class="photo-btn-row">
+              <input type="file" id="opt-photos-input" accept="image/*" multiple hidden>
+              <button type="button" id="btn-photos-add" class="win95-btn">Add...</button>
+              <button type="button" id="btn-photos-clear" class="win95-btn" hidden>Clear</button>
+              <span id="opt-photos-count" class="photo-count">Built-in</span>
+            </div>
+          </div>
         </fieldset>
 
         <footer class="win95-footer">
@@ -559,7 +573,7 @@
           <div class="desk-glyph glyph-crt"></div>
           <div>
             <p class="about-name"><strong>Starfield Screen Saver Pack</strong></p>
-            <p class="about-meta">Version 2.3 (1982-2009 Edition)<br><span id="about-saver-count">192</span> savers / 6 vintage selector UIs</p>
+            <p class="about-meta">Version 2.4 (1982-2009 Edition)<br><span id="about-saver-count">176</span> savers / 6 vintage selector UIs</p>
             <p class="about-meta"><a href="https://starfieldtv.cwmoriarty.com/" rel="noopener">starfieldtv.cwmoriarty.com</a></p>
           </div>
         </div>

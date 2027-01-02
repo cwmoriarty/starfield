@@ -1940,7 +1940,7 @@
       }
     }
 
-    // Act 1 prop: Distant cargo steamer chugging across horizon with smoke puffs
+    // Act 1 prop: Distant cargo steamer chugging across horizon + beach SOS rock sign + soaring orange flare!
     if (actIdx === 1) {
       const shipX = w * (0.06 + actFrac * 0.88), shipY = horizon - u * 0.006;
       const sw = u * 0.095, sh = u * 0.024;
@@ -1952,9 +1952,28 @@
         ctx.fillStyle = `rgba(56, 60, 72, ${((1 - pp) * 0.45).toFixed(3)})`;
         ctx.beginPath(); ctx.arc(shipX - pp * u * 0.08, shipY - sh * 1.8 - pp * u * 0.05, u * (0.006 + pp * 0.015), 0, Math.PI * 2); ctx.fill();
       }
+      // Foreground beach stones spelling "S O S"
+      ctx.save();
+      ctx.font = `bold ${Math.max(8, Math.round(u * 0.022))}px monospace`;
+      ctx.fillStyle = "rgba(62, 54, 46, 0.86)";
+      ctx.textAlign = "center";
+      ctx.fillText("S O S", ix - irx * 0.06, iy + iry * 0.56);
+      ctx.restore();
+      // Rising red-orange rescue signal flare arc mid-act
+      if (actFrac > 0.22 && actFrac < 0.76) {
+        const fp = (actFrac - 0.22) / 0.54;
+        const flx = ix + irx * 0.05 + fp * u * 0.12;
+        const fly = iy - fp * u * 0.38 + fp * fp * u * 0.20;
+        const fg2 = ctx.createRadialGradient(flx, fly, 0.5, flx, fly, u * 0.048);
+        fg2.addColorStop(0, "rgba(255, 245, 210, 0.95)");
+        fg2.addColorStop(0.35, "rgba(255, 92, 34, 0.65)");
+        fg2.addColorStop(1, "rgba(255, 50, 12, 0)");
+        ctx.fillStyle = fg2;
+        ctx.beginPath(); ctx.arc(flx, fly, u * 0.048, 0, Math.PI * 2); ctx.fill();
+      }
     }
 
-    // Act 2 prop: Corked message-in-a-bottle bobbing in on the turquoise surf
+    // Act 2 prop: Corked message-in-a-bottle + turreted sandcastle + scuttling red crab!
     if (actIdx === 2) {
       const bProg = Math.min(1, actFrac * 1.25);
       const bx = ix - irx * (1.38 - bProg * 0.45);
@@ -1966,6 +1985,52 @@
       ctx.fillStyle = "#eee0b2"; ctx.fillRect(-u * 0.011, -u * 0.0035, u * 0.016, u * 0.007);
       ctx.fillStyle = "#8a562a"; ctx.fillRect(u * 0.019, -u * 0.004, u * 0.005, u * 0.008);
       ctx.restore();
+      // Sandcastle on sunlit sand
+      const scx = ix + irx * 0.04, scy = iy + iry * 0.30;
+      const castleH = Math.min(1, actFrac * 2.2) * u * 0.036;
+      ctx.fillStyle = "#d8b46e";
+      ctx.fillRect(scx - u * 0.028, scy - castleH * 0.65, u * 0.056, castleH * 0.65);
+      ctx.fillStyle = "#c8a25a";
+      ctx.fillRect(scx - u * 0.032, scy - castleH, u * 0.015, castleH);
+      ctx.fillRect(scx + u * 0.017, scy - castleH, u * 0.015, castleH);
+      ctx.fillRect(scx - u * 0.009, scy - castleH * 1.18, u * 0.018, castleH * 1.18);
+      ctx.fillStyle = "#7c5e32";
+      ctx.beginPath(); ctx.arc(scx, scy, u * 0.0065, Math.PI, 0); ctx.fill();
+      // Scuttling red crab
+      const crabX = ix - irx * 0.12 + Math.sin(t * 2.4) * irx * 0.38;
+      const crabY = iy + iry * 0.56 + Math.cos(t * 9.0) * u * 0.002;
+      ctx.fillStyle = "#d93424";
+      ctx.beginPath(); ctx.ellipse(crabX, crabY, u * 0.011, u * 0.0065, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#b82418"; ctx.lineWidth = Math.max(1.2, u * 0.0026);
+      ctx.beginPath();
+      ctx.moveTo(crabX - u * 0.009, crabY - u * 0.002); ctx.lineTo(crabX - u * 0.016, crabY - u * 0.010);
+      ctx.moveTo(crabX + u * 0.009, crabY - u * 0.002); ctx.lineTo(crabX + u * 0.016, crabY - u * 0.010);
+      ctx.stroke();
+    }
+
+    // Act 3 prop: Rope hammock between palm & shelter + falling coconut drop!
+    if (actIdx === 3) {
+      const hmX0 = pbx - u * 0.018, hmY0 = pby - u * 0.092;
+      const hmX1 = hx - u * 0.044, hmY1 = hy - u * 0.046;
+      const sag = u * 0.036 + Math.sin(t * 1.8) * u * 0.005;
+      ctx.strokeStyle = "#d8c494"; ctx.lineWidth = Math.max(2, u * 0.005);
+      ctx.beginPath();
+      ctx.moveTo(hmX0, hmY0);
+      ctx.quadraticCurveTo((hmX0 + hmX1) * 0.5, (hmY0 + hmY1) * 0.5 + sag, hmX1, hmY1);
+      ctx.stroke();
+      // Falling coconut drop between actFrac 0.62 and 0.84
+      if (actFrac > 0.62 && actFrac < 0.88) {
+        const cf = Math.min(1, (actFrac - 0.62) / 0.18);
+        const dropY = (pty + u * 0.020) + cf * cf * (pby - pty - u * 0.024);
+        const dropX = ptx + u * 0.012;
+        ctx.fillStyle = "#5c3416";
+        ctx.beginPath(); ctx.arc(dropX, dropY, u * 0.0095, 0, Math.PI * 2); ctx.fill();
+        if (cf >= 0.98) {
+          const puff = (actFrac - 0.80) / 0.08;
+          ctx.fillStyle = `rgba(242, 224, 178, ${Math.max(0, (1 - puff) * 0.55).toFixed(3)})`;
+          ctx.beginPath(); ctx.ellipse(dropX, pby, u * (0.012 + puff * 0.026), u * 0.007, 0, 0, Math.PI * 2); ctx.fill();
+        }
+      }
     }
 
     // Articulated shaded Johnny Castaway (positioned & posed by active island act!)
@@ -1992,16 +2057,47 @@
     ctx.fillStyle = "#e0b444"; ctx.beginPath(); ctx.arc(jx, jy - jh * 0.84, jh * 0.15, Math.PI, 0); ctx.fill();
     ctx.fillStyle = "#a86a2a"; ctx.beginPath(); ctx.arc(jx, jy - jh * 0.74, jh * 0.12, 0, Math.PI); ctx.fill();
 
-    // Act 0 prop: Bamboo fishing rod + line + bobbing red-and-white float!
+    // Act 0 prop: Bamboo fishing rod + line + bobbing float + reeling in leaping fish or soggy boot!
     if (actIdx === 0) {
-      const tipX = jx - jh * 1.42, tipY = jy - jh * 1.38 + Math.sin(t * 3.2) * jh * 0.08;
+      const reeling = actFrac > 0.56;
+      const reelP = reeling ? Math.min(1, (actFrac - 0.56) / 0.30) : 0;
+      const bend = reeling ? Math.sin(reelP * Math.PI) * jh * 0.28 : 0;
+      const tipX = jx - jh * (1.42 - reelP * 0.36), tipY = jy - jh * 1.38 + bend + Math.sin(t * 3.2) * jh * 0.08;
       ctx.strokeStyle = "#a87e36"; ctx.lineWidth = Math.max(1.5, jh * 0.036);
       ctx.beginPath(); ctx.moveTo(jx - jh * 0.30, jy - jh * 0.68); ctx.quadraticCurveTo(jx - jh * 0.92, jy - jh * 1.32, tipX, tipY); ctx.stroke();
-      const bobX = tipX - jh * 0.22, bobY = iy + iry * 0.58 + Math.sin(t * 4.8) * u * 0.008;
+      const waterY = iy + iry * 0.58;
+      const bobX = tipX - jh * (0.22 - reelP * 0.14);
+      const bobY = waterY - reelP * jh * 0.72 + Math.sin(t * (reeling ? 9.5 : 4.8)) * u * 0.008;
       ctx.strokeStyle = "rgba(235, 245, 255, 0.72)"; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.lineTo(bobX, bobY); ctx.stroke();
-      ctx.fillStyle = "#ec302a"; ctx.beginPath(); ctx.arc(bobX, bobY, u * 0.007, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#fafaf8"; ctx.beginPath(); ctx.arc(bobX, bobY + u * 0.003, u * 0.005, 0, Math.PI); ctx.fill();
+      if (!reeling) {
+        ctx.fillStyle = "#ec302a"; ctx.beginPath(); ctx.arc(bobX, bobY, u * 0.007, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fafaf8"; ctx.beginPath(); ctx.arc(bobX, bobY + u * 0.003, u * 0.005, 0, Math.PI); ctx.fill();
+      } else {
+        // Splash ring at water break
+        if (reelP < 0.45) {
+          ctx.strokeStyle = `rgba(236, 250, 255, ${((1 - reelP / 0.45) * 0.7).toFixed(3)})`;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.ellipse(bobX, waterY, u * (0.012 + reelP * 0.06), u * 0.007, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+        const caughtBoot = (Math.floor(t / 48.0) & 1) === 1;
+        if (caughtBoot) {
+          // Dripping soggy old brown leather boot!
+          ctx.fillStyle = "#5c3c22";
+          ctx.fillRect(bobX - u * 0.007, bobY, u * 0.013, u * 0.018);
+          ctx.fillRect(bobX - u * 0.007, bobY + u * 0.013, u * 0.022, u * 0.008);
+          ctx.fillStyle = "#3a2414";
+          ctx.fillRect(bobX - u * 0.007, bobY + u * 0.020, u * 0.022, u * 0.003);
+        } else {
+          // Shimmering silver island fish wiggling on the hook!
+          ctx.save(); ctx.translate(bobX, bobY + u * 0.012); ctx.rotate(Math.sin(t * 18.0) * 0.28);
+          ctx.fillStyle = "#88d4ee";
+          ctx.beginPath(); ctx.ellipse(0, 0, u * 0.008, u * 0.016, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#3e88aa";
+          ctx.beginPath(); ctx.moveTo(0, u * 0.014); ctx.lineTo(-u * 0.009, u * 0.025); ctx.lineTo(u * 0.009, u * 0.025); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        }
+      }
     } else if (actIdx === 3) {
       // Act 3 prop: Roasting stick over campfire!
       ctx.strokeStyle = "#784e26"; ctx.lineWidth = Math.max(1.4, jh * 0.032);
@@ -4779,7 +4875,50 @@
     return true;
   }
 
+  function drawCustomPhotoSlideshow(ctx, w, h, elapsed, palKey, photos) {
+    const count = photos.length;
+    if (!count) return false;
+    const holdSec = 7.0;
+    const fadeSec = 1.4;
+    const total = elapsed * 1.0;
+    const idxA = Math.floor(total / holdSec) % count;
+    const idxB = (idxA + 1) % count;
+    const localT = total % holdSec;
+    const fade = (count > 1 && localT > holdSec - fadeSec)
+      ? Math.max(0, Math.min(1, (localT - (holdSec - fadeSec)) / fadeSec))
+      : 0;
+
+    const drawSlide = (img, slideIdx, progress, alpha) => {
+      if (!img || !img.naturalWidth || !img.naturalHeight || alpha <= 0.001) return;
+      const dirX = (slideIdx % 2 === 0 ? 1 : -1);
+      const dirY = (slideIdx % 3 === 0 ? -1 : 1);
+      const zoom = 1.04 + progress * 0.10;
+      const panX = (progress - 0.5) * w * 0.055 * dirX;
+      const panY = (progress - 0.5) * h * 0.036 * dirY;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.imageSmoothingEnabled = true;
+      ctx.translate(w * 0.5 + panX, h * 0.5 + panY);
+      ctx.scale(zoom, zoom);
+      drawCoverPlate(ctx, img, -w * 0.5, -h * 0.5, w, h);
+      ctx.restore();
+    };
+
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, w, h);
+    drawSlide(photos[idxA], idxA, localT / holdSec, 1.0 - fade);
+    if (fade > 0.001) {
+      drawSlide(photos[idxB], idxB, (localT - (holdSec - fadeSec)) / holdSec, fade);
+    }
+    applyPaletteOverlay(ctx, w, h, palKey);
+    return true;
+  }
+
   function draw(mode, ctx, w, h, elapsed, palKey, density) {
+    if ((mode === "osx_beach" || mode === "osx_forest" || mode === "osx_cosmos" || mode === "osx_abstract") &&
+        Array.isArray(window.__starfieldCustomPhotos) && window.__starfieldCustomPhotos.length > 0) {
+      return drawCustomPhotoSlideshow(ctx, w, h, elapsed, palKey, window.__starfieldCustomPhotos);
+    }
     if (mode === "fishtank") return drawHiDefAquarium(ctx, w, h, elapsed, palKey, density, false);
     if (mode === "ad_aquarium" || mode === "plus95_underwater") return drawHiDefAquarium(ctx, w, h, elapsed, palKey, density, true);
     if (mode === "ad_toasters") return drawHiDefToasters(ctx, w, h, elapsed, palKey, density);
