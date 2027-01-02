@@ -335,10 +335,12 @@
         // Canonical share URL: omitted visual hash params represent defaults
         s.uiTheme = DEFAULTS.uiTheme;
         s.renderMode = DEFAULTS.renderMode;
+        s.aspectMode = DEFAULTS.aspectMode;
         s.aaMode = DEFAULTS.aaMode;
         s.palette = DEFAULTS.palette;
         s.density = DEFAULTS.density;
         s.speedStep = DEFAULTS.speedStep;
+        s.customText = DEFAULTS.customText;
       }
     }
     if (h.has("ui") && UI_THEME_SET.has(h.get("ui"))) s.uiTheme = h.get("ui");
@@ -994,7 +996,10 @@
     } catch {}
   }
 
-  function decodeBlobsToImages(blobs) {
+  let photoLoadGen = 0;
+
+  function decodeBlobsToImages(blobs, gen = photoLoadGen) {
+    if (gen !== photoLoadGen) return Promise.resolve([]);
     for (const u of customPhotoUrls) { try { URL.revokeObjectURL(u); } catch {} }
     customPhotoUrls = [];
     if (!blobs || !blobs.length) {
@@ -1005,26 +1010,24 @@
     return new Promise((resolve) => {
       const loaded = [];
       let pending = blobs.length;
+      const finish = () => {
+        if (gen !== photoLoadGen) { resolve([]); return; }
+        window.__starfieldCustomPhotos = loaded;
+        syncCustomPhotosUI();
+        resolve(loaded);
+      };
       for (const blob of blobs) {
         const url = URL.createObjectURL(blob);
         customPhotoUrls.push(url);
         const img = new Image();
         img.onload = () => {
-          loaded.push(img);
+          if (gen === photoLoadGen) loaded.push(img);
           pending--;
-          if (pending <= 0) {
-            window.__starfieldCustomPhotos = loaded;
-            syncCustomPhotosUI();
-            resolve(loaded);
-          }
+          if (pending <= 0) finish();
         };
         img.onerror = () => {
           pending--;
-          if (pending <= 0) {
-            window.__starfieldCustomPhotos = loaded;
-            syncCustomPhotosUI();
-            resolve(loaded);
-          }
+          if (pending <= 0) finish();
         };
         img.src = url;
       }
@@ -1032,15 +1035,15 @@
   }
 
   async function compressPhotoForStorage(file) {
+    let url = "";
     try {
-      const url = URL.createObjectURL(file);
+      url = URL.createObjectURL(file);
       const img = await new Promise((res, rej) => {
         const el = new Image();
         el.onload = () => res(el);
         el.onerror = rej;
         el.src = url;
       });
-      URL.revokeObjectURL(url);
       const maxDim = 1920;
       const scale = Math.min(1, maxDim / Math.max(1, img.naturalWidth, img.naturalHeight));
       const tw = Math.max(1, Math.round(img.naturalWidth * scale));
@@ -1053,6 +1056,8 @@
       return blob || file;
     } catch {
       return file;
+    } finally {
+      if (url) { try { URL.revokeObjectURL(url); } catch {} }
     }
   }
 
@@ -1065,12 +1070,16 @@
   async function loadCustomPhotoFiles(fileList) {
     const files = Array.from(fileList || []).filter((f) => f && f.type && f.type.startsWith("image/")).slice(0, 24);
     if (!files.length) return;
+    const gen = ++photoLoadGen;
     const blobs = await Promise.all(files.map(compressPhotoForStorage));
-    await decodeBlobsToImages(blobs);
+    if (gen !== photoLoadGen) return;
+    await decodeBlobsToImages(blobs, gen);
+    if (gen !== photoLoadGen) return;
     await savePhotoBlobsToDB(blobs);
   }
 
   function clearCustomPhotos() {
+    photoLoadGen++;
     for (const u of customPhotoUrls) { try { URL.revokeObjectURL(u); } catch {} }
     customPhotoUrls = [];
     window.__starfieldCustomPhotos = [];
@@ -1080,6 +1089,7 @@
   }
 
   (async function hydrateCustomPhotosFromDB() {
+    const gen = photoLoadGen;
     try {
       const db = await openPhotoDB();
       const blobs = await new Promise((resolve) => {
@@ -1089,7 +1099,8 @@
         req.onerror = () => resolve([]);
       });
       db.close();
-      if (blobs.length > 0) await decodeBlobsToImages(blobs);
+      if (gen !== photoLoadGen) return;
+      if (blobs.length > 0) await decodeBlobsToImages(blobs, gen);
     } catch {}
   })();
 
@@ -2339,11 +2350,11 @@
     });
   }
   document.addEventListener("fullscreenchange", () => {
-    if (inPreview) {
-      previewMouseInit = false;
+    if (!inPreview) return;
+    previewMouseInit = false;
+    if (document.fullscreenElement) {
       previewEnteredAt = performance.now();
-    }
-    if (!document.fullscreenElement && inPreview && performance.now() - previewEnteredAt > 600) {
+    } else if (performance.now() - previewEnteredAt > 600) {
       exitPreview();
     }
   });
