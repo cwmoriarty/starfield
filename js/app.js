@@ -206,6 +206,7 @@
 
   const settingsDialog = document.getElementById("settings-dialog");
   const optRender = document.getElementById("opt-render");
+  const optAspect = document.getElementById("opt-aspect");
   const optAA = document.getElementById("opt-aa");
   const optPalette = document.getElementById("opt-palette");
   const optDensity = document.getElementById("opt-density");
@@ -215,6 +216,19 @@
   const optUseTime = document.getElementById("opt-usetime");
   const optAudio = document.getElementById("opt-audio");
   const optFeatured = document.getElementById("opt-featured");
+  const saverOptsGroup = document.getElementById("saver-opts-group");
+  const saverOptsLegend = document.getElementById("saver-opts-legend");
+  const saverOptRows = Array.from(document.querySelectorAll("[data-saver-opt]"));
+  const optMazeTheme = document.getElementById("opt-maze-theme");
+  const optMazeOverlay = document.getElementById("opt-maze-overlay");
+  const optPipeJoint = document.getElementById("opt-pipe-joint");
+  const optPipeSurface = document.getElementById("opt-pipe-surface");
+  const optToastDark = document.getElementById("opt-toast-dark");
+  const optTextSpin = document.getElementById("opt-text-spin");
+  const optTextSurface = document.getElementById("opt-text-surface");
+  const optFlurryPreset = document.getElementById("opt-flurry-preset");
+  const aboutSaverCount = document.getElementById("about-saver-count");
+  const optFeaturedCount = document.getElementById("opt-featured-count");
   const btnSettingsOK = document.getElementById("btn-settings-ok");
   const btnSettingsCancel = document.getElementById("btn-settings-cancel");
   const btnSettingsClose = document.getElementById("btn-settings-close");
@@ -270,6 +284,7 @@
     uiTheme: "win95",
     mode: "pipes3d",
     renderMode: "hd",
+    aspectMode: "fill",
     aaMode: "none",
     palette: "ega",
     density: "normal",
@@ -278,11 +293,22 @@
     ambientAudio: false,
     featuredOnly: false,
     customText: "",
+    mazeTheme: "auto",
+    mazeOverlay: false,
+    pipeJoint: "mixed",
+    pipeSurface: "auto",
+    toastDarkness: "medium",
+    textSpin: "auto",
+    textSurface: "chrome",
+    flurryPreset: "classic",
     waitMin: 15,
     passProtect: false,
     energyStandby: true,
     energyShutoff: false
   };
+
+  if (aboutSaverCount) aboutSaverCount.textContent = String(MODE_IDS.size);
+  if (optFeaturedCount) optFeaturedCount.textContent = String(FEATURED_IDS.size);
 
   function loadSettings() {
     let s = { ...DEFAULTS };
@@ -312,6 +338,9 @@
     if (h.has("render") && (h.get("render") === "original" || h.get("render") === "hd")) {
       s.renderMode = h.get("render");
     }
+    if (h.has("aspect") && (h.get("aspect") === "fill" || h.get("aspect") === "4:3")) {
+      s.aspectMode = h.get("aspect");
+    }
     if (h.has("aa") && AA_IDS.has(h.get("aa"))) s.aaMode = h.get("aa");
     if (h.has("palette") && PALETTES[h.get("palette")]) s.palette = h.get("palette");
     if (h.has("density") && DENSITY_STARS[h.get("density")]) s.density = h.get("density");
@@ -324,6 +353,7 @@
     if (!UI_THEME_SET.has(s.uiTheme)) s.uiTheme = "win95";
     if (!MODE_IDS.has(s.mode)) s.mode = "pipes3d";
     if (s.renderMode !== "original" && s.renderMode !== "hd") s.renderMode = "hd";
+    if (s.aspectMode !== "fill" && s.aspectMode !== "4:3") s.aspectMode = "fill";
     if (!AA_IDS.has(s.aaMode)) s.aaMode = "none";
     if (!PALETTES[s.palette]) s.palette = "ega";
     if (!DENSITY_STARS[s.density]) s.density = "normal";
@@ -332,6 +362,14 @@
     s.ambientAudio = false; // Always start muted until user explicitly enables sound
     s.featuredOnly = Boolean(s.featuredOnly);
     s.customText = typeof s.customText === "string" ? s.customText.slice(0, 24) : "";
+    if (!["auto", "brick", "marble", "psych", "stone"].includes(s.mazeTheme)) s.mazeTheme = "auto";
+    s.mazeOverlay = Boolean(s.mazeOverlay);
+    if (!["mixed", "ball", "elbow"].includes(s.pipeJoint)) s.pipeJoint = "mixed";
+    if (!["auto", "solid", "candy"].includes(s.pipeSurface)) s.pipeSurface = "auto";
+    if (!["light", "medium", "dark", "burnt"].includes(s.toastDarkness)) s.toastDarkness = "medium";
+    if (!["auto", "seesaw", "spin", "wobble", "tumble"].includes(s.textSpin)) s.textSpin = "auto";
+    if (!["chrome", "solid"].includes(s.textSurface)) s.textSurface = "chrome";
+    if (!["classic", "fire", "water", "psychedelic", "rgb"].includes(s.flurryPreset)) s.flurryPreset = "classic";
     delete s.scanlines;
     return s;
   }
@@ -342,6 +380,7 @@
     h.set("mode", s.mode);
     if (s.uiTheme && s.uiTheme !== "win95") h.set("ui", s.uiTheme);
     if (s.renderMode === "original") h.set("render", "original");
+    if (s.aspectMode === "4:3") h.set("aspect", "4:3");
     if (s.aaMode && s.aaMode !== "none") h.set("aa", s.aaMode);
     if (s.palette !== "ega") h.set("palette", s.palette);
     if (s.density && s.density !== "normal") h.set("density", s.density);
@@ -924,6 +963,7 @@
     return (
       draft.mode !== applied.mode ||
       draft.renderMode !== applied.renderMode ||
+      draft.aspectMode !== applied.aspectMode ||
       draft.aaMode !== applied.aaMode ||
       draft.palette !== applied.palette ||
       draft.density !== applied.density ||
@@ -932,6 +972,14 @@
       draft.ambientAudio !== applied.ambientAudio ||
       draft.featuredOnly !== applied.featuredOnly ||
       draft.customText !== applied.customText ||
+      draft.mazeTheme !== applied.mazeTheme ||
+      draft.mazeOverlay !== applied.mazeOverlay ||
+      draft.pipeJoint !== applied.pipeJoint ||
+      draft.pipeSurface !== applied.pipeSurface ||
+      draft.toastDarkness !== applied.toastDarkness ||
+      draft.textSpin !== applied.textSpin ||
+      draft.textSurface !== applied.textSurface ||
+      draft.flurryPreset !== applied.flurryPreset ||
       draft.waitMin !== applied.waitMin ||
       draft.passProtect !== applied.passProtect ||
       draft.energyStandby !== applied.energyStandby ||
@@ -943,6 +991,30 @@
     return Boolean(window.StarfieldAA && window.StarfieldAA.isShaderMode(aaMode));
   }
 
+  function syncSaverOptsUI() {
+    window.__starfieldSaverOpts = {
+      mazeTheme: draft.mazeTheme,
+      mazeOverlay: draft.mazeOverlay,
+      pipeJoint: draft.pipeJoint,
+      pipeSurface: draft.pipeSurface,
+      toastDarkness: draft.toastDarkness,
+      textSpin: draft.textSpin,
+      textSurface: draft.textSurface,
+      flurryPreset: draft.flurryPreset
+    };
+    if (!saverOptsGroup) return;
+    let visibleCount = 0;
+    for (const row of saverOptRows) {
+      const match = row.dataset.saverOpt === draft.mode;
+      row.hidden = !match;
+      if (match) visibleCount++;
+    }
+    saverOptsGroup.hidden = visibleCount === 0;
+    if (saverOptsLegend && visibleCount > 0) {
+      saverOptsLegend.textContent = MODE_META[draft.mode]?.[1] || "Saver";
+    }
+  }
+
   function syncControls(scrollList = false) {
     optEffect.value = draft.mode;
     if (document.activeElement !== optWait) optWait.value = draft.waitMin;
@@ -950,6 +1022,7 @@
     if (optStandby) optStandby.checked = Boolean(draft.energyStandby);
     if (optShutoff) optShutoff.checked = Boolean(draft.energyShutoff);
     if (optRender) optRender.value = draft.renderMode;
+    if (optAspect) optAspect.value = draft.aspectMode;
     if (optAA) optAA.value = draft.aaMode;
     optPalette.value = draft.palette;
     optDensity.value = draft.density;
@@ -963,6 +1036,16 @@
     optUseTime.checked = draft.useTime;
     if (optAudio) optAudio.checked = Boolean(draft.ambientAudio);
     if (optFeatured) optFeatured.checked = Boolean(draft.featuredOnly);
+    if (optMazeTheme) optMazeTheme.value = draft.mazeTheme;
+    if (optMazeOverlay) optMazeOverlay.checked = Boolean(draft.mazeOverlay);
+    if (optPipeJoint) optPipeJoint.value = draft.pipeJoint;
+    if (optPipeSurface) optPipeSurface.value = draft.pipeSurface;
+    if (optToastDark) optToastDark.value = draft.toastDarkness;
+    if (optTextSpin) optTextSpin.value = draft.textSpin;
+    if (optTextSurface) optTextSurface.value = draft.textSurface;
+    if (optFlurryPreset) optFlurryPreset.value = draft.flurryPreset;
+    if (previewStage) previewStage.classList.toggle("is-4x3", draft.aspectMode === "4:3");
+    syncSaverOptsUI();
     applyFeaturedFilter();
     optEffect.value = draft.mode;
     syncAudio();
@@ -1004,14 +1087,15 @@
       return { bw: Math.round(w * dpr), bh: Math.round(h * dpr), lw: w, lh: h, dpr, pixelated: false };
     }
 
-    // Global Original (Vintage Hardware): authentic platform scanline height (192p/200p/212p/240p/256p/480p)
-    // matched to actual viewport aspect ratio so circles never squash on 4:3 mini-monitors or portrait screens!
+    // Global Original (Vintage Hardware): authentic platform scanline height (192p/200p/212p/240p/256p/480p).
+    // When 4:3 CRT mode is active on 200p VGA Mode 13h / DOS savers, emit exact 320x200 stretched to 4:3 (1.2x tall non-square pixels!).
     const code = MODE_META[mode]?.[0];
     const baseH = window.StarfieldVintageHW
       ? window.StarfieldVintageHW.getSpec(mode, code).scanH
       : (mode.startsWith("osx_") ? 480 : 240);
     const pixelH = h < baseH ? Math.max(120, Math.round(h)) : baseH;
-    const pixelW = Math.max(160, Math.round(pixelH * aspect));
+    const isMode13hPAR = draft.aspectMode === "4:3" && baseH === 200 && h >= 200;
+    const pixelW = isMode13hPAR ? 320 : Math.max(160, Math.round(pixelH * aspect));
     const pixelated = !isBilinear && !isShader && aaMode !== "ssaa";
     return { bw: pixelW, bh: pixelH, lw: pixelW, lh: pixelH, dpr: 1, pixelated };
   }
@@ -1067,10 +1151,21 @@
   let lastMiniKey = "", lastFullKey = "";
   let lastMiniFrameSig = "", lastFullFrameSig = "";
 
+  function computeFullStageSize() {
+    const vw = window.innerWidth, vh = window.innerHeight;
+    if (draft.aspectMode === "4:3") {
+      return {
+        w: Math.max(160, Math.min(vw, Math.round(vh * 4 / 3))),
+        h: Math.max(120, Math.min(vh, Math.round(vw * 3 / 4)))
+      };
+    }
+    return { w: vw, h: vh };
+  }
+
   function resizeCanvases() {
     lastMiniFrameSig = "";
     lastFullFrameSig = "";
-    const key = `${draft.mode}|${draft.renderMode}|${draft.aaMode}`;
+    const key = `${draft.mode}|${draft.renderMode}|${draft.aspectMode}|${draft.aaMode}`;
     const mr = miniScreen.getBoundingClientRect();
     if (mr.width > 0 && mr.height > 0) {
       miniW = mr.width;
@@ -1080,8 +1175,10 @@
       resizeGLTarget(miniGL, miniGLCanvas, miniW, miniH, draft.mode, draft.renderMode, draft.aaMode);
       lastMiniKey = key;
     }
-    fullW = window.innerWidth;
-    fullH = window.innerHeight;
+    if (previewStage) previewStage.classList.toggle("is-4x3", draft.aspectMode === "4:3");
+    const stage = computeFullStageSize();
+    fullW = stage.w;
+    fullH = stage.h;
     const fs = resize2DTarget(full2DCanvas, full2DCtx, fullW, fullH, draft.mode, draft.renderMode, draft.aaMode);
     fullDrawW = fs.lw; fullDrawH = fs.lh;
     resizeGLTarget(fullGL, fullGLCanvas, fullW, fullH, draft.mode, draft.renderMode, draft.aaMode);
@@ -1290,7 +1387,8 @@
     const s = draft;
     const isHD = s.renderMode === "hd";
     const wantAA = isShaderAA(s.aaMode);
-    const key = `${s.mode}|${s.renderMode}|${s.aaMode}`;
+    const key = `${s.mode}|${s.renderMode}|${s.aspectMode}|${s.aaMode}`;
+    const saverOptSig = `${s.mazeTheme}|${s.mazeOverlay}|${s.pipeJoint}|${s.pipeSurface}|${s.toastDarkness}|${s.textSpin}|${s.textSurface}|${s.flurryPreset}`;
     const trimmedCustom = s.customText && s.customText.trim() ? s.customText.trim() : "";
     const customLabel = s.useTime ? formatClockSeconds() : trimmedCustom;
     const glTextLabel = customLabel || "OpenGL";
@@ -1312,18 +1410,20 @@
       }
       if (lastFullKey !== key) {
         lastFullKey = key;
+        const stage = computeFullStageSize();
+        fullW = stage.w; fullH = stage.h;
         const fs = resize2DTarget(full2DCanvas, full2DCtx, fullW, fullH, s.mode, s.renderMode, s.aaMode);
         fullDrawW = fs.lw; fullDrawH = fs.lh;
         resizeGLTarget(fullGL, fullGLCanvas, fullW, fullH, s.mode, s.renderMode, s.aaMode);
         lastFullFrameSig = "";
       }
       // Dirty-tick VBlank skip: when hardware Hz quantization holds effElapsed constant between ticks, skip duplicate draw+quantize+texSubImage2D!
-      const frameSig = `${key}|${s.palette}|${s.density}|${s.speedStep}|${clockSalt}|${effElapsed}|${fullW}x${fullH}`;
+      const frameSig = `${key}|${saverOptSig}|${s.palette}|${s.density}|${s.speedStep}|${clockSalt}|${effElapsed}|${fullW}x${fullH}`;
       if (frameSig === lastFullFrameSig && s.mode !== "tvstatic") return;
       lastFullFrameSig = frameSig;
 
       if (useGL) {
-        fullGL.render(s.mode, effElapsed, s.palette, glTextLabel, isHD, s.density);
+        fullGL.render(s.mode, effElapsed, s.palette, glTextLabel, isHD, s.density, window.__starfieldSaverOpts);
       } else {
         draw2D(full2DCtx, fullDrawW, fullDrawH, s, effElapsed, customLabel);
       }
@@ -1350,12 +1450,12 @@
         resizeGLTarget(miniGL, miniGLCanvas, miniW, miniH, s.mode, s.renderMode, s.aaMode);
         lastMiniFrameSig = "";
       }
-      const frameSig = `${key}|${s.palette}|${s.density}|${s.speedStep}|${clockSalt}|${effElapsed}|${miniW}x${miniH}`;
+      const frameSig = `${key}|${saverOptSig}|${s.palette}|${s.density}|${s.speedStep}|${clockSalt}|${effElapsed}|${miniW}x${miniH}`;
       if (frameSig === lastMiniFrameSig && s.mode !== "tvstatic") return;
       lastMiniFrameSig = frameSig;
 
       if (useGL) {
-        miniGL.render(s.mode, effElapsed, s.palette, glTextLabel, isHD, s.density);
+        miniGL.render(s.mode, effElapsed, s.palette, glTextLabel, isHD, s.density, window.__starfieldSaverOpts);
       } else if (miniDrawW > 0 && miniDrawH > 0) {
         draw2D(mini2DCtx, miniDrawW, miniDrawH, s, effElapsed, customLabel);
       }
@@ -1595,6 +1695,27 @@
         return;
       }
       if (!inPreview && e.key === "F6") { e.preventDefault(); stepUITheme(1); return; }
+      // Authentic Win95 ssmaze.scr 'M' hotkey: toggles top-down Maze Overlay Mini-Map live (even inside fullscreen Preview!)
+      if ((e.key === "m" || e.key === "M") && draft.mode === "maze3d") {
+        e.preventDefault();
+        draft.mazeOverlay = !draft.mazeOverlay;
+        applied.mazeOverlay = draft.mazeOverlay;
+        saveSettings(applied);
+        lastMiniFrameSig = "";
+        lastFullFrameSig = "";
+        syncControls();
+        return;
+      }
+      // Live '4' hotkey: toggles True 4:3 CRT pillarbox framing vs Fill widescreen (even inside fullscreen Preview!)
+      if (e.key === "4") {
+        e.preventDefault();
+        draft.aspectMode = draft.aspectMode === "4:3" ? "fill" : "4:3";
+        applied.aspectMode = draft.aspectMode;
+        saveSettings(applied);
+        syncControls();
+        resizeCanvases();
+        return;
+      }
       if (!inPreview && e.key === "Enter" && (!active || active === document.body || active === saverListbox)) {
         e.preventDefault();
         enterPreview();
@@ -1828,8 +1949,10 @@
 
   const applySubDraftLive = () => {
     const prevRender = draft.renderMode;
+    const prevAspect = draft.aspectMode;
     const prevAA = draft.aaMode;
     if (optRender) draft.renderMode = optRender.value === "hd" ? "hd" : "original";
+    if (optAspect) draft.aspectMode = optAspect.value === "4:3" ? "4:3" : "fill";
     if (optAA && AA_IDS.has(optAA.value)) draft.aaMode = optAA.value;
     draft.palette = optPalette.value;
     draft.density = optDensity.value;
@@ -1842,12 +1965,21 @@
     draft.useTime = optUseTime.checked;
     if (optAudio) draft.ambientAudio = optAudio.checked;
     if (optFeatured) draft.featuredOnly = optFeatured.checked;
+    if (optMazeTheme) draft.mazeTheme = optMazeTheme.value;
+    if (optMazeOverlay) draft.mazeOverlay = optMazeOverlay.checked;
+    if (optPipeJoint) draft.pipeJoint = optPipeJoint.value;
+    if (optPipeSurface) draft.pipeSurface = optPipeSurface.value;
+    if (optToastDark) draft.toastDarkness = optToastDark.value;
+    if (optTextSpin) draft.textSpin = optTextSpin.value;
+    if (optTextSurface) draft.textSurface = optTextSurface.value;
+    if (optFlurryPreset) draft.flurryPreset = optFlurryPreset.value;
     lastMiniFrameSig = "";
     lastFullFrameSig = "";
     syncControls();
-    if (draft.renderMode !== prevRender || draft.aaMode !== prevAA) resizeCanvases();
+    if (draft.renderMode !== prevRender || draft.aspectMode !== prevAspect || draft.aaMode !== prevAA) resizeCanvases();
   };
   if (optRender) optRender.addEventListener("change", applySubDraftLive);
+  if (optAspect) optAspect.addEventListener("change", applySubDraftLive);
   if (optAA) optAA.addEventListener("change", applySubDraftLive);
   optPalette.addEventListener("change", applySubDraftLive);
   optDensity.addEventListener("change", applySubDraftLive);
@@ -1856,6 +1988,14 @@
   optUseTime.addEventListener("change", applySubDraftLive);
   if (optAudio) optAudio.addEventListener("change", applySubDraftLive);
   if (optFeatured) optFeatured.addEventListener("change", applySubDraftLive);
+  if (optMazeTheme) optMazeTheme.addEventListener("change", applySubDraftLive);
+  if (optMazeOverlay) optMazeOverlay.addEventListener("change", applySubDraftLive);
+  if (optPipeJoint) optPipeJoint.addEventListener("change", applySubDraftLive);
+  if (optPipeSurface) optPipeSurface.addEventListener("change", applySubDraftLive);
+  if (optToastDark) optToastDark.addEventListener("change", applySubDraftLive);
+  if (optTextSpin) optTextSpin.addEventListener("change", applySubDraftLive);
+  if (optTextSurface) optTextSurface.addEventListener("change", applySubDraftLive);
+  if (optFlurryPreset) optFlurryPreset.addEventListener("change", applySubDraftLive);
   if (btnTrayAudio) {
     btnTrayAudio.addEventListener("click", () => {
       draft.ambientAudio = !draft.ambientAudio;

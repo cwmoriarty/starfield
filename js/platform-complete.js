@@ -66,6 +66,28 @@
     return arr;
   })();
 
+  // Authentic 16x14 Wingdings 0xFF Windows 3.1/95 Flag bitmap silhouette (wavy 4-pane window + streaming left pixel tail)
+  const WIN_FLAG_BITMAP = [
+    "..........#####.",
+    "......##########",
+    "....####.###.###",
+    "..#.####.###.###",
+    "....####.###.###",
+    "..#..###.###.###",
+    "#....###########",
+    "..#.####.###.###",
+    "....####.###.###",
+    "#.#.####.###.###",
+    "....###..###.###",
+    "..#......#######",
+    ".........#####..",
+    "................"
+  ];
+  const VGA_15_COLS = [
+    "#800000", "#008000", "#808000", "#000080", "#800080", "#008080", "#c0c0c0",
+    "#808080", "#ff0000", "#00ff00", "#ffff00", "#0000ff", "#ff00ff", "#00ffff", "#ffffff"
+  ];
+
   // 1. Official Windows 3.1 / 95 Flying Windows (ssflywin.scr)
   function drawFlyingWindows(ctx, w, h, elapsed, isHD, density) {
     ctx.fillStyle = "#000000";
@@ -73,45 +95,57 @@
     const cx = w * 0.5, cy = h * 0.5, sx = w * 0.52, sy = h * 0.52;
     const prog = (elapsed * 0.42) % 1;
     const count = density === "low" ? 26 : density === "high" ? 56 : 40;
-    const tintCols = ["#ff4444", "#44dd55", "#4499ff", "#ffdd33", "#44eeee", "#ff55dd"];
 
     const drawLogo = (px, py, sz, colorIdx, alpha) => {
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.translate(px, py);
       if (!isHD) {
-        // Authentic 1992-1995 Wingdings 0xFF 4-pane bitmap silhouette + trailing squares
-        const s = Math.max(4, Math.round(sz));
-        const c = tintCols[colorIdx % tintCols.length];
-        ctx.fillStyle = c;
-        const pw = Math.max(2, Math.round(s * 0.34)), ph = Math.max(2, Math.round(s * 0.30));
-        ctx.fillRect(-pw - 1, -ph - 1, pw, ph);
-        ctx.fillRect(1, -ph - 2, pw, ph);
-        ctx.fillRect(-pw - 1, 1, pw, ph);
-        ctx.fillRect(1, 0, pw, ph);
-        const ts = Math.max(1, Math.round(s * 0.12));
-        ctx.fillRect(-pw - ts * 2 - 2, -ph, ts, ts);
-        ctx.fillRect(-pw - ts * 2 - 2, 2, ts, ts);
-        ctx.fillRect(-pw - ts * 4 - 2, -ts, ts, ts);
+        // Exact 1992-1995 Wingdings 0xFF bitmap glyph in authentic 15-color VGA EGA palette
+        const cell = Math.max(1, sz / 14);
+        const ox = -cell * 8, oy = -cell * 7;
+        ctx.fillStyle = VGA_15_COLS[colorIdx % VGA_15_COLS.length];
+        for (let r = 0; r < 14; r++) {
+          const row = WIN_FLAG_BITMAP[r];
+          for (let c = 0; c < 16; c++) {
+            if (row[c] === "#") {
+              ctx.fillRect(Math.round(ox + c * cell), Math.round(oy + r * cell), Math.ceil(cell), Math.ceil(cell));
+            }
+          }
+        }
       } else {
-        // Hi-Def beveled 4-color Windows 95 logo panes with specular sheen
-        const s = sz * 0.42;
-        const panes = [
-          [-s, -s, s * 0.92, s * 0.88, "#f03c2a", "#9e1610"],
-          [s * 0.08, -s * 1.08, s * 0.92, s * 0.88, "#38c848", "#166c22"],
-          [-s, s * 0.06, s * 0.92, s * 0.88, "#2884f8", "#0e3e96"],
-          [s * 0.08, -s * 0.02, s * 0.92, s * 0.88, "#ffd028", "#a87008"]
-        ];
-        for (const [x0, y0, pw, ph, c0, c1] of panes) {
+        // Hi-Def curved waving 4-color Windows 95 logo with streaming pixel trail & metallic frame
+        const s = sz * 0.46;
+        const drawWavyPane = (x0, y0, pw, ph, c0, c1, arch) => {
           const g = ctx.createLinearGradient(x0, y0, x0 + pw, y0 + ph);
           g.addColorStop(0, c0); g.addColorStop(1, c1);
           ctx.fillStyle = g;
-          ctx.fillRect(x0, y0, pw, ph);
+          ctx.beginPath();
+          ctx.moveTo(x0, y0 + arch);
+          ctx.quadraticCurveTo(x0 + pw * 0.5, y0 - arch, x0 + pw, y0 + arch * 0.4);
+          ctx.lineTo(x0 + pw, y0 + ph + arch * 0.4);
+          ctx.quadraticCurveTo(x0 + pw * 0.5, y0 + ph - arch, x0, y0 + ph + arch);
+          ctx.closePath();
+          ctx.fill();
+        };
+        // Dark crisp window sash outline
+        ctx.fillStyle = "#12151c";
+        ctx.fillRect(-s * 0.65, -s * 0.96, s * 1.72, s * 1.88);
+        drawWavyPane(-s * 0.56, -s * 0.86, s * 0.74, s * 0.78, "#f54430", "#9e1610", s * 0.08);
+        drawWavyPane(s * 0.24, -s * 0.94, s * 0.74, s * 0.78, "#3ad24a", "#166c22", -s * 0.07);
+        drawWavyPane(-s * 0.56, s * 0.04, s * 0.74, s * 0.78, "#2884f8", "#0e3e96", s * 0.08);
+        drawWavyPane(s * 0.24, -s * 0.04, s * 0.74, s * 0.78, "#ffd028", "#a87008", -s * 0.07);
+        // Classic streaming left tail squares
+        const trail = [
+          [-0.95, -0.62, 0.22, "#f54430"], [-0.95, -0.22, 0.22, "#f54430"],
+          [-0.95, 0.18, 0.22, "#2884f8"], [-0.95, 0.56, 0.22, "#2884f8"],
+          [-1.26, -0.44, 0.18, "#ff7854"], [-1.26, 0.36, 0.18, "#5aa4ff"],
+          [-1.54, -0.04, 0.14, "#d0d8e4"]
+        ];
+        for (const [tx, ty, ts, tc] of trail) {
+          ctx.fillStyle = tc;
+          ctx.fillRect(tx * s, ty * s, ts * s, ts * s);
         }
-        ctx.fillStyle = "rgba(255,255,255,0.45)";
-        ctx.fillRect(-s * 1.38, -s * 0.65, s * 0.24, s * 0.24);
-        ctx.fillRect(-s * 1.38, s * 0.25, s * 0.24, s * 0.24);
-        ctx.fillRect(-s * 1.72, -s * 0.20, s * 0.18, s * 0.18);
       }
       ctx.restore();
     };
@@ -120,15 +154,15 @@
     for (let i = 0; i < Math.min(count, FLY_WIN_SEED.length); i++) {
       const st = FLY_WIN_SEED[i];
       const z = Math.max(0.05, 1 - ((st.z0 + prog) % 1));
-      items.push({ st, z });
+      items.push({ st, z, idx: i });
     }
     items.sort((a, b) => b.z - a.z);
-    for (const { st, z } of items) {
+    for (const { st, z, idx } of items) {
       const p = 1 / z;
       const px = cx + st.x * sx * p, py = cy + st.y * sy * p;
-      const sz = Math.max(4, (w * 0.024) * p);
+      const sz = Math.max(5, (w * 0.025) * p);
       if (px + sz < 0 || px - sz > w || py + sz < 0 || py - sz > h) continue;
-      drawLogo(px, py, sz, st.ci, z > 0.88 ? 0.4 : 1.0);
+      drawLogo(px, py, sz, idx, z > 0.88 ? 0.45 : 1.0);
     }
   }
 

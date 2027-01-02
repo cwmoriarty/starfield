@@ -1,7 +1,9 @@
-/* Starfield — Opt-in Procedural Web Audio Ambient Soundscapes
+/* Starfield — Opt-in Procedural Web Audio Soundscapes & Event-Synced Retro SFX
  * Muted by default; initializes AudioContext strictly on explicit user toggle.
- * Synthesizes 5 mode-matched ambient soundscapes with zero external audio files:
- *   aquarium (filter hum + bubbles), ocean (surf swells), rain (soft shower),
+ * Synthesizes 8 mode-matched vintage soundscapes with zero external audio files:
+ *   aquarium (filter hum + bubbles), ocean (surf swells + distant seagulls + splashes),
+ *   mystery (night wind + distant rolling thunder + owl hoots), toasters (wing flutter + toast ding),
+ *   baddog (room tone + playful retro bark), rain (shower + distant thunder),
  *   cosmos (warm fifth harmonic pad), and crt (whisper-quiet 60Hz/120Hz analog hum).
  */
 (function () {
@@ -9,6 +11,9 @@
 
   const AQUARIUM_MODES = new Set(["fishtank", "ad_aquarium", "plus95_underwater", "sgi_atlantis"]);
   const OCEAN_MODES = new Set(["sierra_castaway", "osx_beach"]);
+  const MYSTERY_MODES = new Set(["plus95_mystery"]);
+  const TOASTER_MODES = new Set(["ad_toasters"]);
+  const DOG_MODES = new Set(["ad_baddog"]);
   const RAIN_MODES = new Set(["rain", "ad_hardrain", "raindropsglass", "lightning"]);
   const COSMOS_MODES = new Set([
     "starfield", "warp", "osx_cosmos", "plus95_space", "osx_flurry",
@@ -18,6 +23,9 @@
   function profileForMode(mode) {
     if (AQUARIUM_MODES.has(mode)) return "aquarium";
     if (OCEAN_MODES.has(mode)) return "ocean";
+    if (MYSTERY_MODES.has(mode)) return "mystery";
+    if (TOASTER_MODES.has(mode)) return "toasters";
+    if (DOG_MODES.has(mode)) return "baddog";
     if (RAIN_MODES.has(mode)) return "rain";
     if (COSMOS_MODES.has(mode)) return "cosmos";
     return "crt";
@@ -27,6 +35,7 @@
     constructor() {
       this.ctx = null;
       this.master = null;
+      this.noiseBuf = null;
       this.noiseFilter = null;
       this.noiseGain = null;
       this.padGain = null;
@@ -36,7 +45,8 @@
       this.enabled = false;
       this.active = true;
       this.profile = "crt";
-      this.bubbleTimer = 0;
+      this.mode = "";
+      this.sfxTimer = 0;
     }
 
     ensureStarted() {
@@ -52,7 +62,6 @@
         master.connect(ctx.destination);
         this.master = master;
 
-        // Shared 3-second looped brown/pink-tinted noise buffer
         const bufLen = ctx.sampleRate * 3;
         const buf = ctx.createBuffer(2, bufLen, ctx.sampleRate);
         for (let ch = 0; ch < 2; ch++) {
@@ -64,6 +73,8 @@
             data[i] = last * 2.8;
           }
         }
+        this.noiseBuf = buf;
+
         const noise = ctx.createBufferSource();
         noise.buffer = buf;
         noise.loop = true;
@@ -82,7 +93,6 @@
         this.noiseFilter = nf;
         this.noiseGain = ng;
 
-        // Slow ocean/filter swell LFO
         const lfo = ctx.createOscillator();
         lfo.frequency.value = 0.14;
         const lfoG = ctx.createGain();
@@ -93,7 +103,6 @@
         this.lfo = lfo;
         this.lfoGain = lfoG;
 
-        // Warm cosmic fifth pad (110 Hz + 164.8 Hz)
         const pg = ctx.createGain();
         pg.gain.value = 0.0;
         pg.connect(master);
@@ -109,7 +118,6 @@
         }
         this.padGain = pg;
 
-        // Whisper-quiet 60Hz/120Hz analog CRT cabinet hum
         const hg = ctx.createGain();
         hg.gain.value = 0.0;
         hg.connect(master);
@@ -130,10 +138,7 @@
       }
     }
 
-    scheduleBubble() {
-      window.clearTimeout(this.bubbleTimer);
-      this.bubbleTimer = 0;
-      if (!this.enabled || !this.active || this.profile !== "aquarium" || !this.ctx || !this.master) return;
+    playBubble() {
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const g = this.ctx.createGain();
@@ -144,21 +149,150 @@
       g.gain.setValueAtTime(0.0001, now);
       g.gain.linearRampToValueAtTime(0.08, now + 0.015);
       g.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
-      osc.connect(g);
-      g.connect(this.master);
-      osc.start(now);
-      osc.stop(now + 0.12);
-      this.bubbleTimer = window.setTimeout(() => this.scheduleBubble(), 320 + Math.random() * 950);
+      osc.connect(g); g.connect(this.master);
+      osc.start(now); osc.stop(now + 0.12);
+    }
+
+    playSeagull() {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      const f0 = 1520 + Math.random() * 280;
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(f0, now);
+      osc.frequency.exponentialRampToValueAtTime(f0 * 1.24, now + 0.08);
+      osc.frequency.exponentialRampToValueAtTime(f0 * 0.66, now + 0.38);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.045, now + 0.06);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+      osc.connect(g); g.connect(this.master);
+      osc.start(now); osc.stop(now + 0.44);
+    }
+
+    playOwlHoot() {
+      const now = this.ctx.currentTime;
+      for (const [off, dur, fStart, fEnd] of [[0, 0.28, 430, 390], [0.42, 0.48, 415, 345]]) {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(fStart, now + off);
+        osc.frequency.exponentialRampToValueAtTime(fEnd, now + off + dur);
+        g.gain.setValueAtTime(0.0001, now + off);
+        g.gain.linearRampToValueAtTime(0.07, now + off + 0.06);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + off + dur);
+        osc.connect(g); g.connect(this.master);
+        osc.start(now + off); osc.stop(now + off + dur + 0.02);
+      }
+    }
+
+    playThunder() {
+      if (!this.noiseBuf) return;
+      const now = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(220, now);
+      lp.frequency.exponentialRampToValueAtTime(52, now + 1.8);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.32, now + 0.14);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 2.1);
+      src.connect(lp); lp.connect(g); g.connect(this.master);
+      src.start(now); src.stop(now + 2.2);
+    }
+
+    playToasterEvent() {
+      const now = this.ctx.currentTime;
+      if (Math.random() < 0.22) {
+        // Classic crisp vintage chrome toaster pop ding
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(1760, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.055, now + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
+        osc.connect(g); g.connect(this.master);
+        osc.start(now); osc.stop(now + 0.50);
+      } else if (this.noiseBuf) {
+        // Soft feathered wing flutter whoosh
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.setValueAtTime(560, now);
+        bp.Q.value = 1.6;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.075, now + 0.07);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+        src.connect(bp); bp.connect(g); g.connect(this.master);
+        src.start(now); src.stop(now + 0.24);
+      }
+    }
+
+    playRetroBark() {
+      const now = this.ctx.currentTime;
+      for (let i = 0; i < 2; i++) {
+        const t0 = now + i * 0.22;
+        const osc = this.ctx.createOscillator();
+        const lp = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(240 + i * 30, t0);
+        osc.frequency.exponentialRampToValueAtTime(420, t0 + 0.04);
+        osc.frequency.exponentialRampToValueAtTime(160, t0 + 0.14);
+        lp.type = "lowpass"; lp.frequency.value = 900;
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(0.06, t0 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.15);
+        osc.connect(lp); lp.connect(g); g.connect(this.master);
+        osc.start(t0); osc.stop(t0 + 0.17);
+      }
+    }
+
+    scheduleSFX() {
+      window.clearTimeout(this.sfxTimer);
+      this.sfxTimer = 0;
+      if (!this.enabled || !this.active || !this.ctx || !this.master) return;
+      const p = this.profile;
+      let nextMs = 0;
+      if (p === "aquarium") {
+        this.playBubble();
+        nextMs = 320 + Math.random() * 950;
+      } else if (p === "ocean") {
+        this.playSeagull();
+        nextMs = 3800 + Math.random() * 4800;
+      } else if (p === "mystery") {
+        if (Math.random() < 0.45) this.playThunder();
+        else this.playOwlHoot();
+        nextMs = 4200 + Math.random() * 5200;
+      } else if (p === "toasters") {
+        this.playToasterEvent();
+        nextMs = 950 + Math.random() * 1400;
+      } else if (p === "baddog") {
+        this.playRetroBark();
+        nextMs = 3600 + Math.random() * 4400;
+      } else if (p === "rain" && this.mode === "lightning") {
+        this.playThunder();
+        nextMs = 5200 + Math.random() * 6000;
+      }
+      if (nextMs > 0) {
+        this.sfxTimer = window.setTimeout(() => this.scheduleSFX(), nextMs);
+      }
     }
 
     update(enabled, mode, active = true) {
       this.enabled = Boolean(enabled);
       this.active = Boolean(active);
-      this.profile = profileForMode(mode);
+      this.mode = mode || "";
+      const prevProfile = this.profile;
+      this.profile = profileForMode(this.mode);
 
       if (!this.enabled || !this.active) {
-        window.clearTimeout(this.bubbleTimer);
-        this.bubbleTimer = 0;
+        window.clearTimeout(this.sfxTimer);
+        this.sfxTimer = 0;
         if (this.ctx && this.master) {
           const now = this.ctx.currentTime;
           this.master.gain.setTargetAtTime(0.0001, now, 0.08);
@@ -187,13 +321,24 @@
         this.lfoGain.gain.setTargetAtTime(40, now, 0.15);
         this.padGain.gain.setTargetAtTime(0.0, now, 0.15);
         this.humGain.gain.setTargetAtTime(0.0, now, 0.15);
-        if (!this.bubbleTimer) this.scheduleBubble();
       } else if (p === "ocean") {
         this.noiseFilter.frequency.setTargetAtTime(480, now, 0.15);
         this.noiseGain.gain.setTargetAtTime(0.50, now, 0.15);
         this.lfoGain.gain.setTargetAtTime(260, now, 0.15);
         this.padGain.gain.setTargetAtTime(0.0, now, 0.15);
         this.humGain.gain.setTargetAtTime(0.0, now, 0.15);
+      } else if (p === "mystery") {
+        this.noiseFilter.frequency.setTargetAtTime(360, now, 0.15);
+        this.noiseGain.gain.setTargetAtTime(0.24, now, 0.15);
+        this.lfoGain.gain.setTargetAtTime(160, now, 0.15);
+        this.padGain.gain.setTargetAtTime(0.05, now, 0.15);
+        this.humGain.gain.setTargetAtTime(0.0, now, 0.15);
+      } else if (p === "toasters" || p === "baddog") {
+        this.noiseFilter.frequency.setTargetAtTime(220, now, 0.15);
+        this.noiseGain.gain.setTargetAtTime(0.06, now, 0.15);
+        this.lfoGain.gain.setTargetAtTime(0, now, 0.15);
+        this.padGain.gain.setTargetAtTime(0.0, now, 0.15);
+        this.humGain.gain.setTargetAtTime(0.05, now, 0.15);
       } else if (p === "rain") {
         this.noiseFilter.frequency.setTargetAtTime(1450, now, 0.15);
         this.noiseGain.gain.setTargetAtTime(0.34, now, 0.15);
@@ -213,9 +358,9 @@
         this.padGain.gain.setTargetAtTime(0.0, now, 0.15);
         this.humGain.gain.setTargetAtTime(0.09, now, 0.15);
       }
-      if (p !== "aquarium") {
-        window.clearTimeout(this.bubbleTimer);
-        this.bubbleTimer = 0;
+      if (prevProfile !== p || !this.sfxTimer) {
+        window.clearTimeout(this.sfxTimer);
+        this.sfxTimer = window.setTimeout(() => this.scheduleSFX(), 650);
       }
     }
   }

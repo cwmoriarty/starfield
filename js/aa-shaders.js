@@ -18,6 +18,7 @@
   const MODES = [
     { id: "none", label: "Off (Nearest)", shader: false },
     { id: "crt", label: "CRT Scanlines (Trinitron)", shader: true, linear: false },
+    { id: "shadow_mask", label: "CRT Shadow Mask (VGA)", shader: true, linear: false },
     { id: "bilinear", label: "Bilinear", shader: false },
     { id: "sharp_bilinear", label: "Sharp Bilinear", shader: true, linear: true },
     { id: "scale2x", label: "Scale2x (EPX)", shader: true, linear: false },
@@ -81,6 +82,35 @@
                   : triad < 2.0 ? vec3(0.96, 1.05, 0.96)
                   : vec3(0.96, 0.96, 1.06);
         gl_FragColor = vec4(clamp(col * beam * mask * 1.06, 0.0, 1.0), 1.0);
+      }
+    `,
+
+    // Authentic 1994 VGA Delta-Dot Shadow Mask CRT: staggered RGB phosphor triads + fine scanlines + subtle bezel vignette.
+    shadow_mask: FRAG_HEADER + `
+      void main() {
+        vec2 tc = vUv * uSrcSize;
+        vec2 fl = floor(tc);
+        vec2 fr = fract(tc);
+        float fx = smoothstep(0.16, 0.84, fr.x);
+        vec2 minUv = uTexel * 0.5, maxUv = 1.0 - uTexel * 0.5;
+        vec3 c0 = texture2D(uTex, clamp((fl + vec2(0.5, 0.5)) * uTexel, minUv, maxUv)).rgb;
+        vec3 c1 = texture2D(uTex, clamp((fl + vec2(1.5, 0.5)) * uTexel, minUv, maxUv)).rgb;
+        vec3 col = mix(c0, c1, fx);
+        vec3 bloom = (c0 + c1) * 0.5;
+        col = mix(col, max(col, bloom), 0.22);
+        float lum = dot(col, vec3(0.299, 0.587, 0.114));
+        float scan = 0.5 + 0.5 * cos(fr.y * 6.2831853);
+        float beam = mix(0.68, 1.08, pow(scan, 1.25 - lum * 0.45));
+        vec2 px = floor(vUv * uDstSize);
+        float stagger = mod(floor(px.y * 0.5), 2.0) * 1.5;
+        float dotIdx = mod(px.x + stagger, 3.0);
+        float rowGap = mod(px.y, 2.0) < 1.0 ? 1.03 : 0.92;
+        vec3 mask = (dotIdx < 1.0 ? vec3(1.10, 0.90, 0.90)
+                  : dotIdx < 2.0 ? vec3(0.90, 1.10, 0.90)
+                  : vec3(0.90, 0.90, 1.10)) * rowGap;
+        vec2 vigV = (vUv - 0.5) * 2.0;
+        float vig = 1.0 - dot(vigV, vigV) * 0.16;
+        gl_FragColor = vec4(clamp(col * beam * mask * vig * 1.06, 0.0, 1.0), 1.0);
       }
     `,
 

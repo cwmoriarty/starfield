@@ -1531,7 +1531,9 @@
     ctx.fill();
 
     const g = ctx.createRadialGradient(-w * 0.08, -h * 0.08, w * 0.05, 0, 0, w * 0.72);
-    if (darkness > 0.68) {
+    if (darkness > 0.85) {
+      g.addColorStop(0, "#3b2310"); g.addColorStop(0.55, "#221208"); g.addColorStop(1, "#0f0704");
+    } else if (darkness > 0.68) {
       g.addColorStop(0, "#ba7228"); g.addColorStop(0.65, "#824516"); g.addColorStop(1, "#52280c");
     } else if (darkness > 0.48) {
       g.addColorStop(0, "#e2a64c"); g.addColorStop(0.65, "#b66c28"); g.addColorStop(1, "#7c4218");
@@ -1577,8 +1579,10 @@
       ctx.save();
       ctx.translate(px, py + bob);
       if (item.isToast) {
+        const td = window.__starfieldSaverOpts?.toastDarkness;
+        const darkVal = td === "light" ? 0.25 : td === "medium" ? 0.52 : td === "dark" ? 0.74 : td === "burnt" ? 0.94 : item.toastDarkness;
         ctx.rotate(Math.sin(t * 1.8 + item.flapPhase) * 0.14 - 0.18);
-        drawHiDefToast(ctx, sz, item.toastDarkness);
+        drawHiDefToast(ctx, sz, darkVal);
       } else {
         drawHiDefToaster(ctx, sz, Math.sin(t * item.flapFreq + item.flapPhase));
       }
@@ -3305,134 +3309,7 @@
   }
 
   // =========================================================================
-  // 18. HI-DEF SGI ATLANTIS (pelagic deep ocean shafts + gliding whale & sharks)
-  // =========================================================================
-  function drawHiDefAtlantis(ctx, w, h, elapsed, palKey) {
-    const t = elapsed * 0.85, u = Math.min(w, h);
-    const ocean = ctx.createLinearGradient(0, 0, 0, h);
-    ocean.addColorStop(0.0, "#1284ba"); ocean.addColorStop(0.40, "#074a7e"); ocean.addColorStop(1.0, "#021834");
-    ctx.fillStyle = ocean; ctx.fillRect(0, 0, w, h);
-
-    // Feathered volumetric oceanic sunlight shafts (smooth vertical falloff all the way into deep abyss!)
-    ctx.save();
-    ctx.globalCompositeOperation = "screen";
-    for (let i = 0; i < 6; i++) {
-      const bx = w * (0.12 + i * 0.16) + Math.sin(t * 0.4 + i * 1.5) * w * 0.04;
-      const bw = w * 0.15;
-      ctx.save(); ctx.translate(bx, 0); ctx.transform(1, 0, 0.16, 1, 0, 0);
-      const g = ctx.createLinearGradient(-bw * 0.5, 0, bw * 0.5, 0);
-      g.addColorStop(0, "rgba(110, 232, 255, 0)"); g.addColorStop(0.5, "rgba(160, 245, 255, 0.12)"); g.addColorStop(1, "rgba(110, 232, 255, 0)");
-      ctx.fillStyle = g; ctx.fillRect(-bw * 0.5, 0, bw, h * 1.05);
-      ctx.restore();
-    }
-    ctx.restore();
-    // Smooth abyssal depth shadow vignette from bottom so shafts fade naturally without any horizontal seam!
-    const abyss = ctx.createLinearGradient(0, h * 0.45, 0, h);
-    abyss.addColorStop(0, "rgba(2, 22, 48, 0)"); abyss.addColorStop(1, "rgba(2, 18, 42, 0.88)");
-    ctx.fillStyle = abyss; ctx.fillRect(0, h * 0.45, w, h * 0.55);
-
-    // Majestic humpback whale gliding smoothly across mid-frame marine haze
-    const wx = ((t * 0.045 + 0.48) % 1.5 - 0.25) * w, wy = h * 0.46 + Math.sin(t * 0.55) * h * 0.05;
-    const wl = u * 0.58;
-    ctx.save();
-    ctx.translate(wx, wy);
-    const wg = ctx.createLinearGradient(0, -wl * 0.18, 0, wl * 0.18);
-    wg.addColorStop(0, "#24567c"); wg.addColorStop(0.55, "#123454"); wg.addColorStop(1, "#54829c");
-    ctx.fillStyle = wg;
-    const tailBeat = Math.sin(t * 1.4) * wl * 0.06;
-    ctx.beginPath();
-    ctx.moveTo(wl * 0.48, 0);
-    ctx.bezierCurveTo(wl * 0.30, -wl * 0.15, -wl * 0.10, -wl * 0.16, -wl * 0.46, tailBeat);
-    ctx.lineTo(-wl * 0.60, -wl * 0.10 + tailBeat * 1.4);
-    ctx.lineTo(-wl * 0.52, tailBeat * 1.1);
-    ctx.lineTo(-wl * 0.60, wl * 0.10 + tailBeat * 1.4);
-    ctx.lineTo(-wl * 0.46, tailBeat + wl * 0.02);
-    ctx.bezierCurveTo(-wl * 0.10, wl * 0.14, wl * 0.28, wl * 0.16, wl * 0.48, 0);
-    ctx.closePath(); ctx.fill();
-    // Long graceful pectoral flipper
-    ctx.fillStyle = "#184266";
-    ctx.beginPath(); ctx.moveTo(wl * 0.14, wl * 0.08);
-    ctx.quadraticCurveTo(wl * 0.04, wl * 0.24, -wl * 0.14, wl * 0.22);
-    ctx.quadraticCurveTo(0, wl * 0.12, wl * 0.04, wl * 0.06); ctx.closePath(); ctx.fill();
-    ctx.restore();
-
-    // 4 sleek reef sharks patrolling in depth-sorted foreground & midground
-    for (let s = 0; s < 4; s++) {
-      const dir = s % 2 === 0 ? 1 : -1;
-      const prog = ((t * (0.07 + s * 0.015) + s * 0.28) % 1.4) - 0.2;
-      const sx = (dir > 0 ? prog : 1 - prog) * w;
-      const sy = h * (0.24 + s * 0.18) + Math.sin(t * 1.1 + s * 2.0) * h * 0.04;
-      const sl = u * (0.14 + (s % 2) * 0.07);
-      const wag = Math.sin(t * 4.2 + s * 1.8) * sl * 0.08;
-      ctx.save(); ctx.translate(sx, sy); ctx.scale(dir, 1);
-      const sg = ctx.createLinearGradient(0, -sl * 0.14, 0, sl * 0.14);
-      sg.addColorStop(0, "#4c728c"); sg.addColorStop(0.55, "#7498b0"); sg.addColorStop(1, "#cfe0ec");
-      ctx.fillStyle = sg;
-      ctx.beginPath();
-      ctx.moveTo(sl * 0.50, 0);
-      ctx.bezierCurveTo(sl * 0.26, -sl * 0.14, -sl * 0.16, -sl * 0.12, -sl * 0.48, wag);
-      ctx.lineTo(-sl * 0.64, -sl * 0.18 + wag); ctx.lineTo(-sl * 0.54, wag); ctx.lineTo(-sl * 0.60, sl * 0.12 + wag);
-      ctx.lineTo(-sl * 0.48, wag + sl * 0.02);
-      ctx.bezierCurveTo(-sl * 0.14, sl * 0.10, sl * 0.26, sl * 0.12, sl * 0.50, 0);
-      ctx.closePath(); ctx.fill();
-      // Iconic shark dorsal fin
-      ctx.fillStyle = "#3c6078";
-      ctx.beginPath(); ctx.moveTo(sl * 0.10, -sl * 0.09); ctx.quadraticCurveTo(sl * 0.02, -sl * 0.28, -sl * 0.08, -sl * 0.08); ctx.closePath(); ctx.fill();
-      ctx.restore();
-    }
-    applyPaletteOverlay(ctx, w, h, palKey);
-    return true;
-  }
-
-  // =========================================================================
-  // 19. HI-DEF OS X FLURRY (luminous silky multi-tendril additive incandescent plasma star)
-  // =========================================================================
-  function drawHiDefFlurry(ctx, w, h, elapsed, palKey) {
-    const t = elapsed * 0.95, u = Math.min(w, h);
-    ctx.fillStyle = "#000000"; ctx.fillRect(0, 0, w, h);
-
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    const cx = w * 0.5 + Math.sin(t * 0.55) * u * 0.08;
-    const cy = h * 0.5 + Math.cos(t * 0.47) * u * 0.06;
-
-    // Incandescent pulsing plasma star core
-    const coreG = ctx.createRadialGradient(cx, cy, 0, cx, cy, u * 0.16);
-    coreG.addColorStop(0.0, "rgba(255, 250, 255, 0.92)");
-    coreG.addColorStop(0.28, `hsla(${(t * 28) % 360}, 95%, 65%, 0.42)`);
-    coreG.addColorStop(1.0, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = coreG; ctx.beginPath(); ctx.arc(cx, cy, u * 0.16, 0, Math.PI * 2); ctx.fill();
-
-    // 7 lush swirling Mac OS X Flurry plasma tendrils radiating out from the glowing core!
-    const streams = 7;
-    for (let s = 0; s < streams; s++) {
-      const baseHue = (s * 48 + t * 24) % 360;
-      const baseAng = (s / streams) * Math.PI * 2 + Math.sin(t * 0.65 + s) * 0.65;
-      for (let p = 0; p < 44; p++) {
-        const age = p / 43;
-        const pt = t - age * 0.85;
-        const swirl = baseAng + Math.sin(pt * 1.45 + s * 1.7 + age * 2.8) * 1.15 + age * 1.65;
-        const rad = age * u * 0.48 * (0.75 + 0.25 * Math.sin(pt * 1.1 + s));
-        const px = cx + Math.cos(swirl) * rad;
-        const py = cy + Math.sin(swirl) * rad * 0.84;
-        const puffR = u * (0.014 + Math.sin(age * Math.PI) * 0.062 + age * 0.025);
-        const alpha = Math.pow(1 - age, 1.35) * 0.28;
-        const hue = (baseHue + age * 72) % 360;
-        const g = ctx.createRadialGradient(px, py, 0, px, py, puffR);
-        g.addColorStop(0.0, `hsla(${hue}, 100%, ${Math.round(84 - age * 28)}%, ${(alpha * 1.5).toFixed(3)})`);
-        g.addColorStop(0.45, `hsla(${hue}, 96%, 56%, ${alpha.toFixed(3)})`);
-        g.addColorStop(1.0, `hsla(${hue}, 92%, 38%, 0)`);
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(px, py, puffR, 0, Math.PI * 2); ctx.fill();
-      }
-    }
-    ctx.restore();
-    applyPaletteOverlay(ctx, w, h, palKey);
-    return true;
-  }
-
-  // =========================================================================
-  // 20. HI-DEF AFTER DARK DAREDEVIL DAN (stadium spotlights, school buses, blazing fire ring & stunt jumper)
+  // 18. HI-DEF AFTER DARK DAREDEVIL DAN (stadium spotlights, school buses, blazing fire ring & stunt jumper)
   // =========================================================================
   function drawHiDefDaredevil(ctx, w, h, elapsed, palKey) {
     const t = elapsed * 0.95, u = Math.min(w, h);
@@ -4924,8 +4801,6 @@
     if (mode === "plus95_insidepc") return drawHiDefInsidePC(ctx, w, h, elapsed, palKey);
     if (mode === "plus95_travel") return drawHiDefPlusTravel(ctx, w, h, elapsed, palKey);
     if (mode === "plus95_mystery") return drawHiDefPlusMystery(ctx, w, h, elapsed, palKey);
-    if (mode === "sgi_atlantis") return drawHiDefAtlantis(ctx, w, h, elapsed, palKey);
-    if (mode === "osx_flurry") return drawHiDefFlurry(ctx, w, h, elapsed, palKey);
     if (mode === "ad_daredevil") return drawHiDefDaredevil(ctx, w, h, elapsed, palKey);
     if (mode === "osx_beach") return drawHiDefOsxBeach(ctx, w, h, elapsed, palKey);
     if (mode === "osx_forest") return drawHiDefOsxForest(ctx, w, h, elapsed, palKey);

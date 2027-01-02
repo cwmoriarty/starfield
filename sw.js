@@ -1,4 +1,4 @@
-const CACHE_NAME = "starfield-v2.2.0";
+const CACHE_NAME = "starfield-v2.3.0";
 
 const PRECACHE_URLS = [
   "./",

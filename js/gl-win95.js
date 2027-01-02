@@ -1602,6 +1602,8 @@
     ].filter((p) => p.length > 3);
 
     return {
+      grid,
+      gridSize: N,
       walls: makeMesh(gl, { pos: wPos, norm: wNorm, uv: wUV, indices: wIdx }),
       posters: pc > 0 ? makeMesh(gl, { pos: pPos, norm: pNorm, uv: pUV, indices: pIdx }) : null,
       floor: makeMesh(gl, { pos: fPos, norm: fNorm, uv: fUV, indices: fIdx }),
@@ -1983,12 +1985,13 @@
       return true;
     }
 
-    render(mode, elapsed, palKey, clockText, isHD, density) {
+    render(mode, elapsed, palKey, clockText, isHD, density, opts = null) {
       const gl = this.gl;
       if (!gl || this.contextLost || gl.isContextLost?.()) return false;
       const pal = GL_PAL[palKey] || GL_PAL.ega;
       const t = elapsed * 0.42;
       const dens = density || "normal";
+      const cfg = opts || {};
       const useRetroFBO = !isHD && this.canvas.width > 0 && this.canvas.height > 0 && this.ensureRetroFBO(this.canvas.width, this.canvas.height);
 
       if (useRetroFBO) {
@@ -2019,12 +2022,12 @@
       gl.uniformMatrix4fv(this.loc.uProj, false, this.projMat);
 
       let drawn = true;
-      if (mode === "pipes3d") this.renderPipes(t, pal, dens);
-      else if (mode === "maze3d") this.renderMaze(t, pal, Boolean(isHD));
-      else if (mode === "maze3d_hd") this.renderMaze(t, pal, true);
+      if (mode === "pipes3d") this.renderPipes(t, pal, dens, cfg);
+      else if (mode === "maze3d") this.renderMaze(t, pal, Boolean(isHD), cfg);
+      else if (mode === "maze3d_hd") this.renderMaze(t, pal, true, cfg);
       else if (mode === "flowerbox3d") this.renderFlowerBox(t, pal, dens);
       else if (mode === "flyingobjects3d") this.renderFlyingObjects(t, pal);
-      else if (mode === "text3d") this.renderText3D(t, pal, clockText || "OpenGL");
+      else if (mode === "text3d") this.renderText3D(t, pal, clockText || "OpenGL", cfg);
       else if (mode === "sgi_gears") this.renderGears(t, pal);
       else if (mode === "sgi_atlantis") this.renderAtlantis(t, pal, Boolean(isHD));
       else if (mode === "beos_teapot") this.renderBeOSTeapot(t, pal);
@@ -2037,7 +2040,7 @@
       else if (mode === "x11_superquadrics") this.renderSuperquadrics(t, pal);
       else if (mode === "next_swirl") this.renderNextCube(t, pal);
       else if (mode === "next_polyhedra") this.renderNextPolyhedra(t, pal);
-      else if (mode === "osx_flurry") this.renderFlurry(t, pal, Boolean(isHD), dens);
+      else if (mode === "osx_flurry") this.renderFlurry(t, pal, Boolean(isHD), dens, cfg);
       else drawn = false;
 
       if (useRetroFBO) {
@@ -2063,7 +2066,7 @@
     }
 
     // 1. Authentic Win95 sspipes.scr: Fixed camera, dense edge-to-edge growing pipes, tight elbows & glossy specular stripes!
-    renderPipes(t, pal, density) {
+    renderPipes(t, pal, density, cfg = {}) {
       const gl = this.gl;
       const headCount = density === "low" ? 2 : density === "high" ? 6 : 4;
       const growRate = headCount <= 2 ? 36.0 : headCount >= 6 ? 62.0 : 48.0;
@@ -2108,8 +2111,10 @@
       gl.uniform1f(this.loc.uSpecStrength, 0.98);
       gl.uniform1f(this.loc.uAmbient, 0.24);
 
-      // Pass 1: Cylinders — supports solid Win95 glossy pipes AND alternating Candy-Cane striped pipes!
-      const useCandy = (cycle % 3) === 2 && this.candyPipeTex;
+      // Pass 1: Cylinders — supports solid Win95 glossy pipes AND Candy-Cane striped pipes!
+      const surfMode = cfg.pipeSurface || "auto";
+      const jointMode = cfg.pipeJoint || "mixed";
+      const useCandy = this.candyPipeTex && (surfMode === "candy" || (surfMode === "auto" && (cycle % 3) === 2));
       if (useCandy) {
         gl.uniform1f(this.loc.uUseTex, 1.0);
         gl.activeTexture(gl.TEXTURE0);
@@ -2136,47 +2141,57 @@
       if (useCandy) gl.uniform1f(this.loc.uUseTex, 0.0);
 
       // Pass 2: Flange collar rings (Win95 Mixed joint style)
-      bindMeshAttribs(gl, this.loc, this.flange);
-      for (let i = 0; i < visCount; i++) {
-        const it = this.pipes[i];
-        if (it.kind !== "flange") continue;
-        const col = useCandy ? [0.92, 0.78, 0.24] : pal.pipes[it.colorIdx % pal.pipes.length];
-        gl.uniform3f(this.loc.uColor, col[0], col[1], col[2]);
-        gl.uniformMatrix4fv(this.loc.uModel, false, it.model);
-        gl.drawElements(gl.TRIANGLES, this.flange.count, this.flange.idxType, 0);
+      if (jointMode === "mixed") {
+        bindMeshAttribs(gl, this.loc, this.flange);
+        for (let i = 0; i < visCount; i++) {
+          const it = this.pipes[i];
+          if (it.kind !== "flange") continue;
+          const col = useCandy ? [0.92, 0.78, 0.24] : pal.pipes[it.colorIdx % pal.pipes.length];
+          gl.uniform3f(this.loc.uColor, col[0], col[1], col[2]);
+          gl.uniformMatrix4fv(this.loc.uModel, false, it.model);
+          gl.drawElements(gl.TRIANGLES, this.flange.count, this.flange.idxType, 0);
+        }
       }
 
-      // Pass 3: Ball elbow joints
+      // Pass 3: Ball / Smooth Elbow joints
       gl.uniform1f(this.loc.uShininess, 104.0);
       bindMeshAttribs(gl, this.loc, this.sphere);
+      const jointScale = jointMode === "ball" ? 1.14 : jointMode === "elbow" ? 0.84 : 1.0;
       for (let i = 0; i < visCount; i++) {
         const it = this.pipes[i];
-        if (it.kind !== "ball") continue;
+        if (it.kind !== "ball" && !(jointMode !== "mixed" && it.kind === "teapot")) continue;
         const col = pal.pipes[it.colorIdx % pal.pipes.length];
         gl.uniform3f(this.loc.uColor, col[0], col[1], col[2]);
-        gl.uniformMatrix4fv(this.loc.uModel, false, it.model);
+        if (jointScale !== 1.0) {
+          m4.fromEulerTranslateScaleInto(this.tmpMat, it.pos[0], it.pos[1], it.pos[2], 0, 0, 0, jointScale, jointScale, jointScale);
+          gl.uniformMatrix4fv(this.loc.uModel, false, this.tmpMat);
+        } else {
+          gl.uniformMatrix4fv(this.loc.uModel, false, it.model);
+        }
         gl.drawElements(gl.TRIANGLES, this.sphere.count, this.sphere.idxType, 0);
       }
 
-      // Pass 4: Utah Teapot Easter eggs (in pipe's own glossy material color!)
-      gl.uniform1f(this.loc.uShininess, 118.0);
-      gl.uniform1f(this.loc.uSpecStrength, 1.0);
-      bindMeshAttribs(gl, this.loc, this.teapot);
-      for (let i = 0; i < visCount; i++) {
-        const it = this.pipes[i];
-        if (it.kind !== "teapot") continue;
-        const col = pal.pipes[it.colorIdx % pal.pipes.length];
-        gl.uniform3f(this.loc.uColor, col[0], col[1], col[2]);
-        m4.fromEulerTranslateScaleInto(this.tmpMat, it.pos[0], it.pos[1], it.pos[2], 0, it.rot, 0, 0.95, 0.95, 0.95);
-        gl.uniformMatrix4fv(this.loc.uModel, false, this.tmpMat);
-        gl.drawElements(gl.TRIANGLES, this.teapot.count, this.teapot.idxType, 0);
+      // Pass 4: Utah Teapot Easter eggs (in Mixed mode!)
+      if (jointMode === "mixed") {
+        gl.uniform1f(this.loc.uShininess, 118.0);
+        gl.uniform1f(this.loc.uSpecStrength, 1.0);
+        bindMeshAttribs(gl, this.loc, this.teapot);
+        for (let i = 0; i < visCount; i++) {
+          const it = this.pipes[i];
+          if (it.kind !== "teapot") continue;
+          const col = pal.pipes[it.colorIdx % pal.pipes.length];
+          gl.uniform3f(this.loc.uColor, col[0], col[1], col[2]);
+          m4.fromEulerTranslateScaleInto(this.tmpMat, it.pos[0], it.pos[1], it.pos[2], 0, it.rot, 0, 0.95, 0.95, 0.95);
+          gl.uniformMatrix4fv(this.loc.uModel, false, this.tmpMat);
+          gl.drawElements(gl.TRIANGLES, this.teapot.count, this.teapot.idxType, 0);
+        }
       }
     }
 
     // 2. Dual-mode 3D Maze:
     //    - isHD=false (`maze3d`): pixel-perfect 1995 ssmaze.scr (64x64 NEAREST, zero fog, flat GL_MODULATE)
     //    - isHD=true (`maze3d_hd`): 512x512 mipmapped+anisotropic textures, dual-light Blinn-Phong, warm corridor fog & chrome polyhedra
-    renderMaze(t, pal, isHD) {
+    renderMaze(t, pal, isHD, cfg = {}) {
       const gl = this.gl;
       const mz = this.maze;
       if (isHD && !this.texHD) this.texHD = buildMazeTexturesHD(gl);
@@ -2218,7 +2233,10 @@
       gl.uniform3f(this.loc.uLightPos, cx, 0.90, cz);
       gl.uniform3f(this.loc.uLight2Pos, cx + Math.cos(ang) * 2.4, 0.85, cz + Math.sin(ang) * 2.4);
 
-      const themeIdx = Math.floor((t * 2.15) / Math.max(1, mz.totalDur)) & 3;
+      const themeMap = { brick: 0, marble: 1, psych: 2, stone: 3 };
+      const themeIdx = (cfg.mazeTheme && themeMap[cfg.mazeTheme] !== undefined)
+        ? themeMap[cfg.mazeTheme]
+        : (Math.floor((t * 2.15) / Math.max(1, mz.totalDur)) & 3);
       const wallTex = texSet.walls ? texSet.walls[themeIdx] : texSet.brick;
       const floorTex = texSet.floors ? texSet.floors[themeIdx] : texSet.floor;
       const ceilTex = texSet.ceilings ? texSet.ceilings[themeIdx] : texSet.ceiling;
@@ -2272,6 +2290,83 @@
         bindAndDraw(gl, this.loc, this.icosaMesh, this.tmpMat, isHD ? [0.82, 0.88, 0.96] : [0.72, 0.75, 0.80],
           isHD ? { shininess: 128, spec: 1.0, ambient: 0.32, chrome: true } : { shininess: 64, spec: 0.75, ambient: 0.36 });
       }
+
+      // Authentic Win95 ssmaze.scr translucent orthographic overlay mini-map (Settings -> Overlay or M hotkey)
+      if (cfg.mazeOverlay && mz.grid) {
+        this.renderMazeOverlay(mz, cx, cz, ang);
+      }
+    }
+
+    renderMazeOverlay(mz, cx, cz, ang) {
+      const gl = this.gl;
+      const N = mz.gridSize || mz.grid.length;
+      const aspect = this.aspect || 1.333;
+      const mapH = 0.52;
+      const mapW = mapH / Math.max(0.6, aspect);
+      const x0 = 0.94 - mapW, y0 = -0.92;
+      const cw = mapW / N, ch = mapH / N;
+      const pos = this._dynPosArr, norm = this._dynNormArr, uv = this._dynUVArr, col = this._dynColArr, idx = this._dynIdxArr;
+      let vp = 0, up2 = 0, ip = 0, vc = 0;
+
+      const addRect = (rx, ry, rw, rh, r, g, b) => {
+        const base = vc;
+        const pts = [[rx, ry], [rx + rw, ry], [rx + rw, ry + rh], [rx, ry + rh]];
+        for (const [px, py] of pts) {
+          pos[vp] = px; pos[vp + 1] = py; pos[vp + 2] = 0;
+          norm[vp] = 0; norm[vp + 1] = 0; norm[vp + 2] = 1;
+          col[vp] = r; col[vp + 1] = g; col[vp + 2] = b;
+          uv[up2] = 0; uv[up2 + 1] = 0;
+          vp += 3; up2 += 2; vc++;
+        }
+        idx[ip++] = base; idx[ip++] = base + 1; idx[ip++] = base + 2;
+        idx[ip++] = base; idx[ip++] = base + 2; idx[ip++] = base + 3;
+      };
+
+      // Translucent backing frame
+      addRect(x0 - 0.012, y0 - 0.012, mapW + 0.024, mapH + 0.024, 0.04, 0.07, 0.14);
+      // Maze wall grid cells (inverted Z so north is up)
+      for (let z = 0; z < N; z++) {
+        for (let x = 0; x < N; x++) {
+          if (mz.grid[z][x]) {
+            addRect(x0 + x * cw, y0 + (N - 1 - z) * ch, cw * 0.96, ch * 0.96, 0.68, 0.72, 0.80);
+          }
+        }
+      }
+      // Start (green), Smiley goal (gold), Flip polyhedra (cyan)
+      addRect(x0 + (mz.startBanner.x - 0.30) * cw, y0 + (N - mz.startBanner.z - 0.30) * ch, cw * 0.60, ch * 0.60, 0.18, 0.92, 0.28);
+      addRect(x0 + (mz.smiley.x - 0.34) * cw, y0 + (N - mz.smiley.z - 0.34) * ch, cw * 0.68, ch * 0.68, 1.0, 0.86, 0.12);
+      for (const mk of mz.markers) {
+        addRect(x0 + (mk.x - 0.26) * cw, y0 + (N - mk.z - 0.26) * ch, cw * 0.52, ch * 0.52, 0.24, 0.86, 1.0);
+      }
+      // Directional white player arrow triangle
+      const px = x0 + cx * cw, py = y0 + (N - cz) * ch;
+      const dx = Math.cos(ang), dy = -Math.sin(ang);
+      const rx = -dy, ry = dx;
+      const base = vc;
+      const triPts = [
+        [px + dx * cw * 0.58, py + dy * ch * 0.58],
+        [px - dx * cw * 0.36 + rx * cw * 0.34, py - dy * ch * 0.36 + ry * ch * 0.34],
+        [px - dx * cw * 0.36 - rx * cw * 0.34, py - dy * ch * 0.36 - ry * ch * 0.34]
+      ];
+      for (const [tx, ty] of triPts) {
+        pos[vp] = tx; pos[vp + 1] = ty; pos[vp + 2] = 0;
+        norm[vp] = 0; norm[vp + 1] = 0; norm[vp + 2] = 1;
+        col[vp] = 1.0; col[vp + 1] = 0.24; col[vp + 2] = 0.18;
+        uv[up2] = 0; uv[up2 + 1] = 0;
+        vp += 3; up2 += 2; vc++;
+      }
+      idx[ip++] = base; idx[ip++] = base + 1; idx[ip++] = base + 2;
+
+      gl.uniformMatrix4fv(this.loc.uProj, false, this.idMat);
+      gl.uniformMatrix4fv(this.loc.uView, false, this.idMat);
+      gl.uniform1f(this.loc.uFogDensity, 0.0);
+      gl.disable(gl.DEPTH_TEST);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      this.drawDynamicTyped(vp, ip, this.idMat, [1, 1, 1], { vertColor: true, unlitTex: true, alpha: 0.78 });
+      gl.disable(gl.BLEND);
+      gl.enable(gl.DEPTH_TEST);
+      gl.uniformMatrix4fv(this.loc.uProj, false, this.projMat);
     }
 
     // 3. Authentic Win95 ssflwbox.scr: True smooth Cube <-> Sphere <-> 6-Petal Flower <-> 8-Point Star morph + linear wall bounce!
@@ -2628,7 +2723,7 @@
     }
 
     // 5. Authentic Win95 sstext3d.scr: Per-character cached 3D extruded glyphs (zero 1Hz VBO rebuild hitch on live HH:MM:SS clock!)
-    renderText3D(t, pal, text) {
+    renderText3D(t, pal, text, cfg = {}) {
       const gl = this.gl;
       const str = String(text || "OpenGL").slice(0, 16);
       let totalAdv = 0;
@@ -2652,8 +2747,10 @@
 
       const bx = (tri(t * 0.24) * 2 - 1) * 0.65 * Math.min(1.4, aspect);
       const by = (tri(t * 0.19 + 0.4) * 2 - 1) * 0.55;
-      // Cycle authentic Win95 sstext3d.scr motion styles: See-Saw, Spin, Wobble, Tumble
-      const spinStyle = Math.floor(t / 12.0) % 4;
+      const spinMap = { seesaw: 0, spin: 1, wobble: 2, tumble: 3 };
+      const spinStyle = (cfg.textSpin && spinMap[cfg.textSpin] !== undefined)
+        ? spinMap[cfg.textSpin]
+        : (Math.floor(t / 12.0) % 4);
       let rx, ry, rz;
       if (spinStyle === 0) { rx = Math.sin(t * 0.92) * 0.24; ry = Math.sin(t * 1.45) * 0.68; rz = Math.cos(t * 0.64) * 0.08; }
       else if (spinStyle === 1) { rx = 0.18; ry = t * 1.45; rz = 0.0; }
@@ -2661,18 +2758,21 @@
       else { rx = t * 0.95; ry = t * 1.25; rz = t * 0.55; }
       m4.fromEulerTranslateScaleInto(this.tmpMat, bx, by, 0, rx, ry, rz, spanScale, spanScale, spanScale);
 
+      const isChrome = cfg.textSurface !== "solid";
+      const baseCol = isChrome ? [0.88, 0.76, 0.44] : [0.24, 0.68, 0.96];
       let curX = -totalAdv * 0.5;
       for (let i = 0; i < entries.length; i++) {
         const e = entries[i];
         const gx = curX + e.adv * 0.5;
         curX += e.adv;
         if (!e.mesh) continue;
-        // Fast inline local X offset multiplication: tmpMat2 = tmpMat * Translate(gx, 0, 0)
         this.tmpMat2.set(this.tmpMat);
         this.tmpMat2[12] = this.tmpMat[0] * gx + this.tmpMat[12];
         this.tmpMat2[13] = this.tmpMat[1] * gx + this.tmpMat[13];
         this.tmpMat2[14] = this.tmpMat[2] * gx + this.tmpMat[14];
-        bindAndDraw(gl, this.loc, e.mesh, this.tmpMat2, [0.88, 0.76, 0.44], { chrome: true, shininess: 132, spec: 1.0, ambient: 0.28 });
+        bindAndDraw(gl, this.loc, e.mesh, this.tmpMat2, baseCol, {
+          chrome: isChrome, shininess: isChrome ? 132 : 76, spec: isChrome ? 1.0 : 0.75, ambient: 0.28
+        });
       }
     }
 
@@ -3185,7 +3285,7 @@
     // 18. Official Mac OS X 10.2 Jaguar Flurry (Calum Robinson BSD Particle Physics):
     // All 5 chromatic smoke streams erupt from ONE shared incandescent white-hot central star core
     // and whip outward into wide velvety blue/cyan/magenta/emerald/orange plumes across pure black!
-    renderFlurry(t, pal, isHD, density) {
+    renderFlurry(t, pal, isHD, density, cfg = {}) {
       const gl = this.gl;
       const aspect = this.aspect || 1.333;
       const eye = this.tmpEye, target = this.tmpTarget, up = this.tmpUp;
@@ -3234,11 +3334,20 @@
       const pos = this._dynPosArr, norm = this._dynNormArr, uv = this._dynUVArr, col = this._dynColArr, idx = this._dynIdxArr;
       let vp = 0, up2 = 0, ip = 0, vc = 0;
 
-      // Palette hues anchored around classic Jaguar Flurry (cobalt blue, cyan, violet-magenta, emerald, warm orange-gold)
-      const streamHues = [0.60, 0.51, 0.78, 0.38, 0.08];
+      // Official Mac OS X 10.2–10.5 Flurry presets (Classic, Fire, Water, Psychedelic, RGB)
+      const preset = cfg.flurryPreset || "classic";
+      const presetHues = {
+        classic: [0.60, 0.51, 0.78, 0.38, 0.08],
+        fire: [0.02, 0.06, 0.11, 0.98, 0.09],
+        water: [0.54, 0.58, 0.63, 0.48, 0.67],
+        psychedelic: [0.84, 0.16, 0.46, 0.68, 0.96],
+        rgb: [0.00, 0.33, 0.66, 0.00, 0.66]
+      };
+      const streamHues = presetHues[preset] || presetHues.classic;
+      const hueDrift = preset === "psychedelic" ? ft * 0.14 : (preset === "classic" ? ft * 0.036 : ft * 0.012);
 
       for (let s = 0; s < numStreams; s++) {
-        const hueBase = ft * 0.036 + streamHues[s];
+        const hueBase = hueDrift + streamHues[s];
         const spinDir = s % 2 === 0 ? 1 : -1;
         for (let k = 0; k < perStream; k++) {
           const age = (k + 0.5) / perStream;

@@ -580,11 +580,12 @@
       drawWingPixels(g, w, h, 34, 27, pose.front, 1);
     }, TOASTER_PAL));
 
-    // 2. 3-Shade 22x18 Pixel-Art Toast Slices (Light Golden, Classic Medium, Dark Burnt)
+    // 2. 4-Shade 22x18 Pixel-Art Toast Slices (Light Golden, Classic Medium, Dark, Burnt!)
     const toastSets = [
+      [null, "#000000", "#8e5822", "#b47834", "#f0c874", "#ffe49e"],
       [null, "#000000", "#683b12", "#8e5522", "#d9a95b", "#f2cf88"],
       [null, "#000000", "#4d270a", "#733f15", "#b8823c", "#d9a85c"],
-      [null, "#000000", "#261205", "#45230d", "#6e4622", "#8f6236"],
+      [null, "#000000", "#1a0c04", "#2e1608", "#482a14", "#623d20"],
     ];
     const toasts = toastSets.map((pal) => buildIndexedSprite(22, 18, (g, w, h) => {
       // Isometric angled flat slice of bread with curved crown & 2px 3D bottom/right crust thickness
@@ -1091,7 +1092,9 @@
           const y = Math.round(h * (lane + (p - 0.5) * 0.56));
           if (spr && hw) {
             if (i % 3 === 1) {
-              hw.drawSprite(ctx, spr.toasts[i % 3], x, y, pixScale, false);
+              const td = window.__starfieldSaverOpts?.toastDarkness;
+              const tIdx = td === "light" ? 0 : td === "medium" ? 1 : td === "dark" ? 2 : td === "burnt" ? 3 : (i % 4);
+              hw.drawSprite(ctx, spr.toasts[tIdx], x, y, pixScale, false);
             } else {
               const cel = celSeq[(Math.floor(t * 9.5 + i * 2) % 6 + 6) % 6];
               hw.drawSprite(ctx, spr.toasters[cel], x, y, pixScale, false);

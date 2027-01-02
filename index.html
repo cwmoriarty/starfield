@@ -389,6 +389,15 @@
             </div>
           </div>
           <div class="sub-field">
+            <label for="opt-aspect">Aspect:</label>
+            <div class="win95-select-wrap">
+              <select id="opt-aspect" class="win95-select">
+                <option value="fill" selected>Fill</option>
+                <option value="4:3">4:3 CRT</option>
+              </select>
+            </div>
+          </div>
+          <div class="sub-field">
             <label for="opt-aa">Antialiasing:</label>
             <div class="win95-select-wrap">
               <select id="opt-aa" class="win95-select"></select>
@@ -440,8 +449,92 @@
           </label>
           <label class="win95-check">
             <input type="checkbox" id="opt-featured">
-            <span>Featured classics only (32)</span>
+            <span>Featured classics only (<span id="opt-featured-count">32</span>)</span>
           </label>
+        </fieldset>
+
+        <fieldset id="saver-opts-group" class="win95-group" hidden>
+          <legend id="saver-opts-legend">Saver</legend>
+          <div class="sub-field" data-saver-opt="maze3d">
+            <label for="opt-maze-theme">Theme:</label>
+            <div class="win95-select-wrap">
+              <select id="opt-maze-theme" class="win95-select">
+                <option value="auto" selected>Auto Cycle</option>
+                <option value="brick">Red Brick</option>
+                <option value="marble">Marble</option>
+                <option value="psych">Psychedelic</option>
+                <option value="stone">Stone</option>
+              </select>
+            </div>
+          </div>
+          <label class="win95-check" data-saver-opt="maze3d">
+            <input type="checkbox" id="opt-maze-overlay">
+            <span>Overlay map (M)</span>
+          </label>
+          <div class="sub-field" data-saver-opt="pipes3d">
+            <label for="opt-pipe-joint">Joints:</label>
+            <div class="win95-select-wrap">
+              <select id="opt-pipe-joint" class="win95-select">
+                <option value="mixed" selected>Mixed</option>
+                <option value="ball">Ball</option>
+                <option value="elbow">Elbow</option>
+              </select>
+            </div>
+          </div>
+          <div class="sub-field" data-saver-opt="pipes3d">
+            <label for="opt-pipe-surface">Surface:</label>
+            <div class="win95-select-wrap">
+              <select id="opt-pipe-surface" class="win95-select">
+                <option value="auto" selected>Auto</option>
+                <option value="solid">Solid</option>
+                <option value="candy">Candy Cane</option>
+              </select>
+            </div>
+          </div>
+          <div class="sub-field" data-saver-opt="ad_toasters">
+            <label for="opt-toast-dark">Toast:</label>
+            <div class="win95-select-wrap">
+              <select id="opt-toast-dark" class="win95-select">
+                <option value="light">Light</option>
+                <option value="medium" selected>Medium</option>
+                <option value="dark">Dark</option>
+                <option value="burnt">Burnt</option>
+              </select>
+            </div>
+          </div>
+          <div class="sub-field" data-saver-opt="text3d">
+            <label for="opt-text-spin">Motion:</label>
+            <div class="win95-select-wrap">
+              <select id="opt-text-spin" class="win95-select">
+                <option value="auto" selected>Auto</option>
+                <option value="seesaw">See-Saw</option>
+                <option value="spin">Spin</option>
+                <option value="wobble">Wobble</option>
+                <option value="tumble">Tumble</option>
+              </select>
+            </div>
+          </div>
+          <div class="sub-field" data-saver-opt="text3d">
+            <label for="opt-text-surface">Surface:</label>
+            <div class="win95-select-wrap">
+              <select id="opt-text-surface" class="win95-select">
+                <option value="chrome" selected>Chrome</option>
+                <option value="solid">Solid</option>
+              </select>
+            </div>
+          </div>
+          <div class="sub-field" data-saver-opt="osx_flurry">
+            <label for="opt-flurry-preset">Preset:</label>
+            <div class="win95-select-wrap">
+              <select id="opt-flurry-preset" class="win95-select">
+                <option value="classic" selected>Classic</option>
+                <option value="fire">Fire</option>
+                <option value="water">Water</option>
+                <option value="psychedelic">Psychedelic</option>
+                <option value="rgb">RGB</option>
+              </select>
+            </div>
+          </div>
         </fieldset>
 
         <footer class="win95-footer">
@@ -466,7 +559,7 @@
           <div class="desk-glyph glyph-crt"></div>
           <div>
             <p class="about-name"><strong>Starfield Screen Saver Pack</strong></p>
-            <p class="about-meta">Version 2.2 (1982-2009 Edition)<br>176 savers / 6 vintage selector UIs</p>
+            <p class="about-meta">Version 2.3 (1982-2009 Edition)<br><span id="about-saver-count">192</span> savers / 6 vintage selector UIs</p>
             <p class="about-meta"><a href="https://starfieldtv.cwmoriarty.com/" rel="noopener">starfieldtv.cwmoriarty.com</a></p>
           </div>
         </div>

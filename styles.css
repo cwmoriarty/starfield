@@ -77,6 +77,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html, body {
   margin: 0;
   padding: 0;
@@ -983,6 +987,9 @@ canvas.pixelated {
   z-index: 1000;
   background: #000000;
   cursor: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .preview-stage[hidden] {
@@ -995,6 +1002,12 @@ canvas.pixelated {
   width: 100%;
   height: 100%;
   display: block;
+}
+
+.preview-stage.is-4x3 canvas {
+  inset: auto;
+  width: min(100vw, calc(100dvh * 4 / 3));
+  height: min(100dvh, calc(100vw * 3 / 4));
 }
 
 .preview-stage canvas[hidden] {
