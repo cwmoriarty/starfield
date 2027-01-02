@@ -215,6 +215,8 @@
   const optText = document.getElementById("opt-text");
   const optUseTime = document.getElementById("opt-usetime");
   const optAudio = document.getElementById("opt-audio");
+  const optAudioVol = document.getElementById("opt-audio-vol");
+  const rowAudioVol = document.getElementById("row-audio-vol");
   const optFeatured = document.getElementById("opt-featured");
   const optFavoritesOnly = document.getElementById("opt-favorites-only");
   const optFavoritesCount = document.getElementById("opt-favorites-count");
@@ -298,6 +300,7 @@
     speedStep: 2,
     useTime: false,
     ambientAudio: false,
+    audioVolume: 70,
     featuredOnly: false,
     favoritesOnly: false,
     favorites: [],
@@ -369,6 +372,7 @@
     s.speedStep = SPEED_MAP[Number(s.speedStep)] ? Number(s.speedStep) : 2;
     s.waitMin = Math.max(1, Math.min(99, parseInt(s.waitMin, 10) || 15));
     s.ambientAudio = false; // Always start muted until user explicitly enables sound
+    s.audioVolume = Math.max(10, Math.min(100, parseInt(s.audioVolume, 10) || 70));
     s.featuredOnly = Boolean(s.featuredOnly);
     s.favoritesOnly = Boolean(s.favoritesOnly);
     s.favorites = Array.isArray(s.favorites) ? s.favorites.filter((id) => MODE_IDS.has(id)) : [];
@@ -946,40 +950,124 @@
   let customPhotoUrls = [];
   window.__starfieldCustomPhotos = [];
 
+  const PHOTO_DB_NAME = "starfield_photos_v1";
+  const PHOTO_STORE = "photos";
+
+  function openPhotoDB() {
+    return new Promise((resolve, reject) => {
+      if (typeof indexedDB === "undefined") { reject(new Error("no idb")); return; }
+      const req = indexedDB.open(PHOTO_DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(PHOTO_STORE)) db.createObjectStore(PHOTO_STORE);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error("idb open failed"));
+    });
+  }
+
+  async function savePhotoBlobsToDB(blobs) {
+    try {
+      const db = await openPhotoDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(PHOTO_STORE, "readwrite");
+        const store = tx.objectStore(PHOTO_STORE);
+        store.clear();
+        blobs.forEach((blob, idx) => store.put(blob, `p_${idx}`));
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    } catch {}
+  }
+
+  async function clearPhotoDB() {
+    try {
+      const db = await openPhotoDB();
+      await new Promise((resolve) => {
+        const tx = db.transaction(PHOTO_STORE, "readwrite");
+        tx.objectStore(PHOTO_STORE).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+      db.close();
+    } catch {}
+  }
+
+  function decodeBlobsToImages(blobs) {
+    for (const u of customPhotoUrls) { try { URL.revokeObjectURL(u); } catch {} }
+    customPhotoUrls = [];
+    if (!blobs || !blobs.length) {
+      window.__starfieldCustomPhotos = [];
+      syncCustomPhotosUI();
+      return Promise.resolve([]);
+    }
+    return new Promise((resolve) => {
+      const loaded = [];
+      let pending = blobs.length;
+      for (const blob of blobs) {
+        const url = URL.createObjectURL(blob);
+        customPhotoUrls.push(url);
+        const img = new Image();
+        img.onload = () => {
+          loaded.push(img);
+          pending--;
+          if (pending <= 0) {
+            window.__starfieldCustomPhotos = loaded;
+            syncCustomPhotosUI();
+            resolve(loaded);
+          }
+        };
+        img.onerror = () => {
+          pending--;
+          if (pending <= 0) {
+            window.__starfieldCustomPhotos = loaded;
+            syncCustomPhotosUI();
+            resolve(loaded);
+          }
+        };
+        img.src = url;
+      }
+    });
+  }
+
+  async function compressPhotoForStorage(file) {
+    try {
+      const url = URL.createObjectURL(file);
+      const img = await new Promise((res, rej) => {
+        const el = new Image();
+        el.onload = () => res(el);
+        el.onerror = rej;
+        el.src = url;
+      });
+      URL.revokeObjectURL(url);
+      const maxDim = 1920;
+      const scale = Math.min(1, maxDim / Math.max(1, img.naturalWidth, img.naturalHeight));
+      const tw = Math.max(1, Math.round(img.naturalWidth * scale));
+      const th = Math.max(1, Math.round(img.naturalHeight * scale));
+      const c = document.createElement("canvas");
+      c.width = tw;
+      c.height = th;
+      c.getContext("2d").drawImage(img, 0, 0, tw, th);
+      const blob = await new Promise((res) => c.toBlob(res, "image/jpeg", 0.86));
+      return blob || file;
+    } catch {
+      return file;
+    }
+  }
+
   function syncCustomPhotosUI() {
     const count = window.__starfieldCustomPhotos.length;
     if (optPhotosCount) optPhotosCount.textContent = count > 0 ? `${count} photo${count === 1 ? "" : "s"}` : "Built-in";
     if (btnPhotosClear) btnPhotosClear.hidden = count === 0;
   }
 
-  function loadCustomPhotoFiles(fileList) {
+  async function loadCustomPhotoFiles(fileList) {
     const files = Array.from(fileList || []).filter((f) => f && f.type && f.type.startsWith("image/")).slice(0, 24);
     if (!files.length) return;
-    for (const u of customPhotoUrls) { try { URL.revokeObjectURL(u); } catch {} }
-    customPhotoUrls = [];
-    const loaded = [];
-    let pending = files.length;
-    for (const file of files) {
-      const url = URL.createObjectURL(file);
-      customPhotoUrls.push(url);
-      const img = new Image();
-      img.onload = () => {
-        loaded.push(img);
-        pending--;
-        if (pending <= 0) {
-          window.__starfieldCustomPhotos = loaded;
-          syncCustomPhotosUI();
-        }
-      };
-      img.onerror = () => {
-        pending--;
-        if (pending <= 0) {
-          window.__starfieldCustomPhotos = loaded;
-          syncCustomPhotosUI();
-        }
-      };
-      img.src = url;
-    }
+    const blobs = await Promise.all(files.map(compressPhotoForStorage));
+    await decodeBlobsToImages(blobs);
+    await savePhotoBlobsToDB(blobs);
   }
 
   function clearCustomPhotos() {
@@ -988,7 +1076,22 @@
     window.__starfieldCustomPhotos = [];
     if (optPhotosInput) optPhotosInput.value = "";
     syncCustomPhotosUI();
+    clearPhotoDB();
   }
+
+  (async function hydrateCustomPhotosFromDB() {
+    try {
+      const db = await openPhotoDB();
+      const blobs = await new Promise((resolve) => {
+        const tx = db.transaction(PHOTO_STORE, "readonly");
+        const req = tx.objectStore(PHOTO_STORE).getAll();
+        req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+        req.onerror = () => resolve([]);
+      });
+      db.close();
+      if (blobs.length > 0) await decodeBlobsToImages(blobs);
+    } catch {}
+  })();
 
   function applyFeaturedFilter() {
     const useFav = Boolean(draft.favoritesOnly && draft.favorites.length > 0);
@@ -1029,7 +1132,9 @@
       btnTrayAudio.classList.toggle("is-active", on);
       btnTrayAudio.title = on ? "Mute ambient sound" : "Enable ambient sound";
     }
-    window.StarfieldAudio?.update(on, draft.mode, !document.hidden);
+    if (rowAudioVol) rowAudioVol.hidden = !on;
+    if (optAudioVol) optAudioVol.value = String(draft.audioVolume);
+    window.StarfieldAudio?.update(on, draft.mode, !document.hidden, draft.audioVolume / 100);
   }
 
   function stepSaver(delta) {
@@ -1051,6 +1156,7 @@
       draft.speedStep !== applied.speedStep ||
       draft.useTime !== applied.useTime ||
       draft.ambientAudio !== applied.ambientAudio ||
+      draft.audioVolume !== applied.audioVolume ||
       draft.featuredOnly !== applied.featuredOnly ||
       draft.favoritesOnly !== applied.favoritesOnly ||
       draft.customText !== applied.customText ||
@@ -2066,6 +2172,7 @@
     if (optText) draft.customText = optText.value.slice(0, 24);
     draft.useTime = optUseTime.checked;
     if (optAudio) draft.ambientAudio = optAudio.checked;
+    if (optAudioVol) draft.audioVolume = Math.max(10, Math.min(100, parseInt(optAudioVol.value, 10) || 70));
     if (optFeatured) draft.featuredOnly = optFeatured.checked;
     if (optFavoritesOnly) draft.favoritesOnly = optFavoritesOnly.checked && draft.favorites.length > 0;
     if (optMazeTheme) draft.mazeTheme = optMazeTheme.value;
@@ -2090,6 +2197,7 @@
   if (optText) optText.addEventListener("input", applySubDraftLive);
   optUseTime.addEventListener("change", applySubDraftLive);
   if (optAudio) optAudio.addEventListener("change", applySubDraftLive);
+  if (optAudioVol) optAudioVol.addEventListener("input", applySubDraftLive);
   if (optFeatured) optFeatured.addEventListener("change", applySubDraftLive);
   if (optFavoritesOnly) optFavoritesOnly.addEventListener("change", applySubDraftLive);
   if (btnFav) btnFav.addEventListener("click", () => toggleFavoriteMode(draft.mode));

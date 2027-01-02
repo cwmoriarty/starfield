@@ -418,6 +418,7 @@
       this.gl = null;
       this.supported = true;
       this.failed = false;
+      this.contextLost = false;
       this.programs = Object.create(null);
       this.tex = null;
       this.texW = 0;
@@ -425,22 +426,9 @@
       this.vbo = null;
       this.vert = null;
       this.lastLinear = null;
-    }
-
-    ensureContext() {
-      if (this.gl) return true;
-      if (this.failed) return false;
-      const gl =
-        this.canvas.getContext("webgl", { antialias: false, alpha: false, depth: false, stencil: false, preserveDrawingBuffer: false }) ||
-        this.canvas.getContext("experimental-webgl", { antialias: false, alpha: false, depth: false, stencil: false });
-      if (!gl) {
-        this.supported = false;
-        this.failed = true;
-        return false;
-      }
-      this.gl = gl;
       this.canvas.addEventListener("webglcontextlost", (e) => {
         e.preventDefault();
+        this.contextLost = true;
         this.gl = null;
         this.programs = Object.create(null);
         this.tex = null;
@@ -450,6 +438,36 @@
         this.vert = null;
         this.lastLinear = null;
       });
+      this.canvas.addEventListener("webglcontextrestored", () => {
+        this.contextLost = false;
+        this.failed = false;
+        this.supported = true;
+        this.ensureContext();
+      });
+    }
+
+    ensureContext() {
+      if (this.contextLost) return false;
+      if (this.gl) {
+        if (this.gl.isContextLost?.()) {
+          this.contextLost = true;
+          this.gl = null;
+          return false;
+        }
+        return true;
+      }
+      if (this.failed) return false;
+      const gl =
+        this.canvas.getContext("webgl", { antialias: false, alpha: false, depth: false, stencil: false, preserveDrawingBuffer: false }) ||
+        this.canvas.getContext("experimental-webgl", { antialias: false, alpha: false, depth: false, stencil: false });
+      if (!gl || gl.isContextLost?.()) {
+        if (!gl) {
+          this.supported = false;
+          this.failed = true;
+        }
+        return false;
+      }
+      this.gl = gl;
       this.vert = compile(gl, gl.VERTEX_SHADER, VERT_SRC);
       this.vbo = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
@@ -550,6 +568,11 @@
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         return true;
       } catch (err) {
+        if (this.contextLost || this.gl?.isContextLost?.()) {
+          this.contextLost = true;
+          this.gl = null;
+          return false;
+        }
         console.warn("StarfieldAA disabled:", err);
         this.failed = true;
         this.supported = false;

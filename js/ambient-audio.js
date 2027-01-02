@@ -44,6 +44,7 @@
       this.lfo = null;
       this.enabled = false;
       this.active = true;
+      this.volume = 0.7;
       this.profile = "crt";
       this.mode = "";
       this.sfxTimer = 0;
@@ -204,17 +205,31 @@
 
     playToasterEvent() {
       const now = this.ctx.currentTime;
-      if (Math.random() < 0.22) {
-        // Classic crisp vintage chrome toaster pop ding
-        const osc = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(1760, now);
-        g.gain.setValueAtTime(0.0001, now);
-        g.gain.linearRampToValueAtTime(0.055, now + 0.006);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
-        osc.connect(g); g.connect(this.master);
-        osc.start(now); osc.stop(now + 0.50);
+      if (Math.random() < 0.24) {
+        // Two-part classic chrome toaster spring click + harmonic brass bell ding
+        for (const [freq, amp, dur] of [[1760, 0.052, 0.52], [3520, 0.022, 0.26], [5280, 0.008, 0.14]]) {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + 0.015);
+          g.gain.setValueAtTime(0.0001, now + 0.015);
+          g.gain.linearRampToValueAtTime(amp, now + 0.021);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.015 + dur);
+          osc.connect(g); g.connect(this.master);
+          osc.start(now + 0.015); osc.stop(now + 0.04 + dur);
+        }
+        if (this.noiseBuf) {
+          const clickSrc = this.ctx.createBufferSource();
+          clickSrc.buffer = this.noiseBuf;
+          const hp = this.ctx.createBiquadFilter();
+          hp.type = "bandpass"; hp.frequency.value = 2400; hp.Q.value = 2.2;
+          const cg = this.ctx.createGain();
+          cg.gain.setValueAtTime(0.0001, now);
+          cg.gain.linearRampToValueAtTime(0.08, now + 0.004);
+          cg.gain.exponentialRampToValueAtTime(0.0001, now + 0.022);
+          clickSrc.connect(hp); hp.connect(cg); cg.connect(this.master);
+          clickSrc.start(now); clickSrc.stop(now + 0.028);
+        }
       } else if (this.noiseBuf) {
         // Soft feathered wing flutter whoosh
         const src = this.ctx.createBufferSource();
@@ -283,9 +298,12 @@
       }
     }
 
-    update(enabled, mode, active = true) {
+    update(enabled, mode, active = true, volume = null) {
       this.enabled = Boolean(enabled);
       this.active = Boolean(active);
+      if (typeof volume === "number" && Number.isFinite(volume)) {
+        this.volume = Math.max(0.05, Math.min(1.0, volume));
+      }
       this.mode = mode || "";
       const prevProfile = this.profile;
       this.profile = profileForMode(this.mode);
@@ -295,13 +313,14 @@
         this.sfxTimer = 0;
         if (this.ctx && this.master) {
           const now = this.ctx.currentTime;
-          this.master.gain.setTargetAtTime(0.0001, now, 0.08);
+          this.master.gain.cancelScheduledValues(now);
+          this.master.gain.setTargetAtTime(0.0001, now, 0.075);
           if (this.ctx.state === "running") {
             window.setTimeout(() => {
               if ((!this.enabled || !this.active) && this.ctx && this.ctx.state === "running") {
                 this.ctx.suspend().catch(() => {});
               }
-            }, 260);
+            }, 280);
           }
         }
         return;
@@ -313,7 +332,15 @@
       }
 
       const now = this.ctx.currentTime;
-      this.master.gain.setTargetAtTime(0.22, now, 0.12);
+      const targetMaster = 0.04 + this.volume * 0.28;
+      this.master.gain.cancelScheduledValues(now);
+      if (prevProfile !== this.profile && this.master.gain.value > 0.01) {
+        // Gentle dip-and-swell crossfade across soundscape transitions
+        this.master.gain.setTargetAtTime(targetMaster * 0.28, now, 0.06);
+        this.master.gain.setTargetAtTime(targetMaster, now + 0.14, 0.14);
+      } else {
+        this.master.gain.setTargetAtTime(targetMaster, now, 0.14);
+      }
       const p = this.profile;
       if (p === "aquarium") {
         this.noiseFilter.frequency.setTargetAtTime(340, now, 0.15);
